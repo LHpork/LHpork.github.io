@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.github.lhpork.sworm",
+      "sha256_cert_fingerprints": [
+        "16:0A:1B:82:14:11:37:54:84:F1:6B:25:38:D5:CD:92:DF:33:6E:F6:15:FE:2E:D1:60:87:88:9F:C6:DE:5D:55"
+      ]
+    }
+  }
+]
