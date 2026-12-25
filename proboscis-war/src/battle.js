@@ -78,7 +78,7 @@ export class Battle {
       case 'zone': { const z = this.zones[e.i]; z.owner = e.owner; for (const id of e.by || []) { const q = this.get(id); if (q) q.score += 150; } break; }
       case 'score': this.score = e.score; break;
       case 'hill': this.zones[this.hill].active = false; this.hill = e.i; this.hillLeft = this.mode.hill; this.zones[e.i].active = true; Object.assign(this.zones[e.i], { owner: -1, take: 0 }); break;
-      case 'flag': { const f = this.flags[e.team]; if (!f) break; if (e.act === 'taken') { f.holder = e.who; f.loose = 0; if (s) s.score += 100; } else if (e.act === 'dropped') { f.holder = -1; f.pos.fromArray(e.pos); f.loose = 25; } else { f.holder = -1; f.pos.copy(f.home); f.loose = 0; if (s) s.score += e.act === 'scored' ? 400 : 100; if (e.score) this.score = e.score; } break; }
+      case 'flag': { const f = this.flags[e.team]; if (!f) break; if (e.act === 'taken') { f.holder = e.who; f.loose = 0; if (s) { s.score += 100; s.hp = max(s.hp, 170); } } else if (e.act === 'dropped') { f.holder = -1; f.pos.fromArray(e.pos); f.loose = 25; } else { f.holder = -1; f.pos.copy(f.home); f.loose = 0; if (s) s.score += e.act === 'scored' ? 400 : 100; if (e.score) this.score = e.score; } break; }
       case 'wreck': { const v = this.vehicles[e.v]; if (!v) break; v.hp = 0; v.dead = e.wait; v.burn = 7; v.vel.multiplyScalar(0.4); const by = this.get(e.by); if (by && by.team !== v.team) by.score += v.spec.points; if (e.score) this.score = e.score; break; }
       case 'fresh': this.vehicles[e.v]?.reset(); if (this.vehicles[e.v]) this.vehicles[e.v].team = this.vehicles[e.v].id < this.vehicles.length / 2 ? 0 : 1; break;
       case 'launch': if (!this.shots.some((q) => q.id === e.id && q.who === e.who)) this.shots.push({ id: e.id, who: e.who, w: e.w, team: s?.team ?? e.team ?? -1, pos: V(...e.pos), vel: V(...e.vel), life: spec(e.w).fuse ?? 6, target: e.target ?? null, mine: e.mine || false, still: false }); break;
@@ -110,7 +110,8 @@ export class Battle {
   }
   fell(s, by, w, head) {
     s.hp = 0; const from = this.get(by), score = this.score.slice(); this.drop(s.id); if (from && from !== s && this.mode.kill) score[from.team] += this.mode.kill; if (this.mode.tickets) score[s.team] = max(0, score[s.team] - 1); if (s.marks) { for (const [id, t] of s.marks) if (id !== by && this.time - t < 8) { const q = this.get(id); if (q) q.score += 50; } s.marks.clear(); }
-    this.emit({ t: 'kill', who: s.id, by: by ?? -1, w: w || 'fall', head: head ? 1 : 0, score });
+    const e = { t: 'kill', who: s.id, by: by ?? -1, w: w || 'fall', head: head ? 1 : 0, score }; if (this.mode.flags) { const h = this.flags[s.team].home, near = hypot(s.pos.x - h.x, s.pos.z - h.z); e.wait = near < 60 ? 13 : near < 130 ? 7 : 4; }          // whoever falls beside their own flag is away for longer: attackers need a chance
+    this.emit(e);
   }
   /** Damage to a vehicle. */
   batter(v, n, by, w) {

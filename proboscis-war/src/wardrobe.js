@@ -1,6 +1,7 @@
 // Hats and things for the face, made in code: felt, cloth, bark, petals, metal and glass, cut to fit a proboscis monkey's skull.
 import * as THREE from 'three';
 import { CLOUD } from './ape.js';
+import { uniform } from './uniform.js';
 
 const { sin, cos, abs, exp, max, min, PI, hypot, sign } = Math, TAU = PI * 2, V = (x, y, z) => new THREE.Vector3(x, y, z), C = (hex) => new THREE.Color(hex), UP = V(0, 1, 0), mixed = (a, b, t) => a.clone().lerp(b, max(0, min(1, t)));
 const smooth = (a, b, x) => { const t = max(0, min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, chance = (n) => { const s = sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); }, wob = (x) => sin(x * 1.7 + 1.3) * 0.5 + sin(x * 3.1 + 0.4) * 0.3 + sin(x * 6.7) * 0.2;
@@ -9,7 +10,7 @@ const FELT = [0.95, 0, 9, 0.35], CLOTH = [0.9, 0, 14, 0.3], RIBBON = [0.62, 0, 1
   SLIME = [0.17, 0, 3, 0.1], BONE = [0.62, 0, 4.5, 0.42], HORN = [0.5, 0, 4, 0.4], RUBBER = [0.55, 0, 6, 0.14], WEB = [0.88, 0, 20, 0.45], LIT = [0.12, -1.6, 1, 0];     // less than no metal: it shines by itself
 
 // ---- sewing ----------------------------------------------------------------
-class Sew {
+export class Sew {
   constructor(q) { this.q = q; this.place = []; this.colour = []; this.stuff = []; this.tri = []; }
   n(k, least = 3) { return max(least, Math.round(k * this.q)); }
   dot(p, c, s) { this.place.push(p.x, p.y, p.z); this.colour.push(c.r, c.g, c.b); this.stuff.push(s[0], s[1], s[2] / 16, s[3]); return this.place.length / 3 - 1; }
@@ -43,13 +44,13 @@ class Sew {
   done() { const g = new THREE.BufferGeometry(), A = (n, a, k) => g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), k)); A('position', this.place, 3); A('color', this.colour, 3); A('aStuff', this.stuff, 4); g.setIndex(this.tri); g.computeVertexNormals(); return g; }
 }
 const FRONT = V(0, 0, -1);
-const facing = (dir, up = UP, spin = 0) => { const z = dir.clone().normalize().negate(), x = V(0, 0, 0).crossVectors(up, z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V(0, 0, 0).crossVectors(z, x), z)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), spin)); };
+export const facing = (dir, up = UP, spin = 0) => { const z = dir.clone().normalize().negate(), x = V(0, 0, 0).crossVectors(up, z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, V(0, 0, 0).crossVectors(z, x), z)).multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), spin)); };
 
 // ---- the skull -------------------------------------------------------------
 // 0 is between the eyes, forward is -z. a goes round from the front over the right side; u from the hat line (0) to the crown (1); g is how far off the skin.
-const MID = 0.069, RX = 0.071, RZ = 0.081, skull = (a, u, g = 0) => { const w = max(0, 1 - max(0, u) ** 2.6) ** 0.5; return V((RX + g) * w * sin(a), 0.015 + (0.056 + g) * u, MID - (RZ + g) * w * cos(a)); }, line = (z) => 0.026 - 0.085 * (z - MID);
+export const MID = 0.069, RX = 0.071, RZ = 0.081, skull = (a, u, g = 0) => { const w = max(0, 1 - max(0, u) ** 2.6) ** 0.5; return V((RX + g) * w * sin(a), 0.015 + (0.056 + g) * u, MID - (RZ + g) * w * cos(a)); }, line = (z) => 0.026 - 0.085 * (z - MID);
 /** On the line where a hat sits, g outside the skin and h above the line. */
-const band = (a, g, h = 0) => { const z = MID - (RZ + g) * cos(a); return V((RX + g) * sin(a), line(z) + h, z); };
+export const band = (a, g, h = 0) => { const z = MID - (RZ + g) * cos(a); return V((RX + g) * sin(a), line(z) + h, z); };
 
 const HATS = {
   acorncap: (s) => {
@@ -91,16 +92,6 @@ const HATS = {
     const b = band(1.72, 0.0125, 0.012), out = V(1, 0, 0.12); s.leaf(b, facing(V(0.05, 0.05, 1), out), 0.024, 0.024, C('#2a1b11'), RIBBON, { bend: 0.4, fold: 0.1, shape: () => 1, nu: 2, nv: 3 }); s.leaf(b, facing(V(0.05, 0.05, -1), out), 0.022, 0.024, C('#2a1b11'), RIBBON, { bend: 0.4, fold: 0.1, shape: () => 1, nu: 2, nv: 3 }); s.blob(b.clone().add(V(0.002, 0, 0)), [0.003, 0.0125, 0.0055], C('#1c120b'), RIBBON);
     const f0 = band(1.62, 0.0115, 0.004), dir = V(0.16, 0.86, 0.62), quill = s.tube([f0, f0.clone().addScaledVector(dir, 0.05).add(V(0.008, 0, -0.002)), f0.clone().addScaledVector(dir, 0.125).add(V(0.010, -0.006, 0.016))], (t) => 0.0013 * (1 - t * 0.75), C('#d8c9a4'), GLOSS, 9, 4); for (const d of [-1, 1]) s.sheet(3, s.n(22, 9), (u, v) => { const t = 0.16 + 0.84 * v, w = u * 0.0125 * sin(PI * min(1, v * 1.02) ** 0.7) ** 0.7 * (1 - 0.10 * chance(Math.round(v * 22) + d * 3)), p = quill.at(t), z = V(0, -0.45, 0.89); return p.addScaledVector(z, d * w).addScaledVector(quill.dir(t), u * 0.010).add(V(u * 0.0025, 0, 0)); }, (u, v) => mixed(mixed(C('#5a341a'), C('#d9c39a'), smooth(0.2, 0.7, sin(v * 46 + u * 2.2))), C('#1a100a'), smooth(0.86, 1, v) * 0.9), PETAL);
   },
-  wizard: (s) => {
-    const blue = C('#1b1c44'), worn = C('#3c3f7c'), night = C('#0c0c22'), o = V(0, 0.022, MID), P = (x, y, z) => V(x, y, z).add(o), bones = [P(0, 0, 0), P(0.001, 0.075, 0.004), P(0.006, 0.150, 0.018), P(0.018, 0.212, 0.052), P(0.037, 0.236, 0.100), P(0.052, 0.226, 0.146)], path = new THREE.CatmullRomCurve3(bones), folds = (t, a) => 0.006 * sin(t * 44 + 1.4 * sin(a + 0.6)) * exp(-(((t - 0.56) / 0.17) ** 2)) + 0.0035 * wob(a * 2 + t * 9) * (1 - t) + 0.004 * sin(t * 26 + a) * exp(-(((t - 0.22) / 0.09) ** 2));
-    const wall = (t, a) => { const p = path.getPoint(t), d = path.getTangent(t), x = V(1, 0, 0).addScaledVector(d, -d.x).normalize(), z = V(0, 0, 0).crossVectors(x, d), k = (1 - t) ** 0.88, tuck = folds(t, a); return p.addScaledVector(x, sin(a) * ((RX + 0.009) * k + 0.0045 + tuck)).addScaledVector(z, -cos(a) * ((RZ + 0.009) * k + 0.0045 + tuck)).add(V(0, (1 - t) ** 6 * 0.085 * cos(a) * RZ, 0)); };
-    s.sheet(s.n(40), s.n(36), (u, v) => wall(v, u * TAU), (u, v) => mixed(mixed(blue, worn, 0.35 + folds(v, u * TAU) * 90 + 0.2 * wob(u * 30 + v * 9)), night, exp(-((v / 0.05) ** 2)) * 0.7), CLOTH, true); s.blob(path.getPoint(1), [0.0062, 0.0062, 0.0062], worn, CLOTH);
-    s.sheet(s.n(60), s.n(12), (u, v) => { const a = u * TAU, t = v < 0.5 ? v * 2 : 2 - v * 2, r = t * (0.088 + 0.007 * wob(a * 1.5)), x = (RX + 0.0085 + r) * sin(a), z = -(RZ + 0.0085 + r) * cos(a); return V(x, line(MID + z * 0.72) - 0.002 - 0.028 * t ** 1.7 + (0.0085 * sin(a * 3 + 0.8) + 0.006 * sin(a * 5 + 2)) * t * t + 0.012 * sin(a) ** 2 * t - (v > 0.5 ? 0.0028 : 0), z + MID); }, (u, v) => { const t = v < 0.5 ? v * 2 : 2 - v * 2; return mixed(mixed(blue, worn, smooth(0.86, 1, t) * 0.8 + 0.18 * wob(u * 34)), night, v > 0.5 ? 0.55 : exp(-((t / 0.16) ** 2)) * 0.6); }, CLOTH, true);
-    const out = (t, a, g) => { const p = wall(t, a), c = path.getPoint(t), d = p.clone().sub(c).setY(0).normalize(); return p.addScaledVector(d, g); };
-    s.sheet(s.n(44), 4, (u, v) => out(0.022 + v * 0.072, u * TAU, 0.0022 + 0.0018 * sin(PI * v)), (u, v) => mixed(C('#2c1a0e'), C('#5d3c20'), abs(v - 0.5) > 0.4 ? 0.8 : 0.2), LEATHER, true);
-    const m = out(0.058, 0, 0.0048), bx = [[-0.013, -0.0125], [0.013, -0.0125], [0.013, 0.0125], [-0.013, 0.0125]].map(([x, y]) => V(m.x + x, m.y + y, m.z + x * x * 5.5 + y * 0.16)); s.tube([bx[0], bx[0].clone().lerp(bx[1], 0.5), bx[1], bx[1].clone().lerp(bx[2], 0.5), bx[2], bx[2].clone().lerp(bx[3], 0.5), bx[3], bx[3].clone().lerp(bx[0], 0.5)], 0.0021, C('#d9a03a'), GOLD, 32, 6, true); s.tube([bx[0].clone().lerp(bx[3], 0.5), m.clone().add(V(0.004, 0, -0.0015)), bx[1].clone().lerp(bx[2], 0.5)], 0.0015, C('#d9a03a'), GOLD, 4, 5);
-    for (const [t, a, z] of [[0.24, 0.35, 0.0135], [0.30, 5.35, 0.009], [0.43, 0.95, 0.008], [0.47, 5.95, 0.0115], [0.27, 1.55, 0.011], [0.36, 2.6, 0.012], [0.26, 3.6, 0.010], [0.40, 4.3, 0.0125], [0.24, 4.75, 0.008], [0.55, 3.3, 0.008]]) { const e = 0.01, p = wall(t, a), x = wall(t, a + e).sub(p).normalize(), y = wall(t + e, a).sub(p).normalize(), n = V(0, 0, 0).crossVectors(x, y).normalize(); if (n.dot(p.clone().sub(path.getPoint(t))) < 0) n.negate(); const c = s.dot(p.clone().addScaledVector(n, 0.0022), C('#e8c063'), [0.45, 0.6, 12, 0.5]), ids = []; for (let i = 0; i < 10; i++) { const b = i / 10 * TAU + a, r = i % 2 ? z * 0.42 : z; ids.push(s.dot(p.clone().addScaledVector(x, cos(b) * r).addScaledVector(y, sin(b) * r).addScaledVector(n, 0.0012), C('#b98a35'), [0.45, 0.6, 12, 0.5])); } for (let i = 0; i < 10; i++) s.tri.push(c, ids[i], ids[(i + 1) % 10]); }
-  },
   crown: (s) => {
     const gold = C('#f0b24a'), old = C('#a8691c'), velvet = C('#5a0a14'), deep = C('#1f0207'), peak = (a) => { const t = abs(((a / TAU * 8) % 1) - 0.5) * 2, big = Math.floor(a / TAU * 8 + 0.5) % 2; return t ** (big ? 2.6 : 4) * (big ? 0.034 : 0.046); }, wall = (a, h, g) => { const p = band(a, 0.010 + g + h * 0.16, 0.002); p.y += h; return p; };
     s.sheet(s.n(32), s.n(10), (u, v) => { const a = u * TAU, p = skull(a, v, 0.006 + 0.017 * smooth(0.42, 0.86, v) + 0.0032 * sin(a * 8) * smooth(0.3, 0.6, v) * (1 - v) * 2.4); if (v === 0) p.y = line(p.z); return p; }, (u, v) => mixed(velvet, deep, exp(-((v / 0.25) ** 2)) * 0.8 + 0.25 * cos(u * TAU * 8) ** 2 * (1 - v)), VELVET, true);
@@ -110,16 +101,6 @@ const HATS = {
     for (let i = 0; i < 8; i++) { const a = (i + 0.5) / 8 * TAU, q = new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), V(sin(a), 0.1, -cos(a)).normalize()), g = wall(a, 0.0155, 0.0018); for (let k = 0; k < 4; k++) s.blob(g.clone().add(V(cos(k * PI / 2) * 0.0036, sin(k * PI / 2) * 0.0036, 0).applyQuaternion(q)), [0.0026, 0.0026, 0.0013], gold, GOLD, q, 6); s.blob(g, [0.0018, 0.0018, 0.0020], C('#e9e2d4'), [0.16, 0, 1, 0], q, 6); }
   },
   // A gold band that worms have moved into: they wind in and out of it, and rear up where its points should be.
-  wormcrown: (s) => {
-    const gold = C('#f0b24a'), old = C('#8a5214'), wet = C('#a8564a'), pale = C('#c98672'), dark = C('#5e2622'), saddle = C('#c8876c'), wall = (a, h, g) => { const p = band(a, 0.0105 + g + h * 0.10, 0); p.y += h; return p; };
-    s.sheet(s.n(72, 36), 7, (u, v) => { const j = Math.round(v * 7), k = [0, 0.03, 0.5, 0.97, 1, 0.97, 0.03, 0][j], a = u * TAU; return wall(a, 0.0245 * k, j < 4 ? 0.0016 + 0.0010 * sin(PI * k) : -0.0010); }, (u, v) => mixed(gold, old, 0.25 + 0.3 * wob(u * 70 + v * 6) + (v > 0.58 ? 0.4 : 0)), GOLD, true);
-    for (const h of [0.0014, 0.0236]) { const p = []; for (let i = 0; i < 24; i++) p.push(wall(i / 24 * TAU, h, 0.0020)); s.tube(p, (t) => 0.0019 + 0.0004 * sin(t * TAU * 90), gold, GOLD, 60, 5, true); }
-    // every other ring of points is a groove. The far-away copy has too few points for that, so it goes without
-    const fine = s.q > 0.9, worm = (points, r, segs, belt, blunt, both) => { const N = s.n(segs, 6), groove = (t) => fine ? Math.round(t * N) % 2 : 0.5, on = (t) => smooth(0.055, 0.03, abs(t - belt)); s.tube(points, (t) => { const end = min(both ? t : 1, 1 - t) / blunt; return r * (end < 1 ? max(0, 1 - (1 - end) ** 2) ** 0.5 : 1) * (1 - 0.085 * groove(t) * (1 - on(t))) * (1 + 0.16 * on(t)) + 0.0001; }, (t, u) => mixed(mixed(mixed(wet, pale, 0.35 + 0.4 * cos(u * TAU) + 0.12 * wob(t * 30)), dark, groove(t) * 0.45 * (1 - on(t))), saddle, on(t) * 0.85), SLIME, segs, 7); };
-    for (const [from, turns, r, seed, belt] of [[0.35, 0.62, 0.0064, 0.4, 0.3], [2.5, 0.55, 0.0058, 2.1, 0.68], [4.4, 0.6, 0.0062, 4.0, 0.28]]) { const p = [], k = Math.round(18 * turns); for (let i = 0; i <= k; i++) { const w = i * 1.05 + seed; p.push(wall(from + i / k * turns * TAU, 0.0125 + 0.0145 * cos(w), 0.0010 + 0.0072 * abs(sin(w)) + r * 0.55)); } worm(p, r, 180 * turns, belt, 0.06, true); }
-    // the ones that rear up, the tallest in front
-    [[0.0, 0.074, 0.0068, 0.010], [0.62, 0.050, 0.0056, -0.013], [1.22, 0.058, 0.0060, 0.012], [1.95, 0.044, 0.0052, -0.010], [2.62, 0.052, 0.0056, 0.012], [3.30, 0.046, 0.0054, -0.012], [3.95, 0.054, 0.0058, 0.011], [4.62, 0.045, 0.0052, 0.013], [5.20, 0.060, 0.0060, -0.012], [5.72, 0.049, 0.0056, 0.010]].forEach(([a, tall, r, lean], i) => { const P = (h, g, side) => wall(a + side / 0.085, h, g), k = chance(i * 3.7); worm([P(-0.0035, r * 0.6, 0.012 * sign(lean)), P(0.004, 0.0035 + r * 0.7, 0), P(0.020, 0.0052 + r * 0.5, -lean * 0.35), P(0.026 + tall * 0.40, 0.0015 + 0.004 * k, lean * 0.6), P(0.026 + tall * 0.78, 0.0045, lean * 1.25), P(0.026 + tall, 0.0105 + 0.006 * k, lean * 0.9)], r, 26 + Math.round(tall * 250), 0.5, 0.13, false); });
-  },
   // A ram's horns, grown straight out of the head, with a ring for every winter.
   horns: (s) => {
     const base = C('#6e5f49'), light = C('#a08f6e'), tip = C('#17120e'), groove = C('#2c241b'), skin = C('#3b2a22'), rings = 23, saw = (t) => 1 - ((t ** 0.8 * rings) % 1);
@@ -198,11 +179,14 @@ const FACES = {
     s.tube([V(-0.081, 0.004, 0.058), V(-0.071, 0.007, 0.026), V(-0.056, 0.009, 0.010)], 0.0017, C('#3b2718'), LEATHER, 8, 5); s.tube([V(0.081, 0.004, 0.058), V(0.071, 0.007, 0.026), V(0.056, 0.009, 0.010)], 0.0017, C('#3b2718'), LEATHER, 8, 5);
   },
 };
-const cache = new Map(), sewn = (book, id, low) => { const k = id + (low ? '-' : ''); if (!book[id]) return null; if (!cache.has(k)) { const s = new Sew(low ? 0.45 : 1); book[id](s); cache.set(k, s.done()); } return cache.get(k); };
+const { VESTS, ...more } = uniform({ skull, band, line, facing, MID, RX, RZ }); Object.assign(HATS, more.HATS); Object.assign(FACES, more.FACES);
+/** Cloth of the team: nobody's, red, blue. */
+const TEAM = ['#8a7f5c', '#c22a20', '#2458c8'].map(C);
+const cache = new Map(), sewn = (book, id, low, team = -1) => { const k = id + (low ? '-' : '') + team; if (!book[id]) return null; if (!cache.has(k)) { const s = new Sew(low ? 0.4 : 1); s.team = TEAM[team + 1]; book[id](s); cache.set(k, s.done()); } return cache.get(k); };
 /** low: a simpler one for further away. War paint has no shape of its own: it is painted on the skin, in ape.js. */
-export const hatGeometry = (id, low = false) => sewn(HATS, id, low), faceGeometry = (id, low = false) => sewn(FACES, id, low);
+export const hatGeometry = (id, low = false, team = -1) => sewn(HATS, id, low, HATS[id]?.team ? team : -1), faceGeometry = (id, low = false) => sewn(FACES, id, low), vestGeometry = (id, low = false, team = -1) => sewn(VESTS, id, low, team);
 /** Hats that hide the top of the head: up from this height no loose hair is drawn, or it would poke through. */
-export const covers = (id) => ({ acorncap: 0.012, toadstool: 0.022, explorer: 0.020, wizard: 0.020, crown: 0.034, wormcrown: 0.052 })[id] ?? 9;
+export const covers = (id) => ({ acorncap: 0.012, toadstool: 0.022, explorer: 0.020, crown: 0.034, helmet: 0.004, bush: 0.004, cap: 0.02, beret: 0.014, tanker: -0.01, pilot: -0.01, ushanka: 0.01, officer: 0.02, bandana: 0.016 })[id] ?? 9;
 
 // ---- what it is all made of --------------------------------------------------
 // One material for everything worn. Colour, roughness, metal and grain are sewn into the shapes themselves.

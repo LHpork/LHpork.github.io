@@ -1,6 +1,6 @@
 // What a proboscis monkey is made of: one skin with every finger in it, two pictures of it (monkey, monkey_n), thousands of
 // hairs on little cards that stand on the skin (hair), and the finest hairs, which you only see from close by (fur).
-// tools/monkey builds the files. The bones are in limbs.js, what a monkey does in avatar.js.
+// tools/monkey builds the files. The bones are in limbs.js, what a monkey does in monkey.js.
 import * as THREE from 'three';
 import { find } from './cosmetics.js';
 import { rig, BONES, LEFT, REST } from './limbs.js';
@@ -40,6 +40,11 @@ function furOf(list) {
     }
   }
   return finish(o);
+}
+/** How far the skin of the trunk is from its middle line (z = 0.085), at an angle from the front and a height: what a vest has to fit. */
+export function girth(a, y) {
+  const t = memo('girth', () => { const P = files['body0.place'], k = files.size / 32767, out = new Float32Array(48 * 60); for (let i = 0; i < P.length; i += 3) { const x = P[i] * k, h = P[i + 1] * k, z = P[i + 2] * k - 0.085, r = Math.hypot(x, z); if (h > -0.15 || h < -0.75 || r > 0.24) continue; const q = (Math.round(Math.atan2(x, -z) / Math.PI * 24) + 48) % 48, j = Math.round((-0.15 - h) / 0.01); for (const b of [0, 1, -1]) for (const c of [0, 1, -1]) { const m = Math.min(59, Math.max(0, j + b)) * 48 + (q + c + 48) % 48; if (out[m] < r) out[m] = r; } } return out; });
+  const u = ((a / Math.PI * 24) % 48 + 48) % 48, v = Math.min(58.99, Math.max(0, (-0.15 - y) / 0.01)), i = Math.floor(u), j = Math.floor(v), f = u - i, g = v - j, at = (i, j) => t[j * 48 + i % 48]; return (at(i, j) * (1 - f) + at(i + 1, j) * f) * (1 - g) + (at(i, j + 1) * (1 - f) + at(i + 1, j + 1) * f) * g;
 }
 const low = (y) => y < -0.19;
 /** detail: 0 close by, 1 across the clearing, 2 far off, 'own' for your own body: arms and what you see when you look down. */
@@ -111,7 +116,7 @@ function patch(own, hair) {
         ['#include <lights_fragment_maps>', '#include <lights_fragment_maps>\n{ vec3 r = inverseTransformDirection(reflect(-geometryViewDir, geometryNormal), viewMatrix); radiance += mix(vec3(.05, .038, .03), vec3(.2, .25, .35), smoothstep(-.25, .55, r.y)) * (1. - fur * .85) * (1. + uShow * 2.); }']])]);
   };
 }
-const lum = (c) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1, mixed = (a, b, t) => a.clone().lerp(b, t), CREAM = new THREE.Color('#f1e6cf'), ASH = new THREE.Color('#8a8680'), STYLES = { berry: 1, frost: 2, stone: 3, magma: 4, gold: 5, wormskin: 6, glow: 7, bones: 8 };
+const lum = (c) => c.r * 0.3 + c.g * 0.6 + c.b * 0.1, STYLES = { mud: 1, frost: 2, stone: 3, magma: 4, gold: 5, glow: 7, bones: 8 };
 /** Where the bones of a hand run: for each finger its five joints, seen from above. */
 const joints = { value: Array.from({ length: 25 }, () => new THREE.Vector2(9, 9)) }, lay = () => REST.joints.forEach((J, f) => { const a = J[0], from = f ? new THREE.Vector2(a.x * 0.62 + 0.0015, -0.031) : new THREE.Vector2(a.x * 0.55, -0.004); [from, ...J.map((p) => new THREE.Vector2(p.x, p.z))].forEach((p, i) => joints.value[f * 5 + i].copy(p)); });
 /** Two materials that belong together, and what they are dyed with. */
@@ -121,8 +126,7 @@ export function materials() {
   /** Dye keeps the light and shade of the hair under it; only the natural coat is left as it grew. */
   look.wear = (furId, handId, faceId, cap = 9) => {
     look.uPaint.value = faceId === 'warpaint' ? 1 : 0; look.uCap.value = cap;
-    const c = new THREE.Color(find('fur', furId).c), l = lum(c), bright = light[1] * (l > 0.2 ? (l / 0.2) ** 0.45 : l / 0.2), apart = 1 - 0.65 * l; look.uDyed.value = furId === 'natural' ? 0 : 1;   // no coat is as bright as fresh paint, and the paler it is the less its parts differ
-    [c, c, mixed(c, CREAM, 0.5), mixed(c, ASH, 0.5)].forEach((d, i) => look.uDye.value[i].copy(d).multiplyScalar(bright * (light[i] / light[1]) ** apart / lum(d) / light[i]));
+    look.uDyed.value = 1; find('fur', furId).parts.forEach((x, i) => { const c = new THREE.Color(x), l = lum(c); look.uDye.value[i].copy(c).multiplyScalar(Math.min(1.35, 0.62 + 0.5 * l) / light[i]); });      // each part of the coat becomes the colour it should be, with the light and shade of the hair under it
     const h = find('hands', handId); look.uStyle.value = STYLES[handId] || 0; [h.skin, h.pad, h.tip].forEach((x, i) => look.uHand.value[i].set(x));
   };
   look.drop = () => { for (const m of [skin, fur]) { m.dispose(); made.splice(made.indexOf(m), 1); } }; return { skin, fur, look };

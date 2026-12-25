@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { label, FONT, drawSpeaker } from './textures.js';
 import { cleanLook } from './cosmetics.js';
-import { hatGeometry, faceGeometry, covers, garb } from './wardrobe.js';
+import { hatGeometry, faceGeometry, vestGeometry, covers, garb } from './wardrobe.js';
 import { geometry, materials, Bones } from './ape.js';
 import { REST, BODY, ARM, LEFT, POSES, Fingers, reach, set, mirror } from './limbs.js';
 import { gripOf } from './grips.js';
+import { TEAMS } from './config.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THREE.Quaternion(), Y = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1), ONE = Q(), v = V(), w = V(), up = V(), at = V(), q = Q(), q2 = Q(), qt = Q(), e = new THREE.Euler(), m = new THREE.Matrix4(), rnd = (a, b) => a + Math.random() * (b - a), near = (rate, dt) => 1 - Math.exp(-rate * dt);
 const I = Object.fromEntries(BODY.map((b, i) => [b, i])), SHOULDER = V(0.148, -0.222, 0.084), CHEST = V(0, -0.40, 0.085), PALM = V(-0.002, -0.017, -0.052), NONE = [null, null];
@@ -19,14 +20,14 @@ const THROAT = new THREE.SphereGeometry(1, 14, 10).scale(0.035, 0.024, 0.034).tr
 let signs = null; const sign = (n) => (signs ??= [false, true].map((off) => { const t = label(96, 96, (g, w, h) => { g.fillStyle = 'rgba(26,14,10,.82)'; g.beginPath(); g.arc(w / 2, h / 2, 46, 0, 7); g.fill(); drawSpeaker(g, w / 2 + (off ? 0 : -4), h / 2, 30, off); }); t.redraw(); return new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false }); }))[n - 1];
 
 export class Monkey {
-  /** look: { fur, hat, face, hands } ids from the shop catalogue. local: your own, seen from inside its head. */
-  constructor(look, { local = false, name = '' } = {}) {
-    this.local = local; this.group = new THREE.Group(); this.mats = materials(); this.bones = new Bones(); this.ball = new THREE.Sphere(V(), 1.5); this.level = -1;
+  /** look: { fur, hat, face, vest, hands } ids from the catalogue. local: your own, seen from inside its head. team: 0 red, 1 blue, -1 neither. */
+  constructor(look, { local = false, name = '', team = -1 } = {}) {
+    this.local = local; this.team = team; this.group = new THREE.Group(); this.mats = materials(); this.bones = new Bones(); this.ball = new THREE.Sphere(V(), 1.5); this.level = -1;
     const mesh = (mat) => { const o = new THREE.SkinnedMesh(new THREE.BufferGeometry(), mat); o.bindMode = THREE.DetachedBindMode; o.bind(this.bones, new THREE.Matrix4()); o.boundingSphere = this.ball; o.frustumCulled = !local; this.group.add(o); return o; }; this.skin = mesh(this.mats.skin); this.fur = mesh(this.mats.fur);
-    this.head = new THREE.Group(); this.group.add(this.head); this.hat = cube(); this.face = cube(); this.throat = new THREE.Mesh(THROAT, DARK); this.throat.visible = false; this.head.add(this.hat, this.face, this.throat); this.head.visible = !local; this.loud = this.open = 0;
+    this.head = new THREE.Group(); this.group.add(this.head); this.hat = cube(); this.face = cube(); this.throat = new THREE.Mesh(THROAT, DARK); this.throat.visible = false; this.head.add(this.hat, this.face, this.throat); this.torso = new THREE.Group(); this.vest = cube(); this.torso.add(this.vest); this.group.add(this.torso); this.head.visible = !local; this.loud = this.open = 0;
     this.arms = [0, 1].map((i) => { const hand = new THREE.Object3D(); this.group.add(hand); return { i, hand, bends: new Fingers(), root: new THREE.Matrix4(), q: Q(), p: V(), offQ: Q(), offP: V(), kind: 'none', plant: 0, cling: 0, side: V(0, 1, 0), along: V(0, 0, -1), axis: V(0, 1, 0), r: 9 }; });
     this.yaw = null; this.sway = V(); this.speed = V(); this.hang = [0, 0, 0, 0]; this.clock = rnd(0, 9); this.blink = rnd(1, 4); this.gaze = [0, 0, 0, 0, 0]; this.setLook(look); this.detail(0);
-    if (name) { const t = label(512, 96, (x, w, h) => { x.font = FONT(60); x.lineWidth = 12; x.strokeStyle = '#2b2018'; x.strokeText(name, w / 2, h / 2); x.fillStyle = '#fff6dd'; x.fillText(name, w / 2, h / 2); }); t.redraw(); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); this.tag.scale.set(0.9, 0.169, 1); this.group.add(this.tag); this.sign = new THREE.Sprite(); this.sign.visible = false; this.group.add(this.sign); }
+    if (name) { const t = label(512, 96, (x, w, h) => { x.font = FONT(60); x.lineWidth = 12; x.strokeStyle = '#14100b'; x.strokeText(name, w / 2, h / 2); x.fillStyle = TEAMS[team]?.light || '#fff6dd'; x.fillText(name, w / 2, h / 2); }); t.redraw(); this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, transparent: true, depthWrite: false })); this.tag.scale.set(0.9, 0.169, 1); this.group.add(this.tag); this.sign = new THREE.Sprite(); this.sign.visible = false; this.group.add(this.sign); }
   }
   /** How loud this player is talking, 0 to 1, and the sign beside the name: 0 none, 1 talking, 2 muted. */
   speak(loud, n = 0) { this.loud = loud; if (!this.sign) return; this.sign.visible = n > 0; if (!n) return; const size = 0.155 + (n === 1 ? 0.05 * loud : 0); this.sign.material = sign(n); this.sign.scale.setScalar(size); this.sign.center.x = 0.5 - 0.37 / size; }
@@ -36,8 +37,9 @@ export class Monkey {
   bloody(k) { this.mats.look.uBlood.value = k; }
   /** 0: every hair, for monkeys close to you. 2: enough for one at the other end of the clearing. */
   detail(level) { if (this.local) level = 'own'; if (level === this.level) return; this.level = level; const g = geometry(level); this.skin.geometry = g.skin; this.fur.geometry = g.fur; this.#dress(); }
+  setTeam(team) { if (team !== this.team) { this.team = team; this.#dress(); } }
   setLook(look) { this.look = look = cleanLook(look); this.mats.look.wear(look.fur, look.hands, look.face, covers(look.hat)); this.#dress(); }
-  #dress() { if (this.local) return; for (const [o, g] of [[this.hat, hatGeometry(this.look.hat, this.level > 0)], [this.face, faceGeometry(this.look.face, this.level > 0)]]) { o.visible = !!g; if (g) { o.geometry = g; o.material = garb(); } } }
+  #dress() { const low = this.level > 0 && this.level !== 'own', wear = [[this.vest, vestGeometry(this.look.vest, low, this.team)]]; if (!this.local) wear.push([this.hat, hatGeometry(this.look.hat, low, this.team)], [this.face, faceGeometry(this.look.face, low)]); for (const [o, g] of wear) { o.visible = !!g; if (g) { o.geometry = g; o.material = garb(); } } }
   /** Where the tip of the index finger is: what you press buttons with. */
   tip(i, out = V()) { const A = this.arms[i]; if (!A.bends.tip) return out.copy(A.hand.position); out.copy(A.bends.tip); if (!i) out.x *= -1; return out.applyMatrix4(A.root); }
 
@@ -57,7 +59,7 @@ export class Monkey {
   /** The body hangs from the back of the head, not from the eyes, so nodding does not throw it about. */
   #trunk(B, headPos, headQuat, dt, eye) {
     const A = REST.at, t = this.clock; q.setFromAxisAngle(Y, this.yaw); w.copy(this.sway).applyQuaternion(q2.copy(q).invert()); v.set(0, 0, -1).applyQuaternion(headQuat); const nod = Math.asin(Math.max(-1, Math.min(1, v.y))), pivot = this.pivot ??= V(), chest = this.chest ??= Q(), hips = this.hips ??= Q();
-    pivot.copy(A.head).applyQuaternion(headQuat).add(headPos); chest.copy(q).multiply(q2.setFromEuler(e.set(-w.z * 0.055 + nod * 0.13 + Math.sin(t * 1.5) * 0.008, 0, w.x * 0.055))); set(B, I.head, headQuat, ONE_AT, headPos); set(B, I.chest, chest, A.head, pivot); set(B, I.neck, q2.copy(chest).slerp(headQuat, 0.5), A.head, pivot);
+    pivot.copy(A.head).applyQuaternion(headQuat).add(headPos); chest.copy(q).multiply(q2.setFromEuler(e.set(-w.z * 0.055 + nod * 0.13 + Math.sin(t * 1.5) * 0.008, 0, w.x * 0.055))); set(B, I.head, headQuat, ONE_AT, headPos); set(B, I.chest, chest, A.head, pivot); this.torso.quaternion.copy(chest); this.torso.position.copy(A.head).applyQuaternion(chest).negate().add(pivot); set(B, I.neck, q2.copy(chest).slerp(headQuat, 0.5), A.head, pivot);
     hips.copy(chest).multiply(q2.setFromEuler(e.set(-w.z * 0.05 - nod * 0.10, 0, w.x * 0.05))); at.copy(A.chest).sub(A.head).applyQuaternion(chest).add(pivot); set(B, I.hips, hips, A.chest, at); this.ball.center.copy(at);
     // the tail: each part a little later than the one before
     at.copy(A.tail0).sub(A.chest).applyQuaternion(hips).add(v.copy(A.chest).sub(A.head).applyQuaternion(chest).add(pivot)); q.copy(hips); for (let i = 0; i < 5; i++) { q.multiply(q2.setFromEuler(e.set(Math.sin(t * 1.1 - i * 0.7) * 0.07 - w.z * 0.07, 0, Math.sin(t * 0.83 - i * 0.9) * 0.10 + w.x * 0.08))); set(B, I.tail0 + i, q, A['tail' + i], at); if (i < 4) at.add(v.copy(A['tail' + (i + 1)]).sub(A['tail' + i]).applyQuaternion(q)); }
