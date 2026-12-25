@@ -6,7 +6,7 @@ import { Army } from './bots.js';
 import { Show } from './show.js';
 import { ballot, count, orders, VOTE } from './war.js';
 import { eventOf } from './modes.js';
-import { cleanLoadout } from './arsenal.js';
+import { cleanLoadout, spec } from './arsenal.js';
 import { cleanLook, cleanGarage } from './cosmetics.js';
 import { settings, cleanName } from './settings.js';
 import { V3 } from './vec.js';
@@ -16,7 +16,8 @@ export class Game {
   get me() { return this.battle?.me; }
   get host() { return !this.link || this.link.host; }
   /** Makes sure that this map is loaded, and no other. */
-  async load(id, say) { if (this.field?.map.id === id) { say?.(1); return this.field; } this.field?.dispose(); this.field = null; const f = await Battlefield.make(id, this.renderer, this.scene, this.stage.level, say); this.sky.set(f.map); this.field = f; this.renderer.shadowMap.needsUpdate = true; return f; }
+  load(id, say) { const job = (this.busy || Promise.resolve()).catch(() => {}).then(() => this.#load(id, say)); this.busy = job; return job; }
+  async #load(id, say) { if (this.field?.map.id === id) { say?.(1); return this.field; } this.field?.dispose(); this.field = null; const f = await Battlefield.make(id, this.renderer, this.scene, this.stage.level, say); this.sky.set(f.map); this.field = f; this.renderer.shadowMap.needsUpdate = true; return f; }
   /** Who we are, for the others. */
   card() { return { name: cleanName(settings.name) || 'Monkey', look: settings.wearing, garage: settings.garage, loadout: settings.loadout }; }
   /** A battle on the map that is loaded. o: see orders() in war.js. state: what the host has told us about one that is already going on. */
@@ -34,9 +35,9 @@ export class Game {
 
   // ---- happenings ----------------------------------------------------------------------------------------------------------
   /** Everything battle.js says on this machine: shown here, and passed on. */
-  #told(e) { if (e.t === 'claim') { this.link?.pass(e); return; } this.show?.on(e); if (e.t === 'kill' && e.by === this.slot && e.who !== this.slot) { settings.knocks++; this.knocks++; } if (e.t === 'boom' && e.ask) { this.link?.pass(e); return; } this.link?.pass(e); if (e.t === 'over') this.#over(e); }
+  #told(e) { if (e.t === 'claim') { this.link?.pass(e); return; } if (!(e.t === 'boom' && e.ask) || spec(e.w).blast) this.show?.on(e); if (e.t === 'kill' && e.by === this.slot && e.who !== this.slot) { settings.knocks++; this.knocks++; } this.link?.pass(e); if (e.t === 'over') this.#over(e); }
   /** Something has come over the net. */
-  hear(e) { const B = this.battle; if (!B) return; if (['shot', 'hurt', 'dent', 'bang', 'crash', 'reload'].includes(e.t)) { if (e.t === 'hurt') { const s = B.get(e.who); if (s) { s.hp = Math.max(1, e.hp); s.calm = 0; } } if (e.t === 'dent') { const v = B.vehicles[e.v]; if (v) v.hp = Math.max(1, e.hp); } } else B.apply(e); this.show.on(e); if (e.t === 'kill' && e.by === this.slot && e.who !== this.slot) { settings.knocks++; this.knocks++; } if (e.t === 'over') this.#over(e); }
+  hear(e) { const B = this.battle; if (!B) return; if (['shot', 'hurt', 'dent', 'bang', 'crash', 'reload'].includes(e.t)) { if (e.t === 'hurt') { const s = B.get(e.who); if (s) { s.hp = Math.max(1, e.hp); s.calm = 0; } } if (e.t === 'dent') { const v = B.vehicles[e.v]; if (v) v.hp = Math.max(1, e.hp); } } else B.apply(e); if (!(e.t === 'boom' && e.who === this.slot && spec(e.w).blast)) this.show.on(e); if (e.t === 'kill' && e.by === this.slot && e.who !== this.slot) { settings.knocks++; this.knocks++; } if (e.t === 'over') this.#over(e); }
   #over(e) { settings.battles++; const t = this.me?.team; if (e.winner === t) { settings.wins++; settings.xp += 500; this.earned += 500; } else settings.xp += 200; const B = this.battle, what = `${B.mode.name}, ${B.field.map.name}`; if (this.host) { this.war.add(e.winner, B.event.worth || 1, what); this.link?.news?.(); } else this.war.note(e.winner, what); this.onOver?.(e); }
 
   // ---- what players ask for --------------------------------------------------------------------------------------------------
@@ -64,16 +65,18 @@ export class Game {
   async next(o) { this.vote = null; this.#phase('load'); const run = this.run = {}; await this.travel(o, run); }
   /** The way there: dark, load, light. Guests ask the host how things stand once they have arrived. */
   async travel(o, run = this.run = {}, extra = {}) {
-    await this.hud.fade(1); if (run !== this.run) return false; const slot = this.slot; if (this.field?.map.id !== o.map) { this.end(); await this.waiting(o, () => this.load(o.map, (k) => this.progress?.(k))); } if (run !== this.run) return false; this.slot = slot;
-    if (this.host) this.begin(o, { slot: this.slot, others: this.link?.cards?.() || [], ...extra }); else { const state = await this.link.state(o.seed); if (run !== this.run || !state) return false; this.begin(state.o || o, { slot: this.link.slot, state: state.s }); } this.link?.ready?.(); this.hud.fade(0); return true;
+    await this.hud.fade(1); if (run !== this.run) return 'moved'; const slot = this.slot; if (this.field?.map.id !== o.map) { this.end(); await this.waiting(o, () => this.load(o.map, (k) => this.progress?.(k))); } if (run !== this.run) return 'moved'; this.slot = slot;
+    const st = this.host ? null : await this.link.state(); if (run !== this.run) return 'moved'; if (!st && !this.host) return false; if (this.link) this.slot = this.link.slot; if (st) { this.begin(st.o || o, { slot: this.slot, state: st.s }); if (st.vote) this.opened(st.vote); } else this.begin(o, { slot: this.slot, others: this.link?.cards?.() || [], ...extra }); this.link?.ready?.(); this.hud.fade(0); return true;
   }
+  /** Back in touch, with a new host: everything as they see it, except where we are ourselves. */
+  resume(st, slot) { const B = this.battle; if (!B || st.o.seed !== this.orders.seed) return; const at = B.me?.pos.clone(); B.host = false; this.slot = slot; B.load(st.s); B.me = B.get(slot) || null; if (B.me && at && B.me.alive) B.me.pos.copy(at); if (st.vote && !this.vote) this.opened(st.vote); this.hud.toast('Connected again', { t: 3 }); this.link.ready(); }
   /** How the wait looks is somebody else's business. */
   waiting = (o, work) => work();
   progress = null;
 
   /** Once a frame. live: do our hands belong to the battle, or to a menu? */
   update(dt, t, source, input, view, live) {
-    const B = this.battle; if (!B) return; B.tick(dt); this.army.tick(dt); const s = B.me; if (s) { s.pose = this.player.pose; this.player.update(dt, source, input, live); if (this.player.crashed) this.player.crashed = 0; } else if (B.get(this.slot)) { B.me = B.get(this.slot); }
+    const B = this.battle; if (!B) return; this.link?.glide(dt); B.tick(dt); this.army.tick(dt); const s = B.me; if (s) { s.pose = this.player.pose; this.player.update(dt, source, input, live); if (this.player.crashed) this.player.crashed = 0; } else if (B.get(this.slot)) { B.me = B.get(this.slot); }
     if (this.host) { if (B.over && B.over <= 0.011 && this.phase === 'battle') this.#ballot(); if (this.vote && (this.vote.left -= dt) <= 0) this.#close(); } else if (this.vote) this.vote.left = Math.max(0, this.vote.left - dt);
   }
   /** After the camera has found its place. */

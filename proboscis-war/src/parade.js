@@ -48,7 +48,7 @@ export class Parade {
   /** The soldier on the little stage: where, or null to send it away. */
   dress(p, yaw = 0) { this.starOn = !!p; this.stand.visible = !!p; if (p) { this.spotStar = p.clone(); this.stand.position.copy(p); this.star.yaw = yaw; const P = this.men.poseOf(this.star); if (P.state) P.state.last.copy(p); } }
   /** A vehicle on the turntable, painted as the player has it: kind, where; or null. */
-  display(kind, p) { if (this.show && this.show.kind !== kind) { this.show.car.dispose(); this.show.fit.dispose(); this.show = null; } if (!kind) return; this.spotCar = p.clone(); if (!this.show) { const car = new Car(kind, 0), v = new Vehicle(90, kind, 0, p.clone(), 0); this.show = { kind, car, v, turn: 0.6, fit: new Fittings(this.scene, [v]) }; this.scene.add(car.group); } }
+  display(kind, p) { if (this.show && this.show.kind !== kind) { this.show.car.dispose(); this.show.fit.dispose(); this.show = null; } if (!kind) return; this.spotCar = p.clone(); if (!this.show) { const car = new Car(kind, 0), v = new Vehicle(90, kind, 0, p.clone(), 0); this.show = { kind, car, v, turn: 2.3, fit: new Fittings(this.scene, [v]) }; this.scene.add(car.group); } }
   #model(dt) { const { car, v, turn, fit } = this.show; v.pos.copy(this.spotCar); v.yaw = this.yaw + turn; v.settle(); car.dress(settings.garage[v.kind], this.field.map.id); car.pose(v, dt, 9); fit.near = [v]; fit.update(); }
   dispose() { this.display(null); this.men.dispose(); this.cars.dispose(); this.fx.dispose(); this.stand.removeFromParent(); }
 }
