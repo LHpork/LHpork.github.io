@@ -59,7 +59,8 @@ export class Battle {
   landing(team, place) {
     const base = this.field.bases[team], clear = (p) => { let d = 99; for (const s of this.soldiers.values()) if (s.alive) d = min(d, hypot(s.pos.x - p.x, s.pos.z - p.z)); for (const v of this.vehicles) d = min(d, hypot(v.pos.x - p.x, v.pos.z - p.z) - v.spec.size[2]); return d; }; let best = null, far = -9; const foot = this.field.nav.foot;
     if (place.id === 'base') for (const p of base.spawns) { const d = min(6, clear(p)) + this.rng() * 2; if (d > far) { far = d; best = p; } } else for (let i = 0; i < 14; i++) { const w = this.rng() * 6.283, r = 4 + this.rng() * 7, k = foot.free(place.x + sin(w) * r, place.z + cos(w) * r, 5), p = V(foot.x(k), foot.floor[k], foot.z(k)), d = min(6, clear(p)); if (d > far) { far = d; best = p; } }
-    const pos = V(best.x, this.stand(best.x, best.z, best.y + 0.6) + 0.95, best.z), other = this.field.bases[1 - team]; return { pos, yaw: place.id === 'base' ? base.yaw : Math.atan2(other.x - pos.x, other.z - pos.z) };
+    // a hair beside the corners of the ground: an eye exactly above one makes a browser that draws without a graphics chip smear that square
+    const pos = V(best.x + 0.03, this.stand(best.x, best.z, best.y + 0.6) + 0.95, best.z + 0.02), other = this.field.bases[1 - team]; return { pos, yaw: place.id === 'base' ? base.yaw : Math.atan2(other.x - pos.x, other.z - pos.z) };
   }
   /** The height of what you would stand on here, coming from y. */
   stand(x, z, y) { return y + 0.3 - (this.world.ray(a.set(x, y + 0.3, z), DOWN, 30) ? this.world.far : 0); }
