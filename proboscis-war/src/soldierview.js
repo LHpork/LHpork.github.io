@@ -16,6 +16,11 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), Q = () => new THR
 /** A body as it is handed to a Monkey: everything in the world. */
 export const newPose = () => ({ head: V(), headQuat: Q(), hands: [V(), V()], quats: [Q(), Q()], fingers: [[0.2, 0.2, 0.2], [0.2, 0.2, 0.2]], gun: { on: false, p: V(), q: Q() }, holds: [null, null], bar: [{ p: V(), axis: V(), r: 0.02 }, { p: V(), axis: V(), r: 0.02 }], mine: [{}, {}] });
 const controls = [];
+/** Which hands hold what, for a player: worked out from a few numbers, so that they need not be sent. */
+export function grasp(s, P) {
+  P.holds[0] = P.holds[1] = null; if (s.seat && (P.grabs[0] >= 0 || P.grabs[1] >= 0)) { controlsOf(s.seat.v, s.seat.i, controls); for (const i of [0, 1]) { const c = controls[P.grabs[i]]; if (c) { holdOn(c, i, P.bar[i]); P.holds[i] = P.bar[i]; P.hands[i].copy(P.bar[i].p); } } }
+  if (P.gun.on) { const W = spec(s.weapon), D = P.gunHand; P.holds[D] = Object.assign(P.mine[D], { id: W.hold, p: P.gun.p, q: P.gun.q, fore: false, slide: 0 }); if (P.steady) P.holds[1 - D] = Object.assign(P.mine[1 - D], { id: 'shotgun', p: P.gun.p, q: P.gun.q, fore: true, slide: 0 }); } return P;
+}
 /** How a soldier played by the computer, or one far away, holds itself. s: from battle.js; world: to put hands on the ground. */
 export function strike(s, P, dt, world) {
   const F = P.state ??= { step: Math.random(), aim: 0, up: 0, fall: 0, last: V(), speed: 0 }, armed = !s.seat || s.seat.v.gunOf(s.seat.i) === null && s.seat.i > 0; if (F.last.distanceTo(s.pos) > 6) F.last.copy(s.pos); const run = dt > 0 ? hypot(s.pos.x - F.last.x, s.pos.z - F.last.z) / dt : 0; F.last.copy(s.pos); F.speed += (min(9, run) - F.speed) * min(1, dt * 9);
@@ -87,7 +92,7 @@ export class SoldierView {
     this.tags.end(); this.crowd.forEach((l, t) => l.forEach((C, r) => { C.count = min(34, n[t][r]); C.visible = C.count > 0; C.instanceMatrix.needsUpdate = true; }));
   }
   /** A player's body, as their headset sent it. */
-  copy(s, P) { const R = s.pose, k = R.fresh ? 1 : 0; void k; P.head.copy(R.head); P.headQuat.copy(R.headQuat); for (const i of [0, 1]) { P.hands[i].copy(R.hands[i]); P.quats[i].copy(R.quats[i]); const f = R.fingers[i]; P.fingers[i][0] = f[0]; P.fingers[i][1] = f[1]; P.fingers[i][2] = f[2]; P.holds[i] = R.holds?.[i] || null; } P.gun.on = !!R.gun?.on; if (R.gun?.on) { P.gun.p.copy(R.gun.p); P.gun.q.copy(R.gun.q); } P.thing = R.thing || null; }
+  copy(s, P) { const R = s.pose; P.head.copy(R.head); P.headQuat.copy(R.headQuat); P.gunHand = R.gunHand; P.steady = R.steady; (P.grabs ??= [-1, -1])[0] = R.grabs[0]; P.grabs[1] = R.grabs[1]; for (const i of [0, 1]) { P.hands[i].copy(R.hands[i]); P.quats[i].copy(R.quats[i]); for (const k of [0, 1, 2]) P.fingers[i][k] = R.fingers[i][k]; } P.gun.on = R.gun.on; P.gun.p.copy(R.gun.p); P.gun.q.copy(R.gun.q); P.thing = R.thing || null; grasp(s, P); }
   show(s, P, dt, eye, battle, talking) {
     let A = P.avatar; if (!A) { A = this.pool.find((x) => !x.s); if (!A) { A = { monkey: new Monkey({}, { team: 0 }), gun: new Gun('howler'), s: null }; this.pool.push(A); this.group.add(A.monkey.group, A.gun.group); for (const o of [A.monkey.skin, A.monkey.vest, A.monkey.hat, A.gun.body]) o.castShadow = true; } A.s = s; A.P = P; P.avatar = A; A.monkey.group.visible = true; A.fresh = true; }
     const M = A.monkey, look = s.look || (s.own ??= someLook(s.id * 7 + battle.id)), key = JSON.stringify(look); if (A.key !== key) { A.key = key; M.setLook(look); } M.setTeam(s.team); M.detail(P.far < 4.5 ? 0 : P.far < 13 ? 1 : 2); M.fur.visible = P.far < 20; M.face.visible = M.look.face !== 'none' && P.far < 22; if (A.fresh) { A.fresh = false; M.yaw = null; M.last = null; for (const x of M.arms) x.kind = 'none'; }

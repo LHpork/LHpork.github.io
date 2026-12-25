@@ -19,9 +19,7 @@ export class Army {
   }
   /** A bolt or a shell, with the aim it really had. */
   fire(s, w, from, aim, skip = null) {
-    const B = this.battle, W = spec(w), wide = W.spread * PI / 180; if (W.blast) { let target = null; if (W.seek && s.bot?.prey?.spec) target = s.bot.prey.id; B.launch(s.id, w, from, aim, { target }); return; }
-    const n = W.bolts, hits = new Map(); let far = 0; for (let i = 0; i < n; i++) { e.copy(aim); e.x += gauss() * wide * 1.2; e.y += gauss() * wide * 1.2; e.z += gauss() * wide * 1.2; e.normalize(); const h = B.trace(from, e, W.range, s.id, s.team, skip); if (!i) { far = h.far; m.copy(from).addScaledVector(e, far); } const what = h.soldier || h.vehicle; if (what) { const q = hits.get(what) || { n: 0, head: false, far: h.far }; q.n++; q.head ||= h.head; hits.set(what, q); } }
-    B.on({ t: 'shot', who: s.id, w, from: vec(from), to: vec(m) }); for (const [what, q] of hits) B.hit(s.id, w, what, q.far, q.head && n === 1, q.n);
+    const target = spec(w).seek && s.bot?.prey?.spec ? s.bot.prey.id : null; this.battle.fire(s.id, w, from, aim, { skip, target });
   }
 }
 

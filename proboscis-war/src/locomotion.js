@@ -1,14 +1,14 @@
 // Arm locomotion. A hand that meets a surface stays where it landed and the body
 // moves instead; when the hands let go, the body keeps the speed they gave it.
-// There is deliberately no thumbstick movement anywhere in this file.
+// Walking with a stick is there for those who ask for it (see walk), and for playing on a screen.
 import { Vector3 } from 'three';
 
 export const TUNING = {
   gravity: 9.8, handRadius: 0.055, headRadius: 0.17, bodyRadius: 0.17,
   bodyTop: 0.24, bodyBottom: 0.5,        // body sphere centres, metres below the head
   maxArm: 1.25, grabReach: 0.1,
-  launch: 1, maxSpeed: 6.2,              // how much of the hands' speed you keep when they let go, and the most you can run. The same for every player: no setting changes it
-  lift: 1.15, maxLift: 7.2,              // the same for going up, so a jump stays as high as it was
+  launch: 1.12, maxSpeed: 8,              // how much of the hands' speed you keep when they let go, and the most you can run. The same for every player: no setting changes it
+  lift: 1.18, maxLift: 7.6,              // the same for going up, so a jump stays as high as it was
   launchThreshold: 0.45, terminal: 22,
   window: 0.085,                          // seconds of motion used for the launch speed
   bodyFriction: 7, airDrag: 0.04, unstick: 0.7, step: 1 / 90,
@@ -30,11 +30,13 @@ export class Locomotion {
     this.rig = new Vector3(); this.yaw = 0; this.vel = new Vector3(); this.head = new Vector3();
     this.headLocal = new Vector3(0, 1.6, 0); this.prevHead = this.headLocal.clone(); this.goalHead = this.headLocal.clone();
     this.hands = [new Hand(), new Hand()];
-    this.trail = []; this.grounded = false; this.onEvent = () => {};
+    this.trail = []; this.grounded = false; this.onEvent = () => {}; this.gravity = 1; this.walk = null; this.mayGrab = () => true;
   }
   toWorld(local, out) { return out.copy(local).applyAxisAngle(UP, this.yaw).add(this.rig); }
   #headWorld(out) { return this.toWorld(this.headLocal, out); }
 
+  /** Everything moves along with something that moves under us: carry(p) changes a point. swing: how far it turned. */
+  ride(carry, swing) { v1.copy(this.head); carry(v1); v2.copy(v1).sub(this.head); this.rig.add(v2); this.head.copy(v1); for (const h of this.hands) { carry(h.pos); if (h.holding || h.touching) carry(h.anchor); } if (Math.abs(swing) > 1e-6) { this.yaw += swing; v1.copy(this.headLocal).applyAxisAngle(UP, this.yaw); this.rig.copy(this.head).sub(v1); this.vel.applyAxisAngle(UP, swing); } }
   /** Places the head at a world position, facing yaw, at rest. */
   teleport(headPos, yaw = this.yaw) {
     this.yaw = yaw; this.vel.set(0, 0, 0); this.trail.length = 0;
@@ -75,8 +77,9 @@ export class Locomotion {
 
   #step(dt) {
     const { world, vel, rig } = this, T = TUNING, start = v4.copy(rig);
-    vel.y -= T.gravity * dt;
+    vel.y -= T.gravity * this.gravity * dt;
     vel.multiplyScalar(1 - T.airDrag * dt);
+    this.#swim(dt); if (this.walk) this.#stroll(dt);
     if (vel.length() > T.terminal) vel.setLength(T.terminal);
     rig.addScaledVector(vel, dt);
 
@@ -145,10 +148,21 @@ export class Locomotion {
     this.#failsafe();
   }
 
+  /** Water carries you, slows you down, and gives way to paddling hands. */
+  #swim(dt) {
+    const w = this.world.terrain.water; this.wet = w - (this.head.y - 0.3); if (!(this.wet > 0)) return; const v = this.vel; v.y += Math.min(1, this.wet * 2.2) * (TUNING.gravity * this.gravity + 3) * dt; v.multiplyScalar(Math.max(0, 1 - 2.2 * dt));
+    for (const h of this.hands) { if (h.pos.y > w || h.touching || h.holding) { h.stroke = null; continue; } if (h.stroke) { v1.copy(h.local).sub(this.headLocal).applyAxisAngle(UP, this.yaw); v2.copy(v1).sub(h.stroke); h.stroke.copy(v1); if (v2.lengthSq() < 0.02) v.addScaledVector(v2, -1.5); } else h.stroke = v1.copy(h.local).sub(this.headLocal).applyAxisAngle(UP, this.yaw).clone(); }
+  }
+  /** walk: { x, z, jump }: metres a second over the ground, and how fast to leave it. */
+  #stroll(dt) {
+    const { vel, walk } = this, k = Math.min(1, dt * (this.grounded || this.wet > 0 ? 12 : 1.6)), want = Math.hypot(walk.x, walk.z); if (want > 0.1 || this.grounded && walk.stop) { vel.x += (walk.x - vel.x) * k; vel.z += (walk.z - vel.z) * k; } if (walk.jump && (this.grounded || this.wet > 0)) { vel.y = walk.jump; walk.jump = 0; this.grounded = false; }
+    if (want > 1 && this.grounded && this.before && Math.hypot(this.head.x - this.before.x, this.head.z - this.before.z) < want * dt * 0.25) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 0.12) { vel.y = 3.6; this.stuck = 0; } } else this.stuck = 0; (this.before ??= new Vector3()).copy(this.head);
+  }
+
   #tryGrab(h) {
     const p = h.pos, d = this.world.dist(p.x, p.y, p.z), s = this.world.hit;
     if (d > TUNING.handRadius + TUNING.grabReach || !s.mat.grip) return;
-    if (h.target.distanceTo(p) > 0.35) return;
+    if (h.target.distanceTo(p) > 0.35 || !this.mayGrab(h)) return;
     h.holding = true; h.anchor.copy(p); h.surface = s; this.onEvent('grab', h);
   }
 
@@ -190,11 +204,11 @@ export class Locomotion {
   }
 
   #failsafe() {
-    const h = this.head, r = Math.hypot(h.x, h.z), limit = WALL_RADIUS - TUNING.headRadius;
+    const h = this.head, r = Math.hypot(h.x, h.z), T = this.world.terrain, limit = this.world.limit - TUNING.headRadius;
     const bad = !Number.isFinite(h.x + h.y + h.z + this.vel.x);
-    if (bad || r > limit + 0.05 || h.y < heightAt(h.x, h.z) - 0.05) {
-      const k = bad ? 0 : Math.min(1, (limit - 1) / r), x = bad ? 0 : h.x * k, z = bad ? 34 : h.z * k;
-      this.teleport(new Vector3(x, heightAt(x, z) + 1.2, z)); this.onEvent('rescue', h);
+    if (bad || r > limit + 0.05 || h.y < T.heightAt(h.x, h.z) - 0.05) {
+      const k = bad ? 0 : Math.min(1, (limit - 1) / r), x = bad ? 0 : h.x * k, z = bad ? 0 : h.z * k;
+      this.teleport(new Vector3(x, T.heightAt(x, z) + 1.2, z)); this.onEvent('rescue', h);
     }
   }
 }

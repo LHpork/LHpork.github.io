@@ -101,6 +101,12 @@ export class Battle {
   }
   /** One bolt: where it ends and what it meets. by: a soldier's id, team: whose bolts pass through whom, skip: the vehicle it comes from. */
   trace(from, dir, range, by, team, skip = null) { const what = this.world.ray(from, dir, range, skip), far = this.world.far, hit = this.struck(from, dir, far, by, team); if (hit) return { far: hit.far, soldier: hit.s, head: hit.head, vehicle: null, surface: null }; return { far, soldier: null, head: false, vehicle: what?.spec ? what : null, surface: what || null }; }
+  /** Somebody pulls a trigger. Every bolt is followed to its end at once; whoever fired it says what it met, and the host does the sums. Returns how far the first one went and what was hit. */
+  fire(id, w, from, aim, { skip = null, wide = 1, target = null } = {}) {
+    const W = spec(w), s = this.get(id); if (W.blast) { this.launch(id, w, from, aim, { target }); return { far: 0, met: [], what: null }; } const cone = W.spread * Math.PI / 180 * 1.2 * wide, met = new Map(), dir = V(); let far = 0, what = null; const end = V();
+    for (let i = 0; i < W.bolts; i++) { dir.copy(aim); dir.x += gauss() * cone; dir.y += gauss() * cone; dir.z += gauss() * cone; dir.normalize(); const h = this.trace(from, dir, W.range, id, s.team, skip), t = h.soldier || h.vehicle; if (!i) { far = h.far; what = t || h.surface; end.copy(from).addScaledVector(dir, far); } if (t) { const q = met.get(t) || { t, n: 0, head: false, far: h.far }; q.n++; q.head ||= h.head; met.set(t, q); } }
+    this.on({ t: 'shot', who: id, w, from: vec(from), to: vec(end), what }); const list = [...met.values()]; for (const q of list) { q.head &&= W.bolts === 1; if (this.host) this.hit(id, w, q.t, q.far, q.head, q.n); } if (!this.host && list.length) this.on({ t: 'claim', w, l: list.map((q) => [q.t.spec ? 1 : 0, q.t.id, Math.round(q.far * 10) / 10, q.head ? 1 : 0, q.n]) }); return { far, met: list, what };
+  }
   /** Host: a bolt that somebody says has hit. The numbers are ours, not theirs. */
   hit(by, w, what, far, head, bolts = 1) {
     const W = spec(w), s = this.get(by); if (!W || !s || this.over) return; bolts = clamp(Math.round(bolts), 1, W.bolts || 1); const dmg = reach(W, far) * bolts * (s.boost > 0 ? 1.25 : 1); if (what.spec) this.batter(what, dmg * W.armour, by, w); else if (what.alive) this.hurt(what, dmg * (head ? (W.kind === 'sniper' ? 2.2 : PLAY.headshot) : 1), by, w, head);
@@ -214,7 +220,7 @@ export class Battle {
     for (const s of o.soldiers) { this.apply({ t: 'join', ...s }); const q = this.get(s.who); Object.assign(q, { hp: s.hp, dead: s.dead, yaw: s.yaw, weapon: s.w }); q.pos.fromArray(s.pos); } o.vehicles.forEach((u, i) => { const v = this.vehicles[i]; if (!v) return; Object.assign(v, { team: u.team, yaw: u.yaw, hp: u.hp, dead: u.dead }); v.pos.fromArray(u.pos); v.settle(); u.seats.forEach((id, k) => { const s = this.get(id); if (s) { v.seats[k] = id; s.seat = { v, i: k }; } }); });
   }
 }
-const REST = idle(), DOWN = V(0, -1, 0);
+const REST = idle(), DOWN = V(0, -1, 0), gauss = () => (Math.random() + Math.random() + Math.random() - 1.5) * 0.82;
 function sphere(o, d, x, y, z, r) { x -= o.x; y -= o.y; z -= o.z; const t = x * d.x + y * d.y + z * d.z, q = x * x + y * y + z * z - t * t; if (t < 0 || q > r * r) return Infinity; return max(0, t - Math.sqrt(r * r - q)); }
 /** An upright rounded pillar from `top` to `low` metres under p. */
 function capsule(o, d, p, top, low, r) { const x = p.x - o.x, z = p.z - o.z, k = d.x * d.x + d.z * d.z; if (k > 1e-6) { const t = (x * d.x + z * d.z) / k, q = x * x + z * z - t * t * k; if (q < r * r) { const s = t - Math.sqrt((r * r - q) / k), y = o.y + d.y * s; if (s >= 0 && y <= p.y - top && y >= p.y - low) return s; } } return min(sphere(o, d, p.x, p.y - top, p.z, r), sphere(o, d, p.x, p.y - low, p.z, r)); }
