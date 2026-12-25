@@ -1,0 +1,7 @@
+// Every vehicle finds its way from its own base to the enemy flag by itself, without getting stuck, sinking into the ground or taking off.
+import test from 'node:test'; import assert from 'node:assert/strict'; import { Battlefield } from '../src/battlefield.js'; import { Vehicle, idle, KINDS, FLEET } from '../src/fleet.js'; import { Driver } from '../src/driver.js';
+assert.deepEqual([...KINDS].sort(), ['apc', 'heli', 'humvee', 'jeep', 'tank', 'truck']);
+for (const id of ['jungle', 'city', 'canyon']) test(id, () => {
+  const f = new Battlefield(id); f.lay(); f.plant(); f.find(); const { world, nav } = f, goal = f.bases[1].flag, field = nav.wheel.field(goal.x, goal.z), dt = 1 / 60;
+  for (const kind of KINDS) { const pad = f.bases[0].pads[kind]?.[0]; if (!pad) continue; const v = new Vehicle(0, kind, 0, pad.pos, pad.yaw), D = new Driver(v), c = idle(), fly = FLEET[kind].fly; world.movers = [v]; if (fly) v.seats[0] = 1; let far = 999, top = 0, under = 0, T = 0; for (; T < 110 && far > 20; T += dt) { far = fly ? D.fly(dt, world.terrain, goal, 26) : D.drive(dt, nav, field, 20); Object.assign(c, D.ctl); v.step(dt, c, world); top = Math.max(top, v.vel.length()); under = Math.max(under, world.terrain.heightAt(v.pos.x, v.pos.z) - v.pos.y); assert.ok(Number.isFinite(v.pos.x + v.pos.y + v.pos.z)); } assert.ok(far <= 25, `${id}: the ${kind} is ${far.toFixed(0)} m short after ${T.toFixed(0)} s`); assert.ok(top < FLEET[kind].top * 1.6 + 6, `${kind} top speed ${top.toFixed(1)}`); assert.ok(under < 1.2, `${kind} ${under.toFixed(2)} m under ground`); }
+});

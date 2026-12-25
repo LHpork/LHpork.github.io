@@ -15,7 +15,7 @@ export class Army {
   /** A field of arrows towards a place, or null while it is still being worked out: that is spread over a few frames, so that nothing stutters. */
   field(grid, x, z) { const f = grid.begin(x, z); if (f.ready) return f; if (!this.jobs.some((j) => j.f === f)) this.jobs.push({ grid, f }); return null; }
   tick(dt) {
-    const B = this.battle; if (!B.host || B.over) return; if (this.jobs.length && this.jobs[0].grid.work(this.jobs[0].f, 900)) this.jobs.shift(); for (const s of B.soldiers.values()) if (!s.human) { s.bot ??= new Brain(this, s); if (s.alive) s.bot.tick(dt); }
+    const B = this.battle; if (!B.host || B.over) return; if (this.jobs.length && this.jobs[0].grid.work(this.jobs[0].f, 900)) this.jobs.shift(); const all = [...B.soldiers.values()]; if (this.turn = !this.turn) all.reverse(); /* or the Reds would always shoot first */ for (const s of all) if (!s.human) { s.bot ??= new Brain(this, s); if (s.alive) s.bot.tick(dt); }
   }
   /** A bolt or a shell, with the aim it really had. */
   fire(s, w, from, aim, skip = null) {
@@ -54,7 +54,7 @@ class Brain {
 
   // ---- what to do -----------------------------------------------------------------------------------------------------
   choose() {
-    const { B, s } = this, M = B.mode, at = (p, name) => { this.goal = { x: p.x, z: p.z, name }; }; if (B.mode.flags) {
+    const { B, s } = this, M = B.mode, at = (p, name) => { this.goal = { x: p.x, z: p.z, r: /zone|hill/.test(name) ? p.r : 0, name }; }; if (B.mode.flags) {
       const mine = B.flags[s.team], other = B.flags[1 - s.team]; if (other.holder === s.id) { at(mine.home, 'home'); this.plan = 1; return; } if (mine.holder >= 0 && this.mood < 0.45) { at(snap(mine.pos), 'chase'); this.plan = 2.5; return; } if (mine.loose && this.mood < 0.5) { at(mine.pos, 'return'); return; } if (this.mood < 0.2) { const w = random() * 6.283; at({ x: mine.home.x + sin(w) * 14, z: mine.home.z + cos(w) * 14 }, 'guard'); return; } // in waves: whoever comes alone is stopped by a whole base
       const wave = (B.time + s.team * 28) % 75 < 42, far = hypot(other.pos.x - s.pos.x, other.pos.z - s.pos.z); if (other.holder >= 0) at(snap(other.pos), 'escort'); else if (!wave && far > 95 && hypot(s.pos.x - mine.home.x, s.pos.z - mine.home.z) > 30) { at(B.zones[2], 'gather'); this.plan = 3; } else at(other.pos, 'steal'); return;
     }
@@ -66,7 +66,7 @@ class Brain {
 
   // ---- on foot -----------------------------------------------------------------------------------------------------------
   afoot(dt) {
-    const { B, s } = this, grid = B.field.nav.foot; let gx = this.goal?.x ?? s.pos.x, gz = this.goal?.z ?? s.pos.z, near = 5;
+    const { B, s } = this, grid = B.field.nav.foot; let gx = this.goal?.x ?? s.pos.x, gz = this.goal?.z ?? s.pos.z, near = /steal|home|return/.test(this.goal?.name) || this.outside(s.pos) ? -1 : 5;   // a flag has to be touched, and a zone is only taken from inside
     if (this.ride) { const { v } = this.ride, i = v.seats.findIndex((q, k) => q === null && (k === 0 || v.driver !== null || true)); if ((this.ride.t -= dt) < 0 || !v.alive || i < 0 || !v.empty && v.team !== s.team || hypot(v.pos.x - v.home.pos.x, v.pos.z - v.home.pos.z) > 14) this.ride = null; else { gx = v.pos.x; gz = v.pos.z; near = 0; if (hypot(gx - s.pos.x, gz - s.pos.z) < v.spec.size[2] + 1.6) { if (B.enter(s.id, v.id, i)) { this.ride = null; this.wait = 5; this.driver = null; return; } this.ride = null; } } }
     const f = this.army.field(grid, gx, gz); let far = Infinity; if (f) far = grid.way(f, s.pos.x, s.pos.z, dir, 5); else { dir.x = sin(s.yaw); dir.z = cos(s.yaw); }
     const W = spec(s.weapon), P = this.prey, range = P ? P.pos.distanceTo(s.pos) : 99, fighting = P && !this.lost && range < 90, best = BEST[W.kind]; let vx = dir.x, vz = dir.z, pace = RUN; if (far < near + 2) { pace = 0; if (this.goal?.name === 'hunt') this.plan = min(this.plan, 0.4); else { this.strafe -= dt; if (this.strafe < 0) { this.strafe = 1.5 + random() * 3; this.side = [0, 0, 1, -1][Math.floor(random() * 4)]; } vx = cos(s.yaw) * this.side; vz = -sin(s.yaw) * this.side; pace = this.side ? 1.5 : 0; } }
@@ -80,6 +80,8 @@ class Brain {
     s.aiming = !!fighting; if (fighting) this.shoot(dt, W, range); else { s.trigger = 0; if (pace > 0.5) this.face(atan2(s.vel.x, s.vel.z), 0, dt * 5); else { this.face(s.yaw + sin(this.sway * 0.7) * dt * 1.4, 0, 1); if (this.cell < W.cell && this.rest < 0) { this.cell = W.cell; this.rest = W.reload; } } }
     if (this.nade < 0) this.gadget(range, fighting);
   }
+  /** On the way to a zone, and not in it yet? Its middle may be blocked, and beside a zone is not in it. */
+  outside(p) { const g = this.goal; return !!g?.r && hypot(p.x - g.x, p.z - g.z) > g.r - 1.5; }
   free(g, x, z) { const a = g.at(this.s.pos.x, this.s.pos.z), b = g.at(x, z); return a === b || g.cost[b] < 255 && g.step(a, b) || g.cost[a] === 255; }
   face(yaw, pitch, k) { const s = this.s; s.yaw = turned(s.yaw + turned(yaw - s.yaw) * min(1, k)); s.pitch += (pitch - s.pitch) * min(1, k); }
   /** Brings the gun to bear, a little beside the mark at first, and pulls the trigger in bursts. */
@@ -104,7 +106,7 @@ class Brain {
   steer(dt, v) {
     const { B, s } = this, nav = B.field.nav, S = v.spec; this.driver ??= new Driver(v); const D = this.driver, c = v.ctl = D.ctl; this.wait -= dt; const coming = [...B.soldiers.values()].some((q) => q.bot?.ride?.v === v || q.human && q.alive && !q.seat && q.team === s.team && q.pos.distanceTo(v.pos) < 7); if (this.wait > 0 && coming && v.seats.includes(null)) { Object.assign(c, idle(), { brake: 1 }); if (S.fly) c.lift = -1; return; }
     if (S.fly) { const P = this.prey, z = this.goal || B.zones[2]; this.orbit = (this.orbit || random() * 6) + dt * 0.16 * this.side; if (!this.side) this.side = 1; let to = { x: z.x + sin(this.orbit) * 34, z: z.z + cos(this.orbit) * 34 }, face = atan2(z.x - v.pos.x, z.z - v.pos.z); if (P && !this.lost) { const q = P.pos, far = hypot(q.x - v.pos.x, q.z - v.pos.z); face = atan2(q.x - v.pos.x, q.z - v.pos.z); if (far < 95 && far > 38) to = { x: q.x, z: q.z }; } D.fly(dt, B.field.terrain, to, 19 + (s.id % 3) * 4, { near: 16, face }); if (P && !this.lost) c.pitch = clamp(c.pitch, -0.5, 0.75); c.fire = false; return; }
-    const g = this.goal || B.zones[2], f = this.army.field(nav.wheel, g.x, g.z); if (!f) { c.go = 0; return; } const P = this.prey && !this.lost ? this.prey : null, tank = S.tracked, heavy = tank || v.kind === 'apc'; const pace = P && tank ? (P.spec ? 0.3 : 0.45) : P && heavy ? 0.55 : 0.9; const far = D.drive(dt, nav, f, B.mode.zones || B.mode.hill ? 7 : heavy ? 16 : 14, B.vehicles, pace);
+    const g = this.goal || B.zones[2], f = this.army.field(nav.wheel, g.x, g.z); if (!f) { c.go = 0; return; } const P = this.prey && !this.lost ? this.prey : null, tank = S.tracked, heavy = tank || v.kind === 'apc'; const pace = P && tank ? (P.spec ? 0.3 : 0.45) : P && heavy ? 0.55 : 0.9; const far = D.drive(dt, nav, f, this.outside(v.pos) ? 2.5 : B.mode.zones || B.mode.hill ? 7 : heavy ? 16 : 14, B.vehicles, pace);
     if (D.lost > 4) { D.lost = 0; if (hypot(v.pos.x - v.home.pos.x, v.pos.z - v.home.pos.z) > 20 || random() < 0.5) { B.exit(s.id); return; } } if (far < 16 && !heavy && !(B.mode.eager && S.guns.length)) { if ((this.stay = (this.stay || 0) + dt) > 1.2) { this.stay = 0; B.exit(s.id); } } else if (far < 16) this.plan = min(this.plan, 6); if (v.hp < S.hp * 0.16 && random() < dt * 0.4) B.exit(s.id);
   }
   gunner(dt, v, gun) {

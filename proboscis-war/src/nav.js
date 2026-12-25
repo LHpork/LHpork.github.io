@@ -14,13 +14,15 @@ class Grid {
   straight(x, z, u, v) { const l = Math.hypot(u - x, v - z), m = Math.ceil(l / this.cell * 2.4); let k = this.at(x, z); for (let i = 1; i <= m; i++) { const t = i / m, q = this.at(x + (u - x) * t, z + (v - z) * t); if (q === k) continue; if (!this.step(k, q)) return false; k = q; } return true; }
   /** The open square nearest to a place. */
   free(x, z, reach = 14) { const k = this.at(x, z); if (this.cost[k] < WALL) return k; const { n } = this, ci = k % n, cj = Math.floor(k / n); for (let r = 1; r < reach; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = ci + i, b = cj + j; if (a < 0 || b < 0 || a >= n || b >= n) continue; const q = b * n + a; if (this.cost[q] < WALL) return q; } return k; }
+  /** Something may stand on the very spot, such as a lighthouse. Then any open square about as near will do, or one army would have to walk round to the other side of it. */
+  round(x, z, goal) { if (goal === this.at(x, z)) return [goal]; const all = [], r = Math.hypot(this.x(goal) - x, this.z(goal) - z) + this.cell * 1.5, y = this.floor[goal], m = Math.ceil(r / this.cell); for (let j = -m; j <= m; j++) for (let i = -m; i <= m; i++) { const u = x + i * this.cell, v = z + j * this.cell; if (Math.hypot(i, j) * this.cell > r) continue; const k = this.at(u, v); if (this.cost[k] < WALL && Math.abs(this.floor[k] - y) < 1.5 && !all.includes(k)) all.push(k); } return all.length ? all : [goal]; }
   /** Which of its eight neighbours every square leads to, as bits in the order of AROUND. Has to be done after the squares are known. */
   weave() { const { n, cost, floor, cell } = this, W = this.ways = new Uint8Array(n * n); for (let k = 0; k < n * n; k++) { if (cost[k] === WALL) continue; const i = k % n, j = (k - i) / n; AROUND.forEach(([a, b], q) => { const p = i + a, r = j + b; if (p < 0 || r < 0 || p >= n || r >= n) return; const m = r * n + p; if (Math.abs(floor[m] - floor[k]) <= cell * 1.15 && this.step(k, m)) W[k] |= 1 << q; }); } }
   /** Distances to a goal from everywhere, in tenths of a square. Fields are kept: battles have few goals. */
   field(x, z) { const f = this.begin(x, z); while (!f.ready) this.work(f, 1e9); return f; }
   /** The same, but only started: work() does it bit by bit. */
   begin(x, z) {
-    const goal = this.free(x, z); let f = this.fields.get(goal); this.clock = (this.clock || 0) + 1; if (f) { f.used = this.clock; return f; } if (!this.ways) this.weave(); const D = new Uint16Array(this.n * this.n).fill(65535); D[goal] = 0; f = { D, goal, buckets: [[goal]], at: 0, ready: false, used: this.clock }; this.fields.set(goal, f);
+    const goal = this.free(x, z); let f = this.fields.get(goal); this.clock = (this.clock || 0) + 1; if (f) { f.used = this.clock; return f; } if (!this.ways) this.weave(); const D = new Uint16Array(this.n * this.n).fill(65535); const all = this.round(x, z, goal); for (const k of all) D[k] = 0; f = { D, goal, buckets: [all], at: 0, ready: false, used: this.clock }; this.fields.set(goal, f);
     if (this.fields.size > 26) { let old = null; for (const [k, v] of this.fields) if (v !== f && (!old || v.used < old[1].used)) old = [k, v]; this.fields.delete(old[0]); } return f;
   }
   /** Goes on with a field for about `most` squares. */

@@ -19,7 +19,7 @@ export class Board {
     this.keys = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: this.tex, vertexColors: true, fog: false, toneMapped: false })); this.keys.frustumCulled = false; this.group.add(this.hole, this.plate, this.keys);
   }
   /** Shows a page: draw(u) is called whenever something on it may have changed. */
-  show(draw) { this.page = draw; this.group.visible = this.shown = !!draw; this.dirty = !!draw; if (draw) for (const q of this.list) q.fresh = 0.25; }
+  show(draw) { this.page = draw; this.group.visible = this.shown = !!draw; this.dirty = !!draw; }
   refresh() { this.dirty = true; }
   /** In front of the world, whatever stands there. */
   set front(on) { this.hole.visible = on; this.hole.renderOrder = FRONT; this.plate.renderOrder = this.keys.renderOrder = on ? FRONT + 1 : 0; this.keys.renderOrder += on ? 1 : 0; for (const m of [this.plate.material, this.keys.material]) { const t = on || m === this.plate.material && this.bare; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } } }          // among the see-through things, so that it can come after every sign in the air
@@ -33,7 +33,7 @@ export class Board {
   field(x, y, w, h, color = 'rgba(0,0,0,.28)') { const g = this.g; g.fillStyle = color; g.beginPath(); g.roundRect(this.X(x - w / 2), this.Y(y + h / 2), w * this.px, h * this.px, 0.012 * this.px); g.fill(); }
   bar(x, y, w, h, part, color, back = 'rgba(0,0,0,.4)') { this.field(x, y, w, h, back); if (part > 0.004) { const k = w * clamp(part, 0, 1); this.field(x - w / 2 + k / 2, y, k, h * 0.98, color); } }
   /** o: { x, y, w, h, text, note, color, ink, size, on, off, mark, paint(g, x, y, w, h), align } */
-  button(o) { const id = o.id ?? `${o.text}|${Math.round(o.x * 100)}|${Math.round(o.y * 100)}`, old = this.was?.find((q) => q.id === id); this.list.push({ w: 0.3, h: 0.08, color: GREEN, ink: INK, size: 0.46, hover: 0, press: 0, ...o, id, ...(old && { hover: old.hover, press: old.press, armed: old.armed }), armed: old?.armed || [false, false] }); }
+  button(o) { const id = o.id ?? `${o.text}|${Math.round(o.x * 100)}|${Math.round(o.y * 100)}`, old = this.was?.find((q) => q.id === id); this.list.push({ w: 0.3, h: 0.08, color: GREEN, ink: INK, size: 0.46, hover: 0, press: 0, ...o, id, ...(old && { hover: old.hover, press: old.press, over: old.over }) }); }
   /** A bar to drag. on(value 0 to 1). */
   slider(o) { this.button({ color: STEEL, ...o, slide: true, id: 'slide' + o.text }); }
 
@@ -65,7 +65,7 @@ export class Board {
   /** Once a frame. pointers: [{ i, over: key or null, at, down, fresh, poked }], worked out by Hands. */
   update(dt, hits, audio) {
     if (!this.shown) return; if (this.dirty) this.#paint(); for (const q of this.list) {
-      let over = false; for (const h of hits) if (h && h.key === q) { over = true; if (q.slide && h.down && !q.off) { const k = clamp((h.at[0] - q.x) / q.w + 0.5, 0, 1); if (Math.abs(k - (typeof q.value === 'function' ? q.value() : q.value)) > 0.008) { q.on(k); this.dirty = true; } } else if (h.click) { if (q.off) audio?.deny(); else if (!q.slide) { q.press = 1; audio?.click(); h.haptic?.(0.6, 30); q.on?.(); this.dirty = true; } } }
+      let over = false; for (const h of hits) if (h?.key && h.key.id === q.id) { /* by name: the board may have been drawn anew since */ over = true; if (q.slide && h.down && !q.off) { const k = clamp((h.at[0] - q.x) / q.w + 0.5, 0, 1); if (Math.abs(k - (typeof q.value === 'function' ? q.value() : q.value)) > 0.008) { q.on(k); this.dirty = true; } } else if (h.click) { if (q.off) audio?.deny(); else if (!q.slide) { q.press = 1; audio?.click(); h.haptic?.(0.6, 30); q.on?.(); this.dirty = true; } } }
       if (over && !q.over && !q.off) audio?.hover(); q.over = over; const hv = q.hover + ((over && !q.off ? 1 : 0) - q.hover) * Math.min(1, dt * 16), pr = Math.max(0, q.press - dt * 5); if (Math.abs(hv - q.hover) > 0.002 || pr !== q.press || q.pulse) this.moved = true; q.hover = hv; q.press = pr;
     } if (this.moved) this.#build();
   }
@@ -82,7 +82,7 @@ export class Hands {
     const hits = new Map(boards.map((o) => [o, []])); let any = false; this.beams.forEach((B, i) => {
       const p = pointers[i]; B.l.visible = B.dot.visible = false; if (!p) { B.down = true; return; } let best = null, near = 6; for (const o of boards) { if (!o.shown) continue; const t = o.meet(p.origin, p.dir); if (t !== null && t < near) { near = t; best = o; best.last = o.at; } }
       const click = p.down && !B.down; B.down = p.down; let poked = false; if (p.tip) for (const o of boards) { if (!o.shown) continue; a.copy(p.tip); o.group.worldToLocal(a); const in_ = Math.abs(a.x) < o.w / 2 + 0.03 && Math.abs(a.y) < o.h / 2 + 0.03, was = B.poke.get(o) ?? -1; B.poke.set(o, a.z); if (!in_ || a.z > 0.09 || a.z < -0.08) continue; const key = o.find([a.x, a.y]); poked = true; any = true; hits.get(o).push({ key, at: [a.x, a.y], down: a.z < DEEPNESS, click: key && was > DEEPNESS * 0.8 && a.z <= DEEPNESS * 0.8, haptic: p.haptic }); }
-      if (!best || poked) return; any = true; const key = best.find(best.last); if (key && key !== B.key && !key.off) p.haptic?.(0.12, 8); B.key = key; hits.get(best).push({ key, at: best.last, down: p.drag ?? p.down, click, haptic: p.haptic }); if (p.beam) { B.l.visible = B.dot.visible = true; B.l.position.copy(p.origin); B.l.quaternion.setFromUnitVectors(FORE, p.dir); B.l.scale.z = near; B.dot.position.copy(p.origin).addScaledVector(p.dir, near); }
+      if (!best || poked) return; any = true; const key = best.find(best.last); if (key && key.id !== B.key?.id && !key.off) p.haptic?.(0.12, 8); B.key = key; hits.get(best).push({ key, at: best.last, down: p.drag ?? p.down, click, haptic: p.haptic }); if (p.beam) { B.l.visible = B.dot.visible = true; B.l.position.copy(p.origin); B.l.quaternion.setFromUnitVectors(FORE, p.dir); B.l.scale.z = near; B.dot.position.copy(p.origin).addScaledVector(p.dir, near); }
     }); for (const o of boards) o.update(dt, hits.get(o), audio); return any;
   }
 }
