@@ -1,0 +1,14 @@
+{
+  "name": "proboscis-war",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A never-ending multiplayer VR war between two armies of proboscis monkeys. Runs in a headset's browser through WebXR.",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "devDependencies": {
+    "iwer": "^2.1.1",
+    "peer": "^1.0.2"
+  }
+}
