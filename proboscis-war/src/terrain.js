@@ -62,8 +62,8 @@ export class Terrain {
     const t = new THREE.DataTexture(d, M, M); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
   }
   /** The ground as squares of three degrees of detail, with skirts that hide the cracks between them. */
-  build(material) { const squares = Math.round(this.cells / 20);      // 40 m to a square
-   
+  build(material) {
+    const squares = Math.round(this.cells / 20);      // 40 m to a square
     const group = new THREE.Group(), { N, step, half, h: H } = this, C = 20, chunks = [], nn = new THREE.Vector3(); this.levels = {};
     const index = (s) => this.levels[s] ??= (() => { const I = [], W = C + 1, k = Math.floor(C / s), at = (i, j) => Math.min(C, j * s) * W + Math.min(C, i * s), skirt = W * W; for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) { const a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1); I.push(a, c, b, b, c, d); }
       const edge = (p, q, e, f) => I.push(p, q, e, q, f, e); for (let i = 0; i < k; i++) { const u = Math.min(C, i * s), v = Math.min(C, (i + 1) * s); edge(v, u, skirt + v, skirt + u); edge(C * W + u, C * W + v, skirt + W + u, skirt + W + v); edge(u * W, v * W, skirt + W * 2 + u, skirt + W * 2 + v); edge(v * W + C, u * W + C, skirt + W * 3 + v, skirt + W * 3 + u); } return new THREE.BufferAttribute(new Uint16Array(I), 1); })();
@@ -71,9 +71,18 @@ export class Terrain {
       const W = C + 1, P = new Float32Array((W * W + W * 4) * 3), Q = new Int8Array((W * W + W * 4) * 4); let lo = 1e9, hi = -1e9; const vert = (k, i, j, drop) => { const gi = ci * C + i, gj = cj * C + j, y = H[gj * N + gi], l = H[gj * N + Math.max(0, gi - 1)], r = H[gj * N + Math.min(N - 1, gi + 1)], u = H[Math.max(0, gj - 1) * N + gi], d = H[Math.min(N - 1, gj + 1) * N + gi]; nn.set((l - r) / (2 * step), 1, (u - d) / (2 * step)).normalize(); P.set([gi * step - half, y - drop, gj * step - half], k * 3); Q.set([nn.x * 127, nn.y * 127, nn.z * 127, 0], k * 4); lo = Math.min(lo, y); hi = Math.max(hi, y); };
       for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) vert(j * W + i, i, j, 0); for (let i = 0; i < W; i++) { vert(W * W + i, i, 0, 5); vert(W * W + W + i, i, C, 5); vert(W * W + W * 2 + i, 0, i, 5); vert(W * W + W * 3 + i, C, i, 5); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.BufferAttribute(Q, 4, true)); const w = C * step; geo.boundingSphere = new THREE.Sphere(new THREE.Vector3((ci + 0.5) * w - half, (lo + hi) / 2, (cj + 0.5) * w - half), Math.hypot(w * 0.71, (hi - lo) / 2 + 5));
-      const m = new THREE.Mesh(geo, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.level = 0; geo.setIndex(index(1)); group.add(m); chunks.push(m);
+      const m = new THREE.Mesh(geo, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.level = 0; geo.setIndex(index(1)); group.add(m); chunks.push(m); m.at = [ci, cj];
     }
-    group.detail = (eye) => { for (const m of chunks) { const s = m.geometry.boundingSphere, d = Math.max(0, Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - C * step * 0.7), l = d < 45 ? 1 : d < 130 ? 2 : 5; if (l !== m.level) { m.level = l; m.geometry.setIndex(index(l)); } } }; return group;
+    // nine squares far away are one: the same coarse triangles, but a ninth of the work
+    const BLOCK = 3, K = C / 5, blocks = []; for (let bj = 0; bj < squares; bj += BLOCK) for (let bi = 0; bi < squares; bi += BLOCK) {
+      const mine = chunks.filter((m) => m.at[0] >= bi && m.at[0] < bi + BLOCK && m.at[1] >= bj && m.at[1] < bj + BLOCK), nx = Math.min(BLOCK, squares - bi) * K, nz = Math.min(BLOCK, squares - bj) * K, W = nx + 1, P = [], Q = [], I = []; let lo = 1e9, hi = -1e9;
+      const vert = (i, j, drop) => { const gi = bi * C + i * 5, gj = bj * C + j * 5, y = H[gj * N + gi]; nn.set((H[gj * N + Math.max(0, gi - 1)] - H[gj * N + Math.min(N - 1, gi + 1)]) / (2 * step), 1, (H[Math.max(0, gj - 1) * N + gi] - H[Math.min(N - 1, gj + 1) * N + gi]) / (2 * step)).normalize(); P.push(gi * step - half, y - drop, gj * step - half); Q.push(nn.x * 127, nn.y * 127, nn.z * 127, 0); lo = Math.min(lo, y); hi = Math.max(hi, y); return P.length / 3 - 1; };
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) vert(i, j, 0); for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * W + i; I.push(a, a + W, a + 1, a + 1, a + W, a + W + 1); }
+      const rim = (list) => { const low = list.map(([i, j]) => vert(i, j, 5)), top = list.map(([i, j]) => j * W + i); for (let k = 0; k + 1 < list.length; k++) I.push(top[k], top[k + 1], low[k], top[k + 1], low[k + 1], low[k]); }, run = (n, f) => Array.from({ length: n + 1 }, (_, k) => f(k)); rim(run(nx, (k) => [nx - k, 0])); rim(run(nx, (k) => [k, nz])); rim(run(nz, (k) => [0, k])); rim(run(nz, (k) => [nx, nz - k]));
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(new Int8Array(Q), 4, true)); geo.setIndex(I); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3((bi * K + nx / 2) * 5 * step - half, (lo + hi) / 2, (bj * K + nz / 2) * 5 * step - half), Math.hypot(nx * 2.5 * step, nz * 2.5 * step, (hi - lo) / 2 + 5));
+      const m = new THREE.Mesh(geo, material); m.receiveShadow = true; m.matrixAutoUpdate = false; m.visible = false; group.add(m); blocks.push({ m, mine });
+    }
+    group.detail = (eye) => { for (const m of chunks) { const s = m.geometry.boundingSphere, d = Math.max(0, Math.hypot(s.center.x - eye.x, s.center.z - eye.z) - C * step * 0.7), l = d < 45 ? 1 : d < 130 ? 2 : 5; if (l !== m.level) { m.level = l; m.geometry.setIndex(index(l)); } } for (const { m, mine } of blocks) { const far = mine.every((q) => q.level === 5); if (far !== m.visible) { m.visible = far; for (const q of mine) q.visible = !far; } } }; return group;
   }
 }
 const tmp = {};

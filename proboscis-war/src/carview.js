@@ -44,8 +44,8 @@ export class Car {
   /** look: { paint, decal }, from cosmetics.js. home: which paint it leaves the factory with. */
   dress(look, home) { const key = `${look?.paint}/${look?.decal}/${home}`; if (key === this.key) return; this.key = key; let p = paintOf(look?.paint); if (!p.c) p = paintOf(HOME[home] || 'jungle'); p.c.forEach((c, i) => this.paint.uCamo.value[i].set(c)); this.paint.uCamoSize.value = p.size; if (this.decal) { this.decal.geometry.dispose(); this.decal.removeFromParent(); this.decal = null; } const g = picture(this.kind, look?.decal, this.shapes.body); if (g) { this.decal = new THREE.Mesh(g, decals()); this.group.add(this.decal); } }
   /** Puts every part where it is. v: a Vehicle. */
-  pose(v, dt, far) {
-    const S = v.spec, G = this.group; G.position.copy(v.pos); G.quaternion.copy(v.quat); const low = far > 48; if (low !== this.low) { this.low = low; this.body.geometry = low ? this.shapes.far || this.shapes.body : this.shapes.body; if (this.turret) this.turret.geometry = low ? this.shapes.turretFar || this.shapes.turret : this.shapes.turret; for (const g of this.guns) g.visible = !low; } if (this.decal) this.decal.visible = far < 60;
+  pose(v, dt) {
+    const S = v.spec, G = this.group; G.position.copy(v.pos); G.quaternion.copy(v.quat);
     const dead = v.hp <= 0; if (this.turret) { const T = this.turret; T.position.copy(S.turret.at); T.rotation.set(dead ? 0.16 : 0, v.turret, dead ? 0.2 : 0); if (dead) T.position.y += 0.12; v.recoil = Math.max(0, (v.recoil || 0) - dt * 2.6); this.barrel.position.copy(S.turret.barrel); this.barrel.position.z -= v.recoil * (v.kind === 'tank' ? 0.42 : 0.12); this.barrel.rotation.x = -v.barrel + (dead ? 0.2 : 0); }
     this.guns.forEach((o, i) => { const g = S.guns[i], w = v.aims[i]; if (g.on === 'turret') { if (o.parent !== this.turret) this.turret.add(o); } o.position.copy(g.at); o.rotation.set(-w.pitch, w.yaw, 0); }); if (this.rotor) { this.rotor.position.copy(S.rotor); this.rotor.rotation.y += v.spin * 30 * dt; this.tail.position.copy(S.tail); this.tail.rotation.x += v.spin * 44 * dt; } const hurt = dead ? 1 : Math.max(0, 1 - v.hp / S.hp) * 0.85; this.paint.uHurt.value += (hurt - this.paint.uHurt.value) * Math.min(1, dt * 4); this.paint.uGlow.value = dead ? 0 : v.driver !== null ? 0.8 : 0.35;
   }
@@ -61,8 +61,24 @@ export class Fittings {
   }
   dispose() { for (const { o } of this.sets) { o.removeFromParent(); o.dispose(); } for (const o of this.bits) o.removeFromParent(); }
 }
+/** Vehicles far away: everything of one kind in one go, each in its own paint. */
+class Far {
+  constructor(parent, vehicles) {
+    farMat ??= solidMaterial({ instanced: 'painted' }); this.sets = {}; for (const kind of new Set(vehicles.map((v) => v.kind))) {
+      const S = shapes(kind), most = vehicles.filter((v) => v.kind === kind).length, marks = Object.fromEntries(MARKS.map((k) => [k, new THREE.InstancedBufferAttribute(new Float32Array(most * 3), 3).setUsage(THREE.DynamicDrawUsage)]));
+      const part = (key, shape) => { if (!shape) return null; const g = new THREE.BufferGeometry(); g.setIndex(shape.index); for (const k in shape.attributes) g.setAttribute(k, shape.attributes[k]); for (const k of MARKS) g.setAttribute(k, marks[k]); const o = new THREE.InstancedMesh(g, farMat, most); o.frustumCulled = false; o.visible = false; parent.add(o); return { key, o }; };
+      this.sets[kind] = { n: 0, marks, parts: [part('body', S.far || S.body), part('turret', S.turretFar || S.turret), part('barrel', S.barrel), part('rotor', S.rotor)].filter(Boolean) };
+    }
+  }
+  begin() { for (const k in this.sets) this.sets[k].n = 0; }
+  add(car) { const T = this.sets[car.kind], i = T.n++, P = car.paint, U = P.uCamo.value; car.group.updateMatrixWorld(true); for (const { key, o } of T.parts) o.setMatrixAt(i, car[key].matrixWorld); [U[0], U[1], U[2], P.uTeam.value].forEach((c, k) => T.marks[MARKS[k]].setXYZ(i, c.r, c.g, c.b)); T.marks.aMark.setXYZ(i, P.uCamoSize.value, P.uHurt.value, P.uGlow.value); }
+  done() { for (const k in this.sets) { const { n, parts, marks } = this.sets[k]; for (const { o } of parts) { o.visible = n > 0; o.count = n; o.instanceMatrix.needsUpdate = true; } if (n) for (const m of MARKS) marks[m].needsUpdate = true; } }
+  dispose() { for (const k in this.sets) for (const { o } of this.sets[k].parts) { o.removeFromParent(); o.dispose(); } }
+}
+const MARKS = ['aCamoA', 'aCamoB', 'aCamoC', 'aTeam', 'aMark']; let farMat = null;
 export class CarView {
-  constructor(scene, battle, map) { this.group = new THREE.Group(); scene.add(this.group); this.battle = battle; this.map = map; this.cars = battle.vehicles.map((v) => { const c = new Car(v.kind, v.team); c.dress(null, map); this.group.add(c.group); return c; }); this.fit = new Fittings(this.group, battle.vehicles); }
-  update(dt, eye) { const near = this.fit.near = []; this.battle.vehicles.forEach((v, i) => { const c = this.cars[i], far = v.pos.distanceTo(eye); c.group.visible = v.pos.y > -100 && far < 330; if (!c.group.visible) return; c.setTeam(v.team); c.dress(v.look, this.map); c.pose(v, dt, far); if (far < 11) near.push(v); }); this.fit.update(eye); }
-  dispose() { for (const c of this.cars) c.dispose(); this.fit.dispose(); this.group.removeFromParent(); }
+  constructor(scene, battle, map) { this.group = new THREE.Group(); scene.add(this.group); this.battle = battle; this.map = map; this.cars = battle.vehicles.map((v) => { const c = new Car(v.kind, v.team); c.dress(null, map); this.group.add(c.group); return c; }); this.fit = new Fittings(this.group, battle.vehicles); this.far = new Far(this.group, battle.vehicles); }
+  /** dir: where the head looks. What is far off and behind us need not be drawn. */
+  update(dt, eye, dir) { const near = this.fit.near = [], F = this.far; F.begin(); this.battle.vehicles.forEach((v, i) => { const c = this.cars[i], far = v.pos.distanceTo(eye), on = v.pos.y > -100 && far < 330; c.group.visible = on && far < 48; if (!on) return; c.setTeam(v.team); c.dress(v.look, this.map); c.pose(v, dt); if (far >= 48 && (!dir || a.copy(v.pos).sub(eye).dot(dir) > far * 0.2)) F.add(c); if (far < 11) near.push(v); }); F.done(); this.fit.update(eye); }
+  dispose() { for (const c of this.cars) c.dispose(); this.fit.dispose(); this.far.dispose(); this.group.removeFromParent(); }
 }

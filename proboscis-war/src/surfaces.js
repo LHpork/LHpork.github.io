@@ -73,7 +73,12 @@ export function solidMaterial({ paint = null, instanced = false } = {}) {
       else { diffuseColor.rgb = tone; rough_ = .7; slope_.xy = vec2(.5); }
       float up = normalize(vWorldN).y; float wet = uWet * smoothstep(-.2, .7, up); diffuseColor.rgb *= 1. - .35 * wet; rough_ = mix(rough_, .22, wet * .8); if (uSnow > 0. && id < 209.) { float snow = uSnow * smoothstep(.55, .85, up + (texture2D(tNoise, vObj.xz * .2).a - .5) * .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.78, .82, .88), snow); rough_ = mix(rough_, .75, snow); }`);
     f = put(f, '#include <normal_fragment_maps>', 'if (id < 209.) { vec2 b_ = slope_.xy * 2. - 1.; normal = normalize(frameOf(-vViewPosition, normal, vQ) * vec3(b_ * 1.1, sqrt(max(.05, 1. - dot(b_, b_))))); }');
-    f = put(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow_;'); f = shine(f); s.fragmentShader = f;
+    f = put(f, '#include <emissivemap_fragment>', 'totalEmissiveRadiance += glow_;'); f = shine(f);
+    if (instanced === 'painted') {          // many vehicles in one go, each in its own colours
+      s.vertexShader = 'attribute vec3 aCamoA, aCamoB, aCamoC, aTeam, aMark; flat varying vec3 vCamoA, vCamoB, vCamoC, vTeam, vMark;\n' + put(s.vertexShader, '#include <begin_vertex>', '#include <begin_vertex>\nvCamoA = aCamoA; vCamoB = aCamoB; vCamoC = aCamoC; vTeam = aTeam; vMark = aMark;');
+      f = f.replace('uniform vec3 uCamo[3], uTeam, uSunView, uSunColor; uniform float uCamoSize, uHurt, uGlow,', 'flat varying vec3 vCamoA, vCamoB, vCamoC, vTeam, vMark; uniform vec3 uSunView, uSunColor; uniform float').replaceAll('uCamo[0]', 'vCamoA').replaceAll('uCamo[1]', 'vCamoB').replaceAll('uCamo[2]', 'vCamoC').replaceAll('uTeam', 'vTeam').replaceAll('uCamoSize', 'vMark.x').replaceAll('uHurt', 'vMark.y').replaceAll('uGlow', 'vMark.z');
+    }
+    s.fragmentShader = f;
   };
   m.customProgramCacheKey = () => 'solid' + instanced; return m;
 }
