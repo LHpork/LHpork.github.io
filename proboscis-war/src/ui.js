@@ -8,7 +8,7 @@ export const INK = '#f6ecd0', DIM = '#b9b594', HOT = '#ffb03a', PLATE = '#39402a
 const V = () => new THREE.Vector3(), a = V(), b = V(), m = new THREE.Matrix4(), MOST = 72, SIDE = 36, c1 = new THREE.Color(), c2 = new THREE.Color(), DEEPNESS = 0.02, BEVEL = 0.005;
 /** The order in which a board that hangs in the middle of the world is drawn: after all of it, so that no branch hides a button. */
 export const FRONT = 50;
-const hole = new THREE.ShaderMaterial({ colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: 'void main(){ gl_FragColor=vec4(0.); }' });
+const hole = new THREE.ShaderMaterial({ transparent: true, colorWrite: false, depthFunc: THREE.AlwaysDepth, side: THREE.DoubleSide, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); gl_Position.z=gl_Position.w*.99999; }', fragmentShader: 'void main(){ gl_FragColor=vec4(0.); }' });
 
 export class Board {
   /** w, h in metres. px: dots to a metre. bare: only what is written, without a plate behind it. */
@@ -22,7 +22,7 @@ export class Board {
   show(draw) { this.page = draw; this.group.visible = this.shown = !!draw; this.dirty = !!draw; if (draw) for (const q of this.list) q.fresh = 0.25; }
   refresh() { this.dirty = true; }
   /** In front of the world, whatever stands there. */
-  set front(on) { this.hole.visible = on; this.hole.renderOrder = FRONT; this.plate.renderOrder = this.keys.renderOrder = on ? FRONT + 1 : 0; this.keys.renderOrder += on ? 1 : 0; }
+  set front(on) { this.hole.visible = on; this.hole.renderOrder = FRONT; this.plate.renderOrder = this.keys.renderOrder = on ? FRONT + 1 : 0; this.keys.renderOrder += on ? 1 : 0; for (const m of [this.plate.material, this.keys.material]) { const t = on || m === this.plate.material && this.bare; if (m.transparent !== t) { m.transparent = t; m.needsUpdate = true; } } }          // among the see-through things, so that it can come after every sign in the air
   dispose() { this.group.removeFromParent(); this.tex.dispose(); this.plate.geometry.dispose(); this.plate.material.dispose(); this.geo.dispose(); this.keys.material.dispose(); }
 
   // ---- what a page can put on it -------------------------------------------------------------------------------------
