@@ -25,7 +25,7 @@ const plots = (L, y, soft = 14) => L.bases.map((b) => ({ x: b.x, z: b.z, w: 66, 
 const ring = (r, width, extra = {}) => ({ pts: Array.from({ length: 17 }, (_, i) => [cos(i / 8 * PI) * r, sin(i / 8 * PI) * r]), width, ...extra });
 
 // ---- 1. jungle: the main map ----------------------------------------------------------------------------
-const J = layout({ base: [-152, 0], a: [-74, 62], b: [-64, -60], main: [[-100, 9], [-66, -5], [-43, 0]], north: [[-110, 40], [-74, 50], [-36, 100], [22, 108], [64, 72], [104, 38]] });
+const J = layout({ base: [-152, 0], a: [-74, 62], b: [-64, -60], main: [[-100, 9], [-66, -5], [-52, -1, 1.6], [-44, 0, 1.5]], north: [[-110, 40], [-74, 50], [-36, 100], [22, 108], [60, 90], [92, 62], [112, 34]] });
 const jungleHills = hills(0.013, 4), riverX = (z) => 30 * sin(z * 0.02);
 const jungle = {
   id: 'jungle', name: 'Proboscis Basin', kind: 'Dense jungle', blurb: 'Rivers, a lost temple and rope bridges high in the trees.', size: 440, limit: 205, water: -1.5, beyond: 12, seed: 11, earth: 'earth', ...J, roads: [...J.roads, ring(16.5, 5)],
@@ -117,21 +117,21 @@ const city = {
 };
 
 // ---- 5. islands ------------------------------------------------------------------------------------------------------
-const I = layout({ base: [-158, 0], a: [-62, 88], b: [-74, -76], main: [[-104, 0], [-60, -6], [-34, 0], [-18, 0]], north: [[-120, 36], [-90, 78], [-62, 78], [-20, 92], [30, 90], [74, 76], [112, 44]], above: 1 });
+const I = layout({ base: [-158, 0], a: [-62, 88], b: [-74, -76], main: [[-104, 0], [-60, -6], [-34, 0], [-20, 0]], north: [[-120, 36], [-90, 78], [-62, 78], [-20, 92], [30, 90], [58, 82], [86, 62], [114, 40]], above: 1 });
 const coast = hills(0.03, 3), isle = [[0, 0, 50, 7], [-158, 0, 56, 3.6], [-62, 88, 38, 5], [-74, -76, 38, 5], [158, 0, 56, 3.6], [62, -88, 38, 5], [74, 76, 38, 5], [-10, 60, 15, 3], [10, -60, 15, 3], [-116, -62, 16, 6], [116, 62, 16, 6]];
 const islands = {
-  id: 'islands', name: 'Kahuna Atoll', kind: 'Tropical islands', blurb: 'Seven islands, one lighthouse, and a warm sea to swim in.', size: 480, limit: 226, water: 0, sea: true, beyond: 0, seed: 59, earth: 'earth', ...I,
+  id: 'islands', name: 'Kahuna Atoll', kind: 'Tropical islands', blurb: 'Seven islands, one lighthouse, and a warm sea to swim in.', size: 480, limit: 226, water: 0, sea: true, beyond: 0, seed: 59, earth: 'earth', ...I, roads: [...I.roads, ring(20, 5)],
   height(x, z) { let h = -7; for (const [a, b, r, y] of isle) { const d = hypot(x - a, z - b) + (coast(x, z) - 0.45) * 26; h = max(h, lerp(-7, y, smooth(r * 1.18, r * 0.42, d))); } return h + (coast(x * 2, z * 2) - 0.45) * 3 * smooth(0, 3, h); },
-  flats: [...plots(I, 3.2, 10), { x: 0, z: 0, r: 19, y: 6.5, soft: 14 }, ...I.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 14, y: 4, soft: 9 }))],
+  flats: [...plots(I, 3.2, 10), { x: 0, z: 0, r: 24, y: 6.5, soft: 14 }, ...I.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 14, y: 4, soft: 9 }))],
   ground: { layers: ['sand', 'grass', 'dirt', 'rock'], tints: ['#fff6e4', '#e8f4cc', '#e8d8b8', '#c0b8a8'], tile: [0.25, 0.3, 0.28, 0.15] },
   cover: (x, z, g, road) => { const n = noise2(x * 0.1, z * 0.1); return [smooth(1.7, 2.8, g.h + n * 1.4) * 0.95, smooth(1, -1, road + n * 2.6) * 0.85, 0]; },
   sky: { zenith: '#1f73c9', haze: '#bfe0ee', ground: '#8f8c62', sun: '#fff3d8', fog: 0.0028, weather: ['clear', 'clear', 'cloudy', 'clear', 'rain', 'storm'], start: 0.38 }, sounds: 'sea',
   flora: (() => { const away = (x, z) => near(x, z, I.zones, 14); return [{ kind: 'palm', n: 48, near: 4, above: 1, size: [0.6, 1.15], where: away }, { kind: 'jungleB', n: 24, near: 4.5, above: 2.6, size: [0.6, 1], where: away }, { kind: 'banana', n: 26, near: 2.4, above: 2.2, where: away, solid: false }, { kind: 'bush', n: 70, above: 1.6, size: [0.7, 1.3], tint: '#c4d89c' }, { kind: 'broad', n: 200, above: 2.2 }, { kind: 'grass', n: 420, above: 1.5, tint: '#dff0b0' }, { kind: 'flowers', n: 60, above: 2.2 }, { kind: 'aloe', n: 60, above: 1.3 }, { kind: 'babypalm', n: 60, above: 1.4 }]; })(),
   build(k, m) {
-    m.put(0, 0, 0, () => S.lighthouse(k, 18)); m.twin(-10, 8, 0.7, () => S.bunker(k, 8, 5, { slit: 'nw' })); m.twin(9, 11, 0.4, () => S.nest(k)); m.twin(-13, -7, 1, () => S.crates(k, 6)); m.twin(3, -13, 0, () => S.sandbags(k, 6, 4)); m.twin(-24, 14, 0.8, () => S.hut(k, 5, 4.4, { seed: 1 }));
+    m.put(0, 0, 0, () => S.lighthouse(k, 18)); m.twin(-10, 8, 0.7, () => S.bunker(k, 8, 5, { slit: 'nw' })); m.twin(9, 11, 0.4, () => S.nest(k)); m.twin(-13, -7, 1, () => S.crates(k, 6)); m.twin(3, -13, 0, () => S.sandbags(k, 6, 4)); m.twin(-27, 19, 0.8, () => S.hut(k, 5, 4.4, { seed: 1 }));
     for (const [x, z, a, i] of [[-76, 94, 1.8, 1], [-62, 104, PI, 2], [-48, 96, -2, 3], [-72, 76, 0.6, 4]]) m.twin(x, z, a, () => S.hut(k, 5, 4.4, { seed: i })); m.twin(-62, 88, 0, () => S.nest(k, 2.4)); m.twin(-54, 86, 0.5, () => S.crates(k, 4)); m.at(-62, 0.8, 114, 0, () => S.pier(k, 20)); m.at(62, 0.8, -114, PI, () => S.pier(k, 20)); m.at(-57, -0.7, 130, 0.4, () => S.boat(k)); m.at(57, -0.7, -130, 0.4 + PI, () => S.boat(k, '#a0563c'));
     m.twin(-84, -84, 0.8, () => S.bunker(k, 9, 6, { slit: 'sw', door: 'n' })); m.twin(-64, -84, 0.3, () => S.nissen(k, 3.8, 10, { color: '#7f8a78', open: 'ns' })); m.twin(-74, -76, 0, () => S.barrier(k, 2)); m.twin(-82, -68, 0.6, () => S.sandbags(k, 5, 4)); m.twin(-66, -68, 0.6, () => S.drums(k, 5)); m.twin(-88, -72, 0, () => S.tower(k, 6.5));
-    m.twin(-10, 60, 0.4, () => S.hut(k, 5, 4.4, { seed: 7 })); m.twin(-116, -62, 0.2, () => S.idol(k, 1.3)); m.at(-120, -0.9, -26, 1.1, () => S.boat(k, '#7a6a5a')); m.at(120, -0.9, 26, 1.1 + PI, () => S.boat(k, '#7a6a5a')); m.bases({ hut: '#7f8a78' }); m.scatter(40, (r) => S.rock(k, r.range(0.6, 2.4), 1 + Math.floor(r() * 99), { color: '#a8a294' }), 3, 0.4);
+    m.twin(-10, 60, 0.4, () => S.hut(k, 5, 4.4, { seed: 7 })); m.twin(-116, -62, 0.2, () => S.idol(k, 1.3)); m.at(-138, -0.9, -36, 1.1, () => S.boat(k, '#7a6a5a')); m.at(138, -0.9, 36, 1.1 + PI, () => S.boat(k, '#7a6a5a')); m.bases({ hut: '#7f8a78' }); m.scatter(40, (r) => S.rock(k, r.range(0.6, 2.4), 1 + Math.floor(r() * 99), { color: '#a8a294' }), 3, 0.4);
   },
 };
 
