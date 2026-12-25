@@ -1,0 +1,2 @@
+export class Net { constructor() { this.on = false; this.host = true; this.slot = 0; this.looking = false; this.problem = ''; this.heard = false; } lobbies() { return []; } look() {} leave() {} update() {} text() { return ''; } crowd() { return []; } mute() {} talking() { return 0; } async go() { return false; } async mic() { return false; } silent() { return ''; } }
+export const LETTERS = 'BCDFGHJKLMNPQRSTVWXZ';

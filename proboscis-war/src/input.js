@@ -27,7 +27,7 @@ export class XRInput {
 export class FlatInput {
   constructor(el) {
     this.state = blank(); this.flat = true; this.keys = new Set(); this.yaw = 0; this.pitch = 0; this.mouse = new THREE.Vector2(9, 9); this.clicked = false; this.fire = this.alt = false; this.playing = false; this.taps = new Set(); this.phase = 0; this.jump = 0; this.pose = null;
-    const TAP = { KeyR: 'high1', KeyQ: 'low1', KeyE: 'low0', Escape: 'high0', KeyM: 'high0', KeyG: 'gadget', KeyH: 'click1', KeyB: 'gear' };
+    const TAP = { KeyR: 'high1', KeyQ: 'low1', KeyE: 'low0', Escape: 'high0', KeyM: 'high0', KeyG: 'gadget', KeyH: 'click1', KeyB: 'gear', Tab: 'click0' };
     addEventListener('keydown', (e) => { if (e.target?.tagName === 'INPUT') return; if (['Space', 'Tab', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; this.keys.add(e.code); if (TAP[e.code]) this.taps.add(TAP[e.code]); if (e.code === 'Space') this.jump = 1; });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.fire = this.alt = false; }); el.addEventListener('contextmenu', (e) => e.preventDefault()); el.addEventListener('wheel', (e) => { if (this.playing && performance.now() - (this.wheelAt || 0) > 220) { this.wheelAt = performance.now(); this.taps.add('low1'); } else this.scroll = (this.scroll || 0) + Math.sign(e.deltaY); }, { passive: true });
     const at = (e) => { const r = el.getBoundingClientRect(); this.mouse.set((e.clientX - r.left) / r.width * 2 - 1, 1 - (e.clientY - r.top) / r.height * 2); }; let drag = null, last = null;
@@ -38,7 +38,7 @@ export class FlatInput {
   takeClick() { const c = this.clicked; this.clicked = false; return c; }
   look(x, y) { const k = this.alt ? 0.45 : 1; this.yaw -= x * k; this.pitch = Math.min(1.45, Math.max(-1.45, this.pitch - y * k)); }
   /** How far the keys push: [right, forward]. */
-  get push() { const K = this.keys, on = (...l) => l.some((k) => K.has(k)) ? 1 : 0; return [on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')]; }
+  get push() { if (this.pad) return this.pad; const K = this.keys, on = (...l) => l.some((k) => K.has(k)) ? 1 : 0; return [on('KeyD', 'ArrowRight') - on('KeyA', 'ArrowLeft'), on('KeyW', 'ArrowUp') - on('KeyS', 'ArrowDown')]; }
   /** gun: 'two' hands, 'one', or none; seated: the hands are busy with a vehicle. */
   read(dt, { playing = false, gun = null, grounded = true, speed = 0, throwing = false } = {}) {
     const s = this.state, K = this.keys; this.playing = playing; s.taps.clear(); if (playing) for (const t of this.taps) s.taps.add(t); else if (this.taps.has('high0')) s.taps.add('high0'); this.taps.clear(); const pitch = playing ? this.pitch : 0, yaw = playing ? this.yaw : 0; tilt.setFromAxisAngle(X, pitch); spin.setFromAxisAngle(Y, yaw); s.headQuat.copy(spin).multiply(tilt); s.talk = K.has('KeyV');

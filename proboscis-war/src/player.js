@@ -18,13 +18,13 @@ const POUCH = V(0.0, -0.44, -0.12), BELT = V(0.25, -0.46, 0.02), BACK = V(0.17, 
 
 export class Player {
   constructor({ scene, audio }) {
-    this.scene = scene; this.audio = audio; this.rig = new THREE.Group(); scene.add(this.rig); this.body = new Monkey(settings.wearing, { local: true, team: 0 }); this.gun = new Gun('howler'); this.rest = new Gun('nipper'); this.group = new THREE.Group(); this.group.add(this.body.group, this.gun.group, this.rest.group); scene.add(this.group);
+    this.scene = scene; this.audio = audio; this.rig = new THREE.Group(); scene.add(this.rig); this.body = new Monkey(settings.wearing, { local: true, team: 0 }); this.gun = new Gun('howler'); this.spareGun = new Gun('nipper'); this.group = new THREE.Group(); this.group.add(this.body.group, this.gun.group, this.spareGun.group); scene.add(this.group);
     this.thing = new THREE.Mesh(undefined, gunMaterial()); this.thing.visible = false; this.spare = new THREE.Mesh(undefined, gunMaterial()); this.spare.visible = false; this.group.add(this.thing, this.spare); this.pose = Object.assign(newPose(), { gunHand: 1, steady: false, grabs: [-1, -1], gun: { on: true, p: V(), q: Q() }, thing: null });
     this.lens = new THREE.Mesh(new THREE.CircleGeometry(1, 24), new THREE.MeshBasicMaterial({ color: '#0b1016', fog: false, toneMapped: false })); this.lens.visible = false; this.gun.group.add(this.lens); this.ctl = idle(); this.controls = []; this.battle = null; this.input = null; this.hands = [0, 1].map(() => ({ grab: null, was: false, wasT: false, v: V(), last: V(), had: false, start: V(), zero: 0 })); this.quats = [Q(), Q()]; this.headQuat = Q(); this.fade = 0; this.blur = 0; this.prompt = ''; this.onHit = () => {}; this.ask = () => {}; this.reset();
   }
   get me() { return this.battle?.me; }
   get head() { return this.loco ? this.loco.head : ORIGIN; }
-  get D() { return settings.lefty ? 0 : 1; }
+  get D() { return settings.lefty && !this.flat ? 0 : 1; }
   reset() { this.ammo = {}; this.slot = 'primary'; this.next = 0; this.kick = 0; this.warm = 0; this.loading = null; this.steady = false; this.holster = false; this.got = null; this.heat = {}; this.hot = false; this.seat = null; this.on = null; this.burst = 0; this.zoom = 0; for (const h of this.hands) h.grab = null; }
   /** A new battle, or the same one from another place. */
   start(battle) { this.battle = battle; this.loco = new Locomotion(battle.world); this.loco.gravity = battle.gravity; this.loco.headLocal.copy(this.input?.head || this.loco.headLocal); this.loco.mayGrab = (h) => this.#mayGrab(h); this.loco.onEvent = (name, h) => this.#felt(name, h); this.reset(); this.body.setLook(settings.wearing); }
@@ -32,6 +32,10 @@ export class Player {
   wear() { this.body.setLook(settings.wearing); }
   /** Puts the head somewhere, looking along yaw (as soldiers have it: 0 is +z). */
   put(pos, yaw) { const L = this.loco; L.headLocal.copy(this.input.head); L.teleport(pos, turned(yaw + PI - yawOf(this.input.headQuat))); this.fade = 1; }
+
+  /** Not in battle: at the main menu. Head and hands are free, the rest stays where it was put. */
+  visit(world) { this.battle = null; this.loco = new Locomotion(world); this.reset(); }
+  rest(dt, source, input) { const L = this.loco; this.source = source; this.input = input; this.flat = !!source.flat; this.fade = max(0, this.fade - dt * 3); this.blur = 0; L.headLocal.copy(input.head); L.toWorld(L.headLocal, L.head); q.setFromAxisAngle(UP, L.yaw); this.headQuat.copy(q).multiply(input.headQuat); this.facing = yawOf(this.headQuat); for (const i of [0, 1]) { const h = L.hands[i]; h.holding = h.touching = false; h.local.copy(input.hands[i].pos); L.toWorld(h.local, h.pos); this.quats[i].copy(q).multiply(input.hands[i].quat); for (const k of [0, 1, 2]) this.pose.fingers[i][k] = input.hands[i].fingers[k]; } this.rig.position.copy(L.rig); this.rig.quaternion.setFromAxisAngle(UP, L.yaw); this.group.visible = !this.flat; if (this.flat) return; this.gun.group.visible = this.spareGun.group.visible = this.thing.visible = this.spare.visible = false; this.body.group.visible = true; this.body.setTeam(0); this.body.update(L.head, this.headQuat, [L.hands[0].pos, L.hands[1].pos], this.quats, this.pose.fingers, dt, {}); }
 
   // ---- what the hands may do ------------------------------------------------------------------------------------------
   #mayGrab(h) { const i = this.loco.hands.indexOf(h); if (this.hands[i].busy) return false; if (i === this.D && !this.holster) { this.loco.world.normal(h.pos, n); return n.y < 0.55; } return true; }
@@ -47,7 +51,7 @@ export class Player {
     const place = [0, 1].map((i) => this.hands[i].at = (this.hands[i].at || V()).copy(input.hands[i].pos).sub(input.head).multiplyScalar(reach).add(input.head)); this.prompt = '';
     if (!s.alive) this.#dead(dt, input); else if (s.seat) this.#sit(dt, input, place, live); else this.#move(dt, input, place, live);
     q.setFromAxisAngle(UP, L.yaw); this.headQuat.copy(q).multiply(input.headQuat); this.facing = yawOf(this.headQuat); for (const i of [0, 1]) { this.quats[i].copy(q).multiply(input.hands[i].quat); const h = this.hands[i]; h.v.lerp(a.copy(L.hands[i].pos).sub(h.last).divideScalar(max(dt, 0.004)), min(1, dt * 22)); h.last.copy(L.hands[i].pos); }
-    if (s.alive) { this.#belts(dt, input, live); this.#arms(dt, input, live); } else { this.gun.group.visible = this.rest.group.visible = this.thing.visible = this.spare.visible = false; this.pose.gun.on = false; }
+    if (s.alive) { this.#belts(dt, input, live); this.#arms(dt, input, live); } else { this.gun.group.visible = this.spareGun.group.visible = this.thing.visible = this.spare.visible = false; this.pose.gun.on = false; }
     this.#show(dt, input); this.rig.position.copy(L.rig); this.rig.quaternion.setFromAxisAngle(UP, L.yaw); a.set(0, 0, -1).applyQuaternion(this.headQuat); s.pos.copy(this.head); s.yaw = atan2(a.x, a.z); s.pitch = Math.asin(clamp(a.y, -1, 1)); s.vel.copy(s.seat ? s.seat.v.vel : L.vel); for (const i of [0, 1]) { this.hands[i].was = input.hands[i].squeeze; this.hands[i].wasT = input.hands[i].trigger; }
     const fast = s.seat ? s.seat.v.vel.length() * 0.5 : L.vel.length(), want = this.flat ? 0 : settings.vignette * smooth(2.5, 9, fast); this.blur += (want - this.blur) * min(1, dt * 6);
   }
@@ -141,7 +145,7 @@ export class Player {
       if (this.loading) { this.loading.t += dt; if (this.loading.t > this.loading.need) { this.loading = null; this.ammo[this.slot] = W.cell; this.audio.cellIn(g.position); this.haptic(D, 0.6, 40); } } G.cell.visible = this.ammo[this.slot] > 0 || !!this.loading && this.loading.t > this.loading.need * 0.6; this.#pull(dt, input, live, W, id, two); G.update(dt, { firing: !!s.trigger, pump: W.pump ? this.pumped(W) : 0 });
     } else { this.warm = 0; this.steady = false; }
     // what is not in the hand hangs on the belt or on the back
-    const other = this.slot === 'primary' ? 'pistol' : 'primary', R = this.rest, show = this.holster ? this.slot : other; R.set(s.loadout[show]); R.group.visible = !this.flat; q.setFromAxisAngle(UP, this.facing); if (show === 'pistol') { this.#belt(BELT, R.group.position); R.group.quaternion.copy(q).multiply(q2.setFromAxisAngle(X, -1.35)); } else { this.#belt(BACK, R.group.position); R.group.position.y -= 0.18; R.group.quaternion.copy(q).multiply(q2.setFromEuler(e.set(1.2, 0, 0.5))); }
+    const other = this.slot === 'primary' ? 'pistol' : 'primary', R = this.spareGun, show = this.holster ? this.slot : other; R.set(s.loadout[show]); R.group.visible = !this.flat; q.setFromAxisAngle(UP, this.facing); if (show === 'pistol') { this.#belt(BELT, R.group.position); R.group.quaternion.copy(q).multiply(q2.setFromAxisAngle(X, -1.35)); } else { this.#belt(BACK, R.group.position); R.group.position.y -= 0.18; R.group.quaternion.copy(q).multiply(q2.setFromEuler(e.set(1.2, 0, 0.5))); }
     const T = this.thing, C = this.spare, hand = L.hands[off].pos; T.visible = C.visible = false; P.thing = null; if (this.got === 'cell') { C.visible = true; C.geometry = G.shape.cell; C.position.copy(hand); C.quaternion.copy(this.quats[off]); } else if (this.got) { T.visible = true; T.geometry = thingShape(this.got); T.position.copy(hand).addScaledVector(a.set(0, 0, -1).applyQuaternion(this.quats[off]), 0.05); T.quaternion.copy(this.quats[off]); P.thing = this.got; }
   }
   pumped(W) { const t = 1 - this.next * W.rate; return this.next > 0 ? max(0, 1 - abs(t - 0.55) / 0.22) : 0; }

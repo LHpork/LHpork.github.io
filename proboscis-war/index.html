@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Proboscis War</title>
+<meta name="description" content="A free multiplayer VR war game that never ends. You are a proboscis monkey soldier: run on your hands, climb, shoot blasters, drive tanks and fly helicopters. Red against Blue on eight big maps, for Meta Quest and other headsets, or on a screen.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b0d07">
+<link rel="manifest" href="app.webmanifest">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icon-192.png">
+<style>
+@font-face{font-family:"Lilita One";src:url(assets/lilita-one.woff2);font-display:swap}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0d07;color:#f6ecd0;font:17px/1.4 "Lilita One",system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:0}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 50% 20%,#3a4422,#0b0d07 70%);transition:opacity .7s}
+#load.gone{opacity:0;pointer-events:none}#load h1{font-size:clamp(34px,9vw,84px);line-height:1;margin:0 0 12px;font-weight:400;color:#ffb03a}#load p{margin:0 16px;font-size:20px}
+#ui{position:fixed;inset:0;z-index:1;pointer-events:none}#ui button{pointer-events:auto;font:inherit;border:0;cursor:pointer;touch-action:none}
+#ui button:focus-visible{outline:4px solid #fff}
+#top{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:min(94vw,760px);text-align:center}
+#vr{background:#c2551c;color:#fff4d8;font-size:24px!important;padding:12px 34px;border-radius:8px;box-shadow:0 5px 0 #6a2a0a}
+#note{margin:8px 0 0;text-shadow:0 1px 5px #000,0 0 2px #000}
+#dot{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px;opacity:.9}#dot::before,#dot::after{content:"";position:absolute;background:#fff4d8;box-shadow:0 0 0 1px #0008}#dot::before{left:14px;top:0;width:2px;height:30px;-webkit-mask:linear-gradient(#000 9px,#0000 9px 21px,#000 21px);mask:linear-gradient(#000 9px,#0000 9px 21px,#000 21px)}#dot::after{top:14px;left:0;height:2px;width:30px;-webkit-mask:linear-gradient(90deg,#000 9px,#0000 9px 21px,#000 21px);mask:linear-gradient(90deg,#000 9px,#0000 9px 21px,#000 21px)}
+#scope{position:absolute;inset:0;background:radial-gradient(circle at 50% 50%,#0000 0 34vmin,#0b0d07 34.6vmin)}#scope::before{content:"";position:absolute;left:calc(50% - 1px);top:calc(50% - 34vmin);width:2px;height:68vmin;background:#0b0d07aa}#scope::after{content:"";position:absolute;top:calc(50% - 1px);left:calc(50% - 34vmin);height:2px;width:68vmin;background:#0b0d07aa}
+#touch{position:absolute;inset:0}#pad{position:absolute;left:20px;bottom:40px;width:132px;height:132px;border-radius:50%;background:#14180b88;border:3px solid #f6ecd0aa;pointer-events:auto;touch-action:none}
+#pad::after{content:"";position:absolute;inset:38px;border-radius:50%;background:#f6ecd0cc;transform:translate(calc(var(--x,0)*36px),calc(var(--y,0)*36px))}
+#touch button{position:absolute;width:70px;height:70px;border-radius:50%;background:#14180b99;color:#f6ecd0;border:3px solid #f6ecd0aa;font-size:15px}
+#tf{right:20px;bottom:46px;width:88px!important;height:88px!important;background:#c2551ccc!important}#tj{right:120px;bottom:40px}#tu{right:112px;bottom:122px}#tr{right:24px;bottom:146px}#tm{top:14px;right:14px;width:64px!important;height:48px!important;border-radius:12px!important}
+</style>
+<script>
+// Started from its icon (./?app), the game begins in VR. The headset only allows that right after the tap on the icon, so it cannot wait until the jungle has grown.
+if (/[?&]app\b/.test(location.search) && navigator.xr) window.early = navigator.xr.requestSession('immersive-vr', { requiredFeatures: ['local-floor'] }).catch(() => null);
+</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Proboscis War game view"></canvas>
+<div id="ui" hidden>
+  <div id="scope" hidden></div><div id="dot" hidden></div>
+  <div id="touch" hidden><div id="pad" aria-label="Run"></div><button id="tj">Jump</button><button id="tu">Use</button><button id="tr">Reload</button><button id="tf">Fire</button><button id="tm">Menu</button></div>
+  <div id="top"><button id="vr" hidden>Enter VR</button><p id="note"></p></div>
+</div>
+<div id="load"><h1>PROBOSCIS WAR</h1><p id="stage">Waking the monkeys</p></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
