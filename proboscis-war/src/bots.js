@@ -8,7 +8,7 @@ import { vec } from './battle.js';
 import { clamp } from './rng.js';
 
 const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z), { sin, cos, abs, min, max, hypot, atan2, asin, random, PI } = Math, dir = {}, d = V(), e = V(), m = V(), t = V(), gauss = () => (random() + random() + random() - 1.5) * 0.82;
-const BEST = { assault: 24, sniper: 75, shotgun: 7, machine: 32, launcher: 28, pistol: 14 }, RUN = 4.5, TALL = 1.12;
+const BEST = { assault: 24, sniper: 75, shotgun: 7, machine: 32, launcher: 28, pistol: 14 }, RUN = 4.5, TALL = 0.74;
 
 export class Army {
   constructor(battle) { this.battle = battle; this.jobs = []; }
@@ -79,7 +79,7 @@ class Brain {
     let nx = s.pos.x + s.vel.x * dt, nz = s.pos.z + s.vel.z * dt; if (!this.free(grid, nx, nz)) { if (this.free(grid, nx, s.pos.z)) nz = s.pos.z; else if (this.free(grid, s.pos.x, nz)) nx = s.pos.x; else { nx = s.pos.x; nz = s.pos.z; if ((this.stuck += dt) > 1.2) { this.stuck = 0; const q = grid.free(s.pos.x, s.pos.z, 8); nx = grid.x(q); nz = grid.z(q); } } } else this.stuck = 0;
     s.pos.x = nx; s.pos.z = nz; const T = B.field.terrain, h = T.heightAt(nx, nz), q = grid.at(nx, nz), floor = max(grid.floor[q] > h + 0.3 && grid.floor[q] < s.pos.y + 0.6 ? grid.floor[q] : h, T.water - 0.35) + TALL; if (this.vy) { s.pos.y += this.vy * dt; this.vy -= 9.8 * B.gravity * dt; if (s.pos.y < floor) { s.pos.y = floor; this.vy = 0; } } else s.pos.y += clamp(floor - s.pos.y, -dt * 7, dt * 9);
     // eyes and gun
-    if (fighting) this.shoot(dt, W, range); else { s.trigger = 0; if (pace > 0.5) this.face(atan2(s.vel.x, s.vel.z), 0, dt * 5); else { this.face(s.yaw + sin(this.sway * 0.7) * dt * 1.4, 0, 1); if (this.cell < W.cell && this.rest < 0) { this.cell = W.cell; this.rest = W.reload; } } }
+    s.aiming = !!fighting; if (fighting) this.shoot(dt, W, range); else { s.trigger = 0; if (pace > 0.5) this.face(atan2(s.vel.x, s.vel.z), 0, dt * 5); else { this.face(s.yaw + sin(this.sway * 0.7) * dt * 1.4, 0, 1); if (this.cell < W.cell && this.rest < 0) { this.cell = W.cell; this.rest = W.reload; } } }
     if (this.nade < 0) this.gadget(range, fighting);
   }
   free(g, x, z) { const a = g.at(this.s.pos.x, this.s.pos.z), b = g.at(x, z); return a === b || g.cost[b] < 255 && g.step(a, b) || g.cost[a] === 255; }
@@ -110,7 +110,7 @@ class Brain {
     if (D.lost > 4) { D.lost = 0; if (hypot(v.pos.x - v.home.pos.x, v.pos.z - v.home.pos.z) > 20 || random() < 0.5) { B.exit(s.id); return; } } if (far < 16 && !heavy && !(B.mode.eager && S.guns.length)) { if ((this.stay = (this.stay || 0) + dt) > 1.2) { this.stay = 0; B.exit(s.id); } } else if (far < 16) this.plan = min(this.plan, 6); if (v.hp < S.hp * 0.16 && random() < dt * 0.4) B.exit(s.id);
   }
   gunner(dt, v, gun) {
-    const { B, s } = this, S = v.spec, g = v.spec.guns[gun], W = this.arms(), P = this.prey && !this.lost ? this.prey : null, from = this.from ??= V(), aim = this.aim ??= V(); v.aim(gun, aim, from); s.trigger = 0; this.cooled = max(0, (this.cooled || 0) - dt * 0.3); if (this.cooled >= 1) this.hot = true; if (this.cooled < 0.3) this.hot = false;
+    const { B, s } = this, S = v.spec, g = v.spec.guns[gun], W = this.arms(), P = this.prey && !this.lost ? this.prey : null, from = this.from ??= V(), aim = this.aim ??= V(); v.aim(gun, aim, from); s.trigger = 0; s.aiming = true; this.cooled = max(0, (this.cooled || 0) - dt * 0.3); if (this.cooled >= 1) this.hot = true; if (this.cooled < 0.3) this.hot = false;
     if (!P) { if (gun !== 'pods') { d.set(sin(v.yaw + (g?.yaw || 0) + sin(this.sway * 0.35) * 0.7), 0, cos(v.yaw + (g?.yaw || 0) + sin(this.sway * 0.35) * 0.7)); v.point(gun, d, dt * 0.5); } s.yaw = atan2(aim.x, aim.z); return; }
     this.middle(P, t); const range = t.distanceTo(from), time = W.blast ? range / W.speed : 0; if (time) { t.addScaledVector(P.vel, time); t.y += 0.5 * (W.fall || 0) * time * time; } d.copy(t).sub(from).normalize(); if (gun !== 'pods') v.point(gun, d, dt); const off = d.angleTo(aim); s.yaw = atan2(aim.x, aim.z); s.pitch = asin(clamp(aim.y, -1, 1)); const wide = W.blast ? 0.05 + 2.2 / max(10, range) : 0.05 + 0.8 / max(8, range); if (off > wide || this.next > 0 || this.seen < 0.5 + (1 - this.skill) * 0.5 || this.hot || gun === 'pods' && !P.spec && range > 70) return;
     const miss = (0.012 + 0.018 * (1 - this.skill)) * (W.blast ? 0.7 : 1); aim.x += gauss() * miss; aim.y += gauss() * miss; aim.z += gauss() * miss; aim.normalize(); this.army.fire(s, gun === 'main' ? S.turret.weapon : gun === 'pods' ? S.podWeapon : g.weapon, from, aim.clone(), v); if (gun === 'pods') v.pod++; s.trigger = 1; s.fired = B.time; this.cooled += (W.heat || 0) * 1.4; this.next = 1 / W.rate * (W.big ? 1.3 + random() * 0.6 : 1); if (!W.big && gun !== 'pods') { if (this.burst <= 0) this.burst = 6 + Math.floor(random() * 12); if (--this.burst <= 0) this.next = 0.5 + random() * 0.8; } else if (gun === 'pods' && --this.burst <= 0) { this.burst = 5; this.next = 3.5; }

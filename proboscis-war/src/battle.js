@@ -14,7 +14,7 @@ const NAMES = 'Bongo Mango Kiki Tupai Jambu Rambo Pongo Coco Durian Nono Limau P
 export const vec = (p) => [Math.round(p.x * 100) / 100, Math.round(p.y * 100) / 100, Math.round(p.z * 100) / 100];
 
 export class Soldier {
-  constructor(id, team, o = {}) { Object.assign(this, { id, team, human: id < SEATS, name: o.name || '', look: o.look || null, loadout: cleanLoadout(o.loadout), pos: V(0, -50, 0), vel: V(), yaw: 0, pitch: 0, hp: 0, dead: 1, guard: 0, seat: null, weapon: LOADOUT.primary, k: 0, d: 0, score: 0, streak: 0, calm: 0, trigger: 0, step: 0, boost: 0, pose: null, bot: null, talking: 0 }); this.weapon = this.loadout.primary; }
+  constructor(id, team, o = {}) { Object.assign(this, { id, team, human: id < SEATS, name: o.name || '', look: o.look || null, garage: o.garage || null, loadout: cleanLoadout(o.loadout), pos: V(0, -50, 0), vel: V(), yaw: 0, pitch: 0, hp: 0, dead: 1, guard: 0, seat: null, weapon: LOADOUT.primary, k: 0, d: 0, score: 0, streak: 0, calm: 0, trigger: 0, step: 0, boost: 0, pose: null, bot: null, talking: 0 }); this.weapon = this.loadout.primary; }
   get alive() { return this.hp > 0; }
 }
 
@@ -35,11 +35,11 @@ export class Battle {
   // ---- who is there ------------------------------------------------------------------------------------------
   /** Which side needs somebody most: the one with fewer players, then the one that is losing. */
   weaker() { const h = [this.count(0, true), this.count(1, true)]; if (h[0] !== h[1]) return h[0] < h[1] ? 0 : 1; if (this.score[0] !== this.score[1]) return this.score[0] < this.score[1] ? 0 : 1; return this.count(0) <= this.count(1) ? 0 : 1; }
-  join(slot, o = {}) { const old = this.get(slot); if (old) this.emit({ t: 'left', who: slot }); this.emit({ t: 'join', who: slot, team: o.team === 0 || o.team === 1 ? o.team : this.weaker(), name: String(o.name || 'Monkey').slice(0, 16), look: o.look, loadout: cleanLoadout(o.loadout) }); this.fill(); return this.get(slot); }
+  join(slot, o = {}) { const old = this.get(slot); if (old) this.emit({ t: 'left', who: slot }); this.emit({ t: 'join', who: slot, team: o.team === 0 || o.team === 1 ? o.team : this.weaker(), name: String(o.name || 'Monkey').slice(0, 16), look: o.look, garage: o.garage, loadout: cleanLoadout(o.loadout) }); this.fill(); return this.get(slot); }
   leave(slot) { if (this.get(slot)) this.emit({ t: 'left', who: slot }); this.fill(); }
   /** Can this one change sides without making the teams lopsided? */
   mayMove(id) { const s = this.get(id); return !!s && this.count(1 - s.team, true) <= this.count(s.team, true) - 1; }
-  move(id) { if (!this.mayMove(id)) return false; const s = this.get(id); this.emit({ t: 'join', who: id, team: 1 - s.team, name: s.name, look: s.look, loadout: s.loadout, k: s.k, d: s.d, score: s.score }); this.fill(); return true; }
+  move(id) { if (!this.mayMove(id)) return false; const s = this.get(id); this.emit({ t: 'join', who: id, team: 1 - s.team, name: s.name, look: s.look, garage: s.garage, loadout: s.loadout, k: s.k, d: s.d, score: s.score }); this.fill(); return true; }
   /** The computer makes up the numbers, on both sides. */
   fill() {
     if (!this.host) return; for (const team of [0, 1]) { let n = this.count(team); while (n > this.size) { const b = [...this.soldiers.values()].filter((s) => !s.human && s.team === team).sort((p, q) => p.alive - q.alive || p.score - q.score)[0]; if (!b) break; this.emit({ t: 'left', who: b.id }); n--; } while (n < this.size) { let id = SEATS; while (this.soldiers.has(id)) id++; if (id >= MOST) break; this.emit({ t: 'join', who: id, team, name: NAMES[(id * 7 + this.id) % NAMES.length], look: null, loadout: this.arm(id) }); n++; } }
@@ -59,7 +59,7 @@ export class Battle {
   landing(team, place) {
     const base = this.field.bases[team], clear = (p) => { let d = 99; for (const s of this.soldiers.values()) if (s.alive) d = min(d, hypot(s.pos.x - p.x, s.pos.z - p.z)); for (const v of this.vehicles) d = min(d, hypot(v.pos.x - p.x, v.pos.z - p.z) - v.spec.size[2]); return d; }; let best = null, far = -9; const foot = this.field.nav.foot;
     if (place.id === 'base') for (const p of base.spawns) { const d = min(6, clear(p)) + this.rng() * 2; if (d > far) { far = d; best = p; } } else for (let i = 0; i < 14; i++) { const w = this.rng() * 6.283, r = 4 + this.rng() * 7, k = foot.free(place.x + sin(w) * r, place.z + cos(w) * r, 5), p = V(foot.x(k), foot.floor[k], foot.z(k)), d = min(6, clear(p)); if (d > far) { far = d; best = p; } }
-    const pos = V(best.x, this.stand(best.x, best.z, best.y + 0.6) + 1.15, best.z), other = this.field.bases[1 - team]; return { pos, yaw: place.id === 'base' ? base.yaw : Math.atan2(other.x - pos.x, other.z - pos.z) };
+    const pos = V(best.x, this.stand(best.x, best.z, best.y + 0.6) + 0.95, best.z), other = this.field.bases[1 - team]; return { pos, yaw: place.id === 'base' ? base.yaw : Math.atan2(other.x - pos.x, other.z - pos.z) };
   }
   /** The height of what you would stand on here, coming from y. */
   stand(x, z, y) { return y + 0.3 - (this.world.ray(a.set(x, y + 0.3, z), DOWN, 30) ? this.world.far : 0); }
@@ -70,9 +70,9 @@ export class Battle {
     switch (e.t) {
       case 'join': { const o = new Soldier(e.who, e.team, e); if (s) { this.unseat(s); o.k = s.k; o.d = s.d; o.score = s.score; } if (e.k !== undefined) Object.assign(o, { k: e.k, d: e.d, score: e.score }); o.dead = o.human ? 0.2 : 0.4 + (e.who % 12) * 0.35; this.soldiers.set(e.who, o); if (e.who === this.me?.id) this.me = o; break; }
       case 'left': if (s) { this.unseat(s); this.drop(s.id); this.soldiers.delete(e.who); } break;
-      case 'gear': if (s) { s.loadout = cleanLoadout(e.loadout); if (e.look) s.look = e.look; if (e.name) s.name = e.name; if (!s.alive || e.now) { s.weapon = s.loadout.primary; s.uses = undefined; } } break;
+      case 'gear': if (s) { s.loadout = cleanLoadout(e.loadout); if (e.look) s.look = e.look; if (e.garage) s.garage = e.garage; if (e.name) s.name = e.name; if (!s.alive || e.now) { s.weapon = s.loadout.primary; s.uses = undefined; } } break;
       case 'spawn': if (s) { this.unseat(s); s.pos.fromArray(e.pos); s.vel.set(0, 0, 0); s.yaw = e.yaw; s.pitch = 0; s.hp = PLAY.health; s.dead = 0; s.guard = PLAY.protect; s.calm = 9; s.weapon = s.loadout.primary; s.boost = 0; s.uses = undefined; s.fresh = true; s.trail = null; } break;
-      case 'seat': { const v = this.vehicles[e.v]; if (!s || !v) break; this.unseat(s); const old = this.get(v.seats[e.i]); if (old) old.seat = null; v.seats[e.i] = e.who; v.idle = 0; s.seat = { v, i: e.i }; if (e.i === 0) { v.team = s.team; v.mine = null; } break; }
+      case 'seat': { const v = this.vehicles[e.v]; if (!s || !v) break; this.unseat(s); const old = this.get(v.seats[e.i]); if (old) old.seat = null; v.seats[e.i] = e.who; v.idle = 0; s.seat = { v, i: e.i }; if (e.i === 0) { v.team = s.team; v.mine = null; v.look = s.garage?.[v.kind] || null; } break; }
       case 'out': if (s) { this.unseat(s); if (e.pos) s.pos.fromArray(e.pos); s.vel.set(0, 0, 0); } break;
       case 'kill': { if (!s) break; const by = this.get(e.by); s.hp = 0; s.d++; s.streak = 0; s.dead = e.wait ?? this.mode.respawn; s.died = { by: e.by, w: e.w, head: !!e.head }; this.unseat(s); if (by && by !== s && by.team !== s.team) { by.k++; by.streak++; by.score += e.head ? 120 : 100; } if (e.score) this.score = e.score; break; }
       case 'zone': { const z = this.zones[e.i]; z.owner = e.owner; for (const id of e.by || []) { const q = this.get(id); if (q) q.score += 150; } break; }
@@ -145,7 +145,7 @@ export class Battle {
   /** Host: may they? Then they sit. A computer soldier makes room for a player. */
   enter(id, vid, i) { const s = this.get(id), v = this.vehicles[vid]; if (!s?.alive || !v?.alive || !v.spec.seats[i] || !v.empty && v.team !== s.team) return false; const o = v.seats[i]; if (o === id) return false; if (o !== null) { const q = this.get(o); if (q?.human || !s.human) return false; this.exit(o); } if (this.flags.some((f) => f.holder === id) && v.spec.fly) this.drop(id); this.emit({ t: 'seat', who: id, v: vid, i }); return true; }
   exit(id) {
-    const s = this.get(id); if (!s?.seat) return false; const { v, i } = s.seat, door = v.door(i, V()), out = V(door.x - v.pos.x, 0, door.z - v.pos.z).normalize(), p = V(); if (v.spec.fly && !v.ground && v.high > 3) { p.copy(door).addScaledVector(out, 1.2); } else { let ok = false; for (const far of [0.7, 1.5, 2.5]) for (const side of [0, 1.2, -1.2, 2.4, -2.4]) { if (ok) break; p.set(door.x + out.x * far + out.z * side, door.y + 0.5, door.z + out.z * far - out.x * side); p.y = this.stand(p.x, p.z, door.y + 0.6) + 1.15; ok = this.world.dist(p.x, p.y, p.z) > 0.25 && this.world.dist(p.x, p.y - 0.4, p.z) > 0.2; } if (!ok) { v.eye(i, p); p.y += 0.9; } }
+    const s = this.get(id); if (!s?.seat) return false; const { v, i } = s.seat, door = v.door(i, V()), out = V(door.x - v.pos.x, 0, door.z - v.pos.z).normalize(), p = V(); if (v.spec.fly && !v.ground && v.high > 3) { p.copy(door).addScaledVector(out, 1.2); } else { let ok = false; for (const far of [0.7, 1.5, 2.5]) for (const side of [0, 1.2, -1.2, 2.4, -2.4]) { if (ok) break; p.set(door.x + out.x * far + out.z * side, door.y + 0.5, door.z + out.z * far - out.x * side); p.y = this.stand(p.x, p.z, door.y + 0.6) + 0.95; ok = this.world.dist(p.x, p.y, p.z) > 0.25 && this.world.dist(p.x, p.y - 0.4, p.z) > 0.2; } if (!ok) { v.eye(i, p); p.y += 0.9; } }
     this.emit({ t: 'out', who: id, pos: vec(p) }); return true;
   }
 
@@ -181,7 +181,7 @@ export class Battle {
       // holding places
       for (const z of this.zones) { if (!z.active) continue; const n = [0, 0], who = [[], []]; for (const s of this.soldiers.values()) { if (!s.alive || s.pos.y > z.y + 14 || s.pos.y < z.y - 8) continue; if (hypot(s.pos.x - z.x, s.pos.z - z.z) < z.r && !(s.seat && s.seat.v.spec.fly)) { n[s.team]++; who[s.team].push(s.id); } } z.n = n; const d = n[0] - n[1]; if (d) z.take = clamp(z.take + Math.sign(d) * min(3, 1 + (abs(d) - 1) * 0.5) * span * (m.hill ? 0.22 : 0.11), -1, 1); else if (!n[0] && !n[1]) z.take += clamp((z.owner < 0 ? 0 : z.owner ? -1 : 1) - z.take, -span * 0.05, span * 0.05); const owner = z.take >= 0.999 ? 0 : z.take <= -0.999 ? 1 : z.owner === 0 && z.take <= 0 || z.owner === 1 && z.take >= 0 ? -1 : z.owner; if (owner !== z.owner) this.emit({ t: 'zone', i: z.i, owner, by: owner >= 0 ? who[owner] : [] }); }
       // vehicles that run somebody over
-      for (const v of this.vehicles) { const sp = v.vel.length(); if (sp < 4.5 || !v.alive || v.driver === null) continue; for (const s of this.soldiers.values()) if (s.alive && !s.seat && s.team !== v.team && s.pos.distanceTo(v.pos) < v.radius + 1 && v.dist(s.pos.x, s.pos.y - 0.45, s.pos.z) < 0.4) this.hurt(s, sp * 11, v.driver, 'wheels'); }
+      for (const v of this.vehicles) { const sp = v.vel.length(); if (sp < 4.5 || !v.alive || v.driver === null) continue; for (const s of this.soldiers.values()) if (s.alive && !s.seat && s.team !== v.team && s.pos.distanceTo(v.pos) < v.radius + 1 && v.dist(s.pos.x, s.pos.y - 0.35, s.pos.z) < 0.4) this.hurt(s, sp * 11, v.driver, 'wheels'); }
       for (const q of this.mines) { q.arm -= span; if (q.arm > 0) continue; for (const v of this.vehicles) if (v.alive && v.team !== q.team && !v.empty && v.dist(q.pos.x, q.pos.y + 0.3, q.pos.z) < 0.7) { this.emit({ t: 'pop', id: q.id }); this.on({ t: 'bang', pos: vec(q.pos), size: 1.1 }); this.batter(v, GADGETS.mine.damage * GADGETS.mine.armour, q.who, 'mine'); this.blast(q.pos, GADGETS.mine.blast, 90, q.who, 'mine', 0, v); break; } }
       for (const q of this.crates) if (q.y <= q.floor + 0.5) for (const s of this.soldiers.values()) if (s.alive && !s.seat && hypot(s.pos.x - q.x, s.pos.z - q.z) < 1.9 && abs(s.pos.y - q.floor) < 3) { this.emit({ t: 'taken', id: q.id, who: s.id }); break; }
       if (m.flags) this.#banners(span);
@@ -207,7 +207,7 @@ export class Battle {
   /** Everything a newcomer needs to know. */
   state() {
     return { id: this.id, map: this.field.map.id, mode: this.modeId, event: this.event.id, size: this.size, clock: this.clock, time: this.time, left: this.left, over: this.over, winner: this.winner, score: this.score, hill: this.hill, hillLeft: this.hillLeft, serial: this.serial, zones: this.zones.map((z) => [z.owner, Math.round(z.take * 100) / 100]), flags: this.flags.map((f) => [f.holder, vec(f.pos), f.loose]), crates: this.crates, mines: this.mines.map((m) => ({ ...m, pos: vec(m.pos) })),
-      soldiers: [...this.soldiers.values()].map((s) => ({ who: s.id, team: s.team, name: s.name, look: s.look, loadout: s.loadout, k: s.k, d: s.d, score: s.score, hp: Math.round(s.hp), dead: s.dead, pos: vec(s.pos), yaw: s.yaw, w: s.weapon })), vehicles: this.vehicles.map((v) => ({ team: v.team, pos: vec(v.pos), yaw: v.yaw, hp: Math.round(v.hp), dead: v.dead, seats: v.seats })) };
+      soldiers: [...this.soldiers.values()].map((s) => ({ who: s.id, team: s.team, name: s.name, look: s.look, garage: s.garage, loadout: s.loadout, k: s.k, d: s.d, score: s.score, hp: Math.round(s.hp), dead: s.dead, pos: vec(s.pos), yaw: s.yaw, w: s.weapon })), vehicles: this.vehicles.map((v) => ({ team: v.team, pos: vec(v.pos), yaw: v.yaw, hp: Math.round(v.hp), dead: v.dead, seats: v.seats })) };
   }
   load(o) {
     Object.assign(this, { clock: o.clock, time: o.time, left: o.left, over: o.over, winner: o.winner, score: o.score, hillLeft: o.hillLeft, serial: o.serial + 1000 * (1 + (this.me?.id || 0)), size: o.size, crates: o.crates, mines: o.mines.map((m) => ({ ...m, pos: V(...m.pos) })) }); if (this.mode.hill) { this.zones[this.hill].active = false; this.hill = o.hill; this.zones[o.hill].active = true; } o.zones.forEach(([w, t], i) => Object.assign(this.zones[i], { owner: w, take: t })); o.flags.forEach(([h, p, l], i) => { const f = this.flags[i]; if (f) { f.holder = h; f.pos.fromArray(p); f.loose = l; } }); this.soldiers.clear();
