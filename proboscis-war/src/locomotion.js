@@ -7,8 +7,8 @@ export const TUNING = {
   gravity: 9.8, handRadius: 0.055, headRadius: 0.17, bodyRadius: 0.17,
   bodyTop: 0.24, bodyBottom: 0.5,        // body sphere centres, metres below the head
   maxArm: 1.25, grabReach: 0.1,
-  launch: 1.12, maxSpeed: 8,              // how much of the hands' speed you keep when they let go, and the most you can run. The same for every player: no setting changes it
-  lift: 1.18, maxLift: 7.6,              // the same for going up, so a jump stays as high as it was
+  launch: 0.98, maxSpeed: 5.4,              // how much of the hands' speed you keep when they let go, and the most you can run. The same for every player: no setting changes it
+  lift: 1.08, maxLift: 5.8,              // the same for going up, so that a jump clears a wall of sandbags
   launchThreshold: 0.45, terminal: 22,
   window: 0.085,                          // seconds of motion used for the launch speed
   bodyFriction: 7, airDrag: 0.04, unstick: 0.7, step: 1 / 90,
@@ -30,7 +30,7 @@ export class Locomotion {
     this.rig = new Vector3(); this.yaw = 0; this.vel = new Vector3(); this.head = new Vector3();
     this.headLocal = new Vector3(0, 1.6, 0); this.prevHead = this.headLocal.clone(); this.goalHead = this.headLocal.clone();
     this.hands = [new Hand(), new Hand()];
-    this.trail = []; this.grounded = false; this.onEvent = () => {}; this.gravity = 1; this.walk = null; this.mayGrab = () => true;
+    this.trail = []; this.grounded = false; this.onEvent = () => {}; this.gravity = 1; this.walk = null; this.pace = 1; this.swim = new Vector3(); this.ahead = new Vector3(0, 0, -1); this.wet = 0; this.mayGrab = () => true;
   }
   toWorld(local, out) { return out.copy(local).applyAxisAngle(UP, this.yaw).add(this.rig); }
   #headWorld(out) { return this.toWorld(this.headLocal, out); }
@@ -140,7 +140,7 @@ export class Locomotion {
       v1.set(0, 0, 0); for (const s of this.trail) v1.add(s);
       v1.divideScalar(Math.max(time, T.window));
       if (v1.length() > T.launchThreshold) {
-        const flat = Math.hypot(v1.x, v1.z) || 1e-6, run = Math.min(T.launch, T.maxSpeed / flat);
+        const flat = Math.hypot(v1.x, v1.z) || 1e-6, run = Math.min(T.launch, T.maxSpeed / flat) * this.pace;
         vel.set(v1.x * run, Math.max(-T.maxLift, Math.min(T.maxLift, v1.y * T.lift)), v1.z * run);
       } else vel.set(0, 0, 0);
     }
@@ -148,15 +148,18 @@ export class Locomotion {
     this.#failsafe();
   }
 
-  /** Water carries you, slows you down, and gives way to paddling hands. */
+  /** Water carries you with your nose above it. swim: where the stick says you want to go; paddling hands push as well, and only ever forward: bringing them back to the front costs nothing. */
   #swim(dt) {
-    const w = this.world.terrain.water; this.wet = w - (this.head.y - 0.3); if (!(this.wet > 0)) return; const v = this.vel; v.y += Math.min(1, this.wet * 2.2) * (TUNING.gravity * this.gravity + 3) * dt; v.multiplyScalar(Math.max(0, 1 - 2.2 * dt));
-    for (const h of this.hands) { if (h.pos.y > w || h.touching || h.holding) { h.stroke = null; continue; } if (h.stroke) { v1.copy(h.local).sub(this.headLocal).applyAxisAngle(UP, this.yaw); v2.copy(v1).sub(h.stroke); h.stroke.copy(v1); if (v2.lengthSq() < 0.02) v.addScaledVector(v2, -1.5); } else h.stroke = v1.copy(h.local).sub(this.headLocal).applyAxisAngle(UP, this.yaw).clone(); }
+    const w = this.world.terrain.water; this.wet = w - (this.head.y - 0.3); if (!(this.wet > 0)) return; const v = this.vel, s = this.swim, go = s.lengthSq() > 0.05, near = this.wet < 0.55; v.y += Math.min(1, this.wet * 4.4) * (TUNING.gravity * this.gravity + 4) * dt; const k = Math.max(0, 1 - 2 * dt); v.x *= k; v.z *= k; v.y *= Math.max(0, 1 - (near ? 5 : 2.4) * dt);
+    if (go && !this.grounded) { const f = Math.min(1, dt * 4.5); v.x += (s.x - v.x) * f; v.z += (s.z - v.z) * f; if (s.y || !near) v.y += (s.y - v.y) * f; }
+    // up against the bank, or the side of a boat: out you go
+    if (go && near && this.past && Math.hypot(s.x, s.z) > 1 && Math.hypot(this.head.x - this.past.x, this.head.z - this.past.z) < Math.hypot(s.x, s.z) * dt * 0.3) { if ((this.shore = (this.shore || 0) + dt) > 0.18) { v.y = 5.2; this.shore = -0.5; } } else this.shore = Math.min(0, (this.shore || 0) + dt); (this.past ??= new Vector3()).copy(this.head);
+    for (const h of this.hands) { if (h.pos.y > w || h.touching || h.holding) { h.stroke = null; continue; } if (h.stroke) { v1.copy(h.local).sub(this.headLocal).applyAxisAngle(UP, this.yaw); v2.copy(v1).sub(h.stroke); h.stroke.copy(v1); if (v2.lengthSq() < 0.02) { const along = v2.x * this.ahead.x + v2.z * this.ahead.z; if (along > 0) { v2.x -= this.ahead.x * along; v2.z -= this.ahead.z * along; } if (v2.y > 0) v2.y *= 0.25; v.addScaledVector(v2, -2.7); const flat = Math.hypot(v.x, v.z); if (flat > 4) { v.x *= 4 / flat; v.z *= 4 / flat; } } } else h.stroke = v1.copy(h.local).sub(this.headLocal).applyAxisAngle(UP, this.yaw).clone(); }
   }
   /** walk: { x, z, jump }: metres a second over the ground, and how fast to leave it. */
   #stroll(dt) {
-    const { vel, walk } = this, k = Math.min(1, dt * (this.grounded || this.wet > 0 ? 12 : 1.6)), want = Math.hypot(walk.x, walk.z); if (want > 0.1 || this.grounded && walk.stop) { vel.x += (walk.x - vel.x) * k; vel.z += (walk.z - vel.z) * k; } if (walk.jump && (this.grounded || this.wet > 0)) { vel.y = walk.jump; walk.jump = 0; this.grounded = false; }
-    if (want > 1 && this.grounded && this.before && Math.hypot(this.head.x - this.before.x, this.head.z - this.before.z) < want * dt * 0.25) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 0.12) { vel.y = 3.6; this.stuck = 0; } } else this.stuck = 0; (this.before ??= new Vector3()).copy(this.head);
+    const { vel, walk } = this; if (this.wet > 0.05 && !this.grounded && this.swim.lengthSq() > 0.05) { if (walk.jump) { vel.y = Math.max(vel.y, 3.4); walk.jump = 0; } return; } const k = Math.min(1, dt * (this.grounded || this.wet > 0 ? 12 : 1.6)), want = Math.hypot(walk.x, walk.z); if (want > 0.1 || this.grounded && walk.stop) { vel.x += (walk.x - vel.x) * k; vel.z += (walk.z - vel.z) * k; } if (walk.jump && (this.grounded || this.wet > 0)) { vel.y = walk.jump; walk.jump = 0; this.grounded = false; }
+    if (want > 1 && this.grounded && this.before && Math.hypot(this.head.x - this.before.x, this.head.z - this.before.z) < want * dt * 0.25) { this.stuck = (this.stuck || 0) + dt; if (this.stuck > 0.12) { vel.y = 3.5; this.stuck = 0; } } else this.stuck = 0; (this.before ??= new Vector3()).copy(this.head);
   }
 
   #tryGrab(h) {

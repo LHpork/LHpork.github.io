@@ -1,39 +1,44 @@
-// Every weapon of the war, as numbers. They are toys of light: blasters that run on power cells, and nothing in here exists.
-// damage per bolt, rate in shots a second, cell: shots before you need a new one, spread and kick in degrees, armour: how much of the damage a vehicle feels.
-export const CLASSES = { assault: 'ASSAULT', sniper: 'SNIPER', shotgun: 'SHOTGUN', machine: 'MACHINE', launcher: 'LAUNCHER', pistol: 'PISTOL' };
-const gun = (o) => ({ bolts: 1, spread: 0.6, kick: 0.6, range: 160, speed: 190, armour: 0.12, auto: true, hold: 'ak47', fore: true, reload: 1.7, glow: '#ffb14a', drop: 0.55, near: 40, ...o });
+// Every weapon of the war, as numbers. They are named after real ones and behave alike, but the numbers are there to be fair: each kind has a
+// distance at which it wins, and heavier guns make you slower.
+// damage per bullet, rate in shots a second, cell: rounds in the magazine, spread and kick in degrees, armour: how much of the damage a vehicle feels,
+// near: how far it hits with full force, heft: how much slower you run with it, glow: the colour of its tracers.
+export const CLASSES = { assault: 'RIFLES', sniper: 'SNIPERS', shotgun: 'SHOTGUNS', machine: 'MACHINE GUNS', launcher: 'LAUNCHERS', pistol: 'PISTOLS' };
+const NATO = '#ff7a45', EAST = '#9dff7a';
+const gun = (o) => ({ bolts: 1, spread: 0.6, kick: 0.6, range: 200, speed: 620, armour: 0.1, auto: true, hold: 'ak47', fore: true, reload: 2.2, glow: NATO, drop: 0.55, near: 45, heft: 0.06, ...o });
 export const WEAPONS = {
-  howler: gun({ name: 'Howler', kind: 'assault', blurb: 'Steady all-rounder', damage: 19, rate: 8.5, cell: 30, spread: 0.75, kick: 0.55, glow: '#ffae3d' }),
-  trident: gun({ name: 'Trident', kind: 'assault', blurb: 'Three quick bolts at a time', damage: 23, rate: 14, burst: 3, pause: 0.26, cell: 30, spread: 0.4, kick: 0.5, glow: '#59e0ff' }),
-  longnose: gun({ name: 'Longnose', kind: 'sniper', blurb: 'One shot, very far', damage: 96, rate: 0.85, cell: 5, spread: 0.05, kick: 4, range: 420, speed: 420, armour: 0.3, auto: false, zoom: 4, reload: 2.4, glow: '#c78bff', drop: 1 }),
-  whisper: gun({ name: 'Whisper', kind: 'sniper', blurb: 'Lighter, quicker, quieter', damage: 48, rate: 2.6, cell: 10, spread: 0.1, kick: 1.8, range: 320, speed: 340, auto: false, zoom: 2.5, reload: 2, glow: '#7dffb0', drop: 0.9, quiet: true }),
-  coconut: gun({ name: 'Coconut', kind: 'shotgun', blurb: 'Pump it, then look out', damage: 13, bolts: 9, rate: 1.25, cell: 6, spread: 4.2, kick: 4, range: 45, near: 9, drop: 0.2, auto: false, pump: true, reload: 2.2, glow: '#ff7a3a' }),
-  stampede: gun({ name: 'Stampede', kind: 'shotgun', blurb: 'Keeps going as long as you hold it', damage: 9, bolts: 7, rate: 3.3, cell: 12, spread: 5.4, kick: 2.2, range: 38, near: 8, drop: 0.2, reload: 2.3, glow: '#ffe14a' }),
-  rainmaker: gun({ name: 'Rainmaker', kind: 'machine', blurb: 'A river of bolts', damage: 16, rate: 12.5, cell: 90, spread: 1.7, kick: 0.6, reload: 3.4, warm: 0.35, armour: 0.2, glow: '#ff5a4a' }),
-  bulwark: gun({ name: 'Bulwark', kind: 'machine', blurb: 'Slow, heavy, hard on armour', damage: 30, rate: 6.2, cell: 50, spread: 1.1, kick: 1.1, reload: 3.6, armour: 0.35, glow: '#5affc8' }),
-  boomfruit: gun({ name: 'Boomfruit', kind: 'launcher', blurb: 'Lobs fruit that bursts', damage: 78, blast: 4.6, rate: 1.4, cell: 4, spread: 0.6, kick: 3, speed: 34, fall: 9.8, auto: false, reload: 2.8, armour: 1.1, glow: '#b6ff3d' }),
-  skyhook: gun({ name: 'Skyhook', kind: 'launcher', blurb: 'Turns after vehicles in its sights', damage: 95, blast: 3.6, rate: 0.55, cell: 1, spread: 0.1, kick: 4, speed: 58, seek: true, auto: false, reload: 2.9, armour: 3.4, glow: '#ff4fa0' }),
-  nipper: gun({ name: 'Nipper', kind: 'pistol', blurb: 'Always there when you need it', damage: 26, rate: 5, cell: 12, spread: 0.7, kick: 1.5, range: 90, near: 22, auto: false, hold: 'pistol', fore: false, reload: 1.1, glow: '#ffd45a' }),
-  banana: gun({ name: 'Big Banana', kind: 'pistol', blurb: 'Six very loud arguments', damage: 52, rate: 2.2, cell: 6, spread: 0.5, kick: 4, range: 120, near: 30, auto: false, hold: 'pistol', fore: false, reload: 1.7, armour: 0.2, glow: '#fff04a' }),
+  m4: gun({ name: 'M4A1', kind: 'assault', blurb: 'Fast, light and steady', damage: 18, rate: 11, cell: 30, spread: 0.6, kick: 0.5 }),
+  ak47: gun({ name: 'AK-47', kind: 'assault', blurb: 'Hits hard, kicks hard', damage: 24, rate: 9, cell: 30, spread: 0.95, kick: 0.95, near: 40, reload: 2.4, glow: EAST, heft: 0.08 }),
+  m16: gun({ name: 'M16A4', kind: 'assault', blurb: 'Three rounds at a time, straight and far', damage: 23, rate: 14, burst: 3, pause: 0.26, cell: 30, spread: 0.35, kick: 0.5, near: 60, heft: 0.08 }),
+  m24: gun({ name: 'M24', kind: 'sniper', blurb: 'Bolt action. One shot, very far', damage: 95, rate: 0.8, cell: 5, spread: 0.04, kick: 4, range: 460, speed: 800, armour: 0.25, auto: false, zoom: 4.5, reload: 3, drop: 1, bolt: true, heft: 0.12 }),
+  svd: gun({ name: 'SVD Dragunov', kind: 'sniper', blurb: 'Two hits, one after the other', damage: 52, rate: 2.4, cell: 10, spread: 0.1, kick: 2.2, range: 380, speed: 760, armour: 0.2, auto: false, zoom: 3.2, reload: 2.6, drop: 0.95, glow: EAST, heft: 0.1 }),
+  m870: gun({ name: 'M870', kind: 'shotgun', blurb: 'Pump action. Nothing beats it up close', damage: 13, bolts: 9, rate: 1.15, cell: 7, spread: 3.8, kick: 4.2, range: 45, near: 9, drop: 0.2, auto: false, pump: true, reload: 2.8, heft: 0.07 }),
+  m1014: gun({ name: 'M1014', kind: 'shotgun', blurb: 'Every pull of the trigger is a shell', damage: 9, bolts: 9, rate: 3, cell: 7, spread: 4.8, kick: 3, range: 40, near: 8, drop: 0.2, auto: false, reload: 3, heft: 0.09 }),
+  m249: gun({ name: 'M249', kind: 'machine', blurb: 'A hundred rounds on a belt', damage: 17, rate: 12.5, cell: 100, spread: 1.7, kick: 0.7, reload: 4.6, armour: 0.15, heft: 0.2 }),
+  m240: gun({ name: 'M240', kind: 'machine', blurb: 'Slow, heavy, hard on armour', damage: 29, rate: 7.5, cell: 60, spread: 1.2, kick: 1.3, reload: 5, armour: 0.3, near: 60, heft: 0.25 }),
+  m79: gun({ name: 'M79', kind: 'launcher', blurb: 'One grenade, in a high arc', damage: 82, blast: 4.6, rate: 1.4, cell: 1, spread: 0.5, kick: 3.5, speed: 46, fall: 9.8, auto: false, reload: 2.2, armour: 1.1, heft: 0.07 }),
+  rpg7: gun({ name: 'RPG-7', kind: 'launcher', blurb: 'Flies straight, breaks armour', damage: 105, blast: 4.2, rate: 0.6, cell: 1, spread: 0.45, kick: 4, speed: 78, fall: 2.2, auto: false, reload: 3.4, armour: 3.3, heft: 0.16 }),
+  javelin: gun({ name: 'FGM-148 Javelin', kind: 'launcher', blurb: 'Follows the vehicle in its sight', damage: 90, blast: 3.2, rate: 0.5, cell: 1, spread: 0.1, kick: 3, speed: 46, seek: true, auto: false, reload: 5, armour: 3.6, heft: 0.24 }),
+  m9: gun({ name: 'M9', kind: 'pistol', blurb: 'Fifteen rounds, always there', damage: 26, rate: 5.5, cell: 15, spread: 0.7, kick: 1.4, range: 100, near: 20, auto: false, hold: 'pistol', fore: false, reload: 1.4, heft: 0 }),
+  m1911: gun({ name: 'M1911', kind: 'pistol', blurb: 'Seven big ones', damage: 42, rate: 3.6, cell: 7, spread: 0.65, kick: 2.8, range: 110, near: 22, auto: false, hold: 'pistol', fore: false, reload: 1.5, armour: 0.12, heft: 0 }),
 };
 /** What is bolted to the vehicles. */
 export const MOUNTED = {
-  cannon: gun({ name: 'Cannon', kind: 'mounted', damage: 170, blast: 6.5, rate: 0.42, spread: 0.12, speed: 130, fall: 3.5, armour: 3.4, kick: 0, auto: false, glow: '#ffc04a', big: true }),
-  twenty: gun({ name: 'Auto-cannon', kind: 'mounted', damage: 26, rate: 5.5, spread: 0.6, range: 230, speed: 260, armour: 0.9, kick: 0, glow: '#ffd070', heat: 0.05 }),
-  heavy: gun({ name: 'Heavy blaster', kind: 'mounted', damage: 20, rate: 10, spread: 1.0, range: 200, speed: 230, armour: 0.3, kick: 0, glow: '#ff8a4a', heat: 0.035 }),
-  rockets: gun({ name: 'Rocket pods', kind: 'mounted', damage: 62, blast: 4.6, rate: 3.4, spread: 1.3, speed: 85, armour: 2.2, kick: 0, glow: '#ff7a3a', heat: 0.13 }),
+  cannon: gun({ name: '105 mm cannon', kind: 'mounted', damage: 170, blast: 6.5, rate: 0.42, spread: 0.12, speed: 150, fall: 3.5, armour: 3.4, kick: 0, auto: false, glow: '#ffc04a', big: true }),
+  twenty: gun({ name: '25 mm cannon', kind: 'mounted', damage: 27, rate: 5, spread: 0.6, range: 260, speed: 520, armour: 0.9, kick: 0, glow: '#ffb060', heat: 0.05 }),
+  heavy: gun({ name: 'M2 machine gun', kind: 'mounted', damage: 22, rate: 9, spread: 1.0, range: 230, speed: 600, armour: 0.35, kick: 0, heat: 0.035 }),
+  rockets: gun({ name: 'Rocket pods', kind: 'mounted', damage: 62, blast: 4.6, rate: 3.4, spread: 1.3, speed: 95, armour: 2.2, kick: 0, glow: '#ff7a3a', heat: 0.13 }),
 };
 export const GADGETS = {
-  grenade: { name: 'Pulse grenade', blurb: 'Hold it, throw it, duck', n: 3, damage: 92, blast: 5.4, fuse: 2.2, armour: 1.6, glow: '#ff8a3a' },
-  smoke: { name: 'Smoke pot', blurb: 'A cloud to cross the open in', n: 3, fuse: 1.4, cloud: 9, glow: '#dfe6ea' },
-  medkit: { name: 'Fruit basket', blurb: 'Heals everyone of yours who is near', n: 2, fuse: 0.7, heal: 22, reach: 4.5, lasts: 9, glow: '#7dff8a' },
-  mine: { name: 'Pop mine', blurb: 'Waits for wheels and tracks', n: 2, damage: 240, blast: 3.4, armour: 2.4, glow: '#ff4040' },
+  grenade: { name: 'M67 grenade', blurb: 'Hold it, throw it, take cover', n: 2, damage: 95, blast: 5.4, fuse: 2.6, armour: 1.3, glow: '#ff8a3a' },
+  smoke: { name: 'M18 smoke', blurb: 'A cloud to cross the open in', n: 2, fuse: 1.6, cloud: 9, glow: '#dfe6ea' },
+  medkit: { name: 'Medical bag', blurb: 'Heals everyone of yours who is near', n: 2, fuse: 0.7, heal: 20, reach: 4.5, lasts: 9, glow: '#7dff8a' },
+  mine: { name: 'M15 mine', blurb: 'Waits for wheels and tracks', n: 2, damage: 240, blast: 3.4, armour: 2.4, glow: '#ff4040' },
 };
 export const PRIMARIES = Object.keys(WEAPONS).filter((k) => WEAPONS[k].kind !== 'pistol'), PISTOLS = Object.keys(WEAPONS).filter((k) => WEAPONS[k].kind === 'pistol');
-export const LOADOUT = { primary: 'howler', pistol: 'nipper', gadget: 'grenade' };
+export const LOADOUT = { primary: 'm4', pistol: 'm9', gadget: 'grenade' };
 /** Whatever somebody sends us, this is something they may carry. */
 export const cleanLoadout = (l) => ({ primary: PRIMARIES.includes(l?.primary) ? l.primary : LOADOUT.primary, pistol: PISTOLS.includes(l?.pistol) ? l.pistol : LOADOUT.pistol, gadget: l?.gadget in GADGETS && Object.hasOwn(GADGETS, l.gadget) ? l.gadget : LOADOUT.gadget });
 export const ALL = [...Object.keys(WEAPONS), ...Object.keys(MOUNTED), ...Object.keys(GADGETS), 'wreck', 'wheels', 'strike', 'fall'];       // the order is the number that goes over the net
 export const spec = (id) => WEAPONS[id] || MOUNTED[id] || GADGETS[id];
-/** What is left of a bolt's damage after so many metres. */
+/** What is left of a bullet's damage after so many metres. */
 export const reach = (w, far) => far <= w.near ? w.damage : w.damage * (w.drop + (1 - w.drop) * Math.max(0, 1 - (far - w.near) / Math.max(1, w.range * 0.7 - w.near)));

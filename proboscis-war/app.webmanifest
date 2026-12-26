@@ -1,7 +1,7 @@
 {
   "name": "Proboscis War",
   "short_name": "Proboscis War",
-  "description": "A free multiplayer VR war that never ends. Run on your hands, climb, shoot blasters, drive tanks and fly helicopters, as a monkey with a very big nose.",
+  "description": "A free multiplayer VR war that never ends. Run on your hands, climb, swim, drive tanks, sail gunboats and fly helicopters, as a monkey with a very big nose.",
   "id": "./",
   "start_url": "./?app",
   "scope": "./",

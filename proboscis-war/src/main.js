@@ -12,6 +12,7 @@ import { Net, LETTERS } from './net.js';
 import { Warboard } from './warboard.js';
 import { Waiting } from './waiting.js';
 import { Parade, SEAT } from './parade.js';
+import { Lamps } from './lamps.js';
 import { settings, set, onSetting, save } from './settings.js';
 import { orders, firstBattle } from './war.js';
 import { mapOf } from './maps.js';
@@ -21,6 +22,7 @@ import { clamp } from './rng.js';
 
 const $ = (id) => document.getElementById(id), note = $('note'), APP = new URLSearchParams(location.search).get('app'), UP = new THREE.Vector3(0, 1, 0), V = () => new THREE.Vector3();
 const AUTO = (() => { const u = navigator.userAgent; return /Quest 3|Quest 4/.test(u) ? 1 : /Quest|Pico|OculusBrowser|Android|iPhone|iPad/.test(u) ? 0 : 2; })(), levelNow = () => settings.level < 0 ? AUTO : settings.level;
+const DUSK = 0.8;         // the hour of the day in the yard behind the menu
 const paint = () => new Promise((r) => setTimeout(r, 16)), stageText = async (t) => { $('stage').textContent = t; await paint(); };
 
 async function boot() {
@@ -32,19 +34,19 @@ async function boot() {
   await stageText('Handing out helmets'); try { const f = new FontFace('Lilita One', 'url(assets/lilita-one.woff2)'); document.fonts.add(await f.load()); } catch { /* falls back to a system font */ }
   room.open('Handing out helmets'); await Promise.all([loadSurfaces('assets/'), loadApe('assets/')]); room.part = 0.3; await stageText('Growing the jungle');
 
-  const sky = new Sky(scene, level, (delay, loud) => audio.thunder(delay, loud)), hud = new Hud(scene), player = new Player({ scene, audio }), war = new Warboard(), stage = { renderer, scene, audio, hud, sky, player, war, level }, game = new Game(stage), net = new Net(game, audio); let parade = null; scene.add(camera);
+  const sky = new Sky(scene, level, (delay, loud) => audio.thunder(delay, loud), (dir, loud, delay) => audio.farGuns(dir, loud, delay)), lamps = new Lamps(scene, level), hud = new Hud(scene), player = new Player({ scene, audio }), war = new Warboard(), stage = { renderer, scene, audio, hud, sky, lamps, player, war, level }, game = new Game(stage), net = new Net(game, audio); let parade = null; scene.add(camera);
   player.rig.add(camera); const view = { eye: V(), quat: new THREE.Quaternion(), dir: V(), up: V(), flat: true, camera };
 
   // ---- the menu, and what its buttons do -------------------------------------------------------------------------------
   const app = {
-    war, letters: LETTERS, want: 'base', held: 0, flat: () => !session, level: levelNow, battle: () => game.battle, dead: () => state === 'battle' && !game.me?.alive, ballot: () => game.vote, vote: (k, i) => game.cast(k, i),
+    war, letters: LETTERS, want: 'base', held: 0, flat: () => !session, level: levelNow, battle: () => game.battle, dead: () => state === 'battle' && !game.me?.alive, rest: () => game.rest,
     lobbies: () => net.lobbies(), looking: () => net.looking, look: () => net.look(), waiting: () => net.status, cancel: () => { net.leave(); menu.go('home'); }, lobbyText: () => net.on ? net.text() : '', crowd: () => net.crowd(), mute: (id, yes) => net.mute(id, yes),
-    play: () => online('match'), enter: (code) => online('enter', code), create: (o) => online('create', { ...o }), solo: () => battle(orders(...Object.values(firstBattle(settings.wish)))),
-    geared: () => { save(); if (game.battle) game.ask('gear', [game.card()]); else if (net.on) net.card(game.card()); }, dressed: () => { save(); player.wear(); app.geared(); }, wished: () => net.wish?.(settings.wish), mayMove: () => !!game.battle?.mayMove(game.slot), move: () => { game.ask('move'); app.resume(); }, respawn: () => { game.ask('out'); app.resume(); }, leave: () => leave(), resume: () => menu.hide(),
+    play: () => online('match', 'war'), naval: () => online('match', 'navy'), enter: (code) => online('enter', code), create: (o) => online('create', { ...o }), training: (o) => battle(orders(o.map, o.mode, { bots: true, fixed: true })),
+    geared: () => { save(); if (game.battle) game.ask('gear', [game.card()]); else if (net.on) net.card(game.card()); }, dressed: () => { save(); player.wear(); app.geared(); }, mayMove: () => !!game.battle?.mayMove(game.slot), move: () => { game.ask('move'); app.resume(); }, respawn: () => { game.ask('out'); app.resume(); }, leave: () => leave(), resume: () => menu.hide(),
     deploy: () => { game.ask('deploy', [app.want]); }, recentre: () => { if (state === 'menu') seat(); else placePause(); }, heard: () => net.on ? net.heard : !!settings.mic && !net.silent(), silent: () => net.silent(), mic: async () => { await net.mic(!(net.heard || settings.mic && !net.silent()), set); menu.refresh(); },
     paged: (page, context) => { if (parade && context === 'main') { parade.dress(page === 'cosmetics' || page === 'armoury' ? starAt() : null, parade.yaw + Math.PI - 0.5); parade.display(page === 'vehicles' ? menu.car : null, page === 'vehicles' ? carAt() : null); } if (page) { document.exitPointerLock?.(); if (page === 'lobbies') net.look(); } touch(); flatIn.wheel = 0; },
   };
-  const menu = new Menu(scene, app, audio); net.changed = () => { if (['lobbies', 'players', 'pause', 'wait'].includes(menu.page)) menu.refresh(); }; war.changed = () => { if (menu.page === 'home' || menu.page === 'vote') menu.refresh(); };
+  const menu = new Menu(scene, app, audio); net.changed = () => { if (['lobbies', 'players', 'pause', 'wait'].includes(menu.page)) menu.refresh(); }; war.changed = () => { if (menu.page === 'home' || menu.page === 'break') menu.refresh(); };
   /** Where you stand in the red army's yard, and what stands around you there. */
   const seatAt = () => { const p = game.field.spot(0, SEAT); p.y += 1.62; return p; }, forward = (d, s = 0, h = 0) => { const y = parade.yaw; return seatAt().add(V().set(Math.sin(y) * d - Math.cos(y) * s, h, Math.cos(y) * d + Math.sin(y) * s)); };
   const starAt = () => { const p = forward(session ? 1.85 : 2.5, session ? -1.0 : -1.3); p.y -= 1.52; return p; }, carAt = () => { const p = forward(9, -5.2); p.y = game.field.terrain.heightAt(p.x, p.z); return p; };
@@ -54,15 +56,15 @@ async function boot() {
 
   // ---- from the menu into a battle, and back ------------------------------------------------------------------------------
   game.waiting = async (o, work) => { const m = mapOf(o.map); room.open(o.mode ? MODES[o.mode].name : 'Back to base', m, m.name); loading = room; await paint(); await paint(); try { return await work(); } finally { loading = null; last = performance.now(); } }; game.progress = (k) => { room.part = k; };
-  game.onPhase = (p) => { if (p === 'battle') { state = 'battle'; menu.hide(); app.want = 'base'; app.held = 0; } else if (p === 'vote') open('vote'); else if (p === 'load') menu.hide(); touch(); };
+  game.onPhase = (p) => { if (p === 'battle') { state = 'battle'; menu.hide(); app.want = 'base'; app.held = 0; } else if (p === 'break') open('break'); else if (p === 'load') menu.hide(); touch(); };
   const once = async (f) => { if (busy) return; busy = true; try { await f(); } catch (e) { console.error(e); menu.problem = 'Something went wrong: ' + e.message; await home(); } finally { busy = false; } };
-  const clear = () => { parade?.dispose(); parade = null; };
+  const clear = () => { parade?.dispose(); parade = null; sky.hour = sky.force = null; };
   const battle = (o) => once(async () => { audio.start(); await hud.fade(1); clear(); await game.travel(o); });
   async function online(kind, arg) {
-    if (busy) return; audio.start(); menu.show('wait'); const ok = await net.go(kind, arg, game.card()); if (!ok) { if (state !== 'menu') return; if (kind === 'match' && menu.page === 'wait') { await battle(orders(...Object.values(firstBattle(settings.wish)))); hud.toast('No connection to the others: you fight offline', { t: 6, ink: '#ffb08a' }); return; } if (menu.page === 'wait') { menu.show(kind === 'enter' ? 'code' : 'home'); menu.problem = net.problem; menu.refresh(); } return; }
+    if (busy) return; audio.start(); menu.show('wait'); const ok = await net.go(kind, arg, game.card()); if (!ok) { if (state !== 'menu') return; if (kind === 'match' && menu.page === 'wait') { const f = firstBattle(arg === 'navy'); await battle(orders(f.map, f.mode, { bots: true, fixed: true })); hud.toast('No connection to other players. Training until there is one', { t: 8, ink: '#ffb08a' }); return; } if (menu.page === 'wait') { menu.show(kind === 'enter' ? 'code' : 'home'); menu.problem = net.problem; menu.refresh(); } return; }
     if (state !== 'menu') { net.leave(); return; } await once(async () => { await hud.fade(1); clear(); game.link = net; game.slot = net.slot; if (!await game.travel(net.orders)) { menu.problem = net.problem || 'The battle could not be joined'; await home(); } });
   }
-  async function home(page = 'home') { net.leave(); game.link = null; game.slot = 0; game.run = null; game.leave(); await hud.fade(1); if (game.field?.map.id !== 'jungle') await game.waiting({ map: 'jungle' }, () => game.load('jungle', game.progress)); sky.set(game.field.map); parade ??= new Parade(stage, game.field); player.visit(game.field.world); state = 'menu'; audio.setMode('menu', 'jungle'); seat(); menu.context = 'main'; menu.show(page, 'main'); touch(); hud.fade(0); }
+  async function home(page = 'home') { net.leave(); game.link = null; game.slot = 0; game.run = null; game.leave(); await hud.fade(1); if (game.field?.map.id !== 'jungle') await game.waiting({ map: 'jungle' }, () => game.load('jungle', game.progress)); sky.set(game.field.map); sky.hour = DUSK; sky.force = 'rain'; parade ??= new Parade(stage, game.field); player.visit(game.field.world); state = 'menu'; audio.setMode('menu', 'jungle'); seat(); menu.context = 'main'; menu.show(page, 'main'); touch(); hud.fade(0); }
   const leave = () => once(() => home());
   net.lost = async (why) => { if (state === 'menu' && !busy) return; await home(); menu.problem = why; menu.refresh(); }; net.inVR = () => !!session; net.said = (t) => { if (menu.page === 'lobbies') menu.problem = t; };
 
@@ -82,7 +84,7 @@ async function boot() {
   { const hold = (id, f) => { const b = $(id); b.onpointerdown = (e) => { e.preventDefault(); b.setPointerCapture(e.pointerId); f(true); }; b.onpointerup = b.onpointercancel = () => f(false); }; hold('tf', (v) => { flatIn.fire = v; }); hold('tj', (v) => { if (v) { flatIn.jump = 1; flatIn.keys.add('Space'); } else flatIn.keys.delete('Space'); }); hold('tu', (v) => { if (v) flatIn.taps.add('low0'); }); hold('tr', (v) => { if (v) flatIn.taps.add('high1'); }); hold('tm', (v) => { if (v) flatIn.taps.add('high0'); });
     const p = $('pad'), move = (e) => { const r = p.getBoundingClientRect(), x = clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), y = clamp((e.clientY - r.top) / r.height * 2 - 1, -1, 1); flatIn.pad = [x, -y]; p.style.setProperty('--x', x); p.style.setProperty('--y', y); }; p.onpointerdown = (e) => { p.setPointerCapture(e.pointerId); move(e); }; p.onpointermove = (e) => { if (flatIn.pad) move(e); }; p.onpointerup = p.onpointercancel = () => { flatIn.pad = null; p.style.setProperty('--x', 0); p.style.setProperty('--y', 0); }; }
   const ratio = () => Math.min(devicePixelRatio, [1, 1.25, 2][levelNow()]); function resize() { const w = innerWidth, h = innerHeight; if (session || renderer.xr.isPresenting) return; renderer.setPixelRatio(ratio()); renderer.setSize(w, h, false); camera.aspect = w / h; camera.fov = w < h ? 86 : 72; camera.updateProjectionMatrix(); view.flat = true; if (state === 'menu') seat(); else if (menu.page) placePause(); } addEventListener('resize', resize);
-  onSetting((k) => { if (k !== 'level') return; const l = stage.level = levelNow(); sky.setLevel(l); game.show?.setLevel(l); if (!session) { renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight, false); } });
+  onSetting((k) => { if (k !== 'level') return; const l = stage.level = levelNow(); sky.setLevel(l); lamps.setLevel(l); game.show?.setLevel(l); if (!session) { renderer.setPixelRatio(ratio()); renderer.setSize(innerWidth, innerHeight, false); } });
 
   // ---- the picture in a telescopic sight ------------------------------------------------------------------------------------------
   const glass = new THREE.WebGLRenderTarget(320, 320, { samples: 0 }), far = new THREE.PerspectiveCamera(8, 1, 0.3, 900); let turn = 0; glass.texture.colorSpace = THREE.SRGBColorSpace;
@@ -98,9 +100,9 @@ async function boot() {
     else { const on = playing() && !loading, G = on && player.pose.gun.on ? spec(player.weapon) : null; s = flatIn.read(dt, { playing: on && !!game.me?.alive, gun: G ? G.fore ? 'two' : 'one' : null, grounded: player.loco?.grounded, speed: player.loco ? Math.hypot(player.loco.vel.x, player.loco.vel.z) : 0 }); if (s.taps.has('high0') === false && flatIn.keys.has('KeyM') && false) return; }
     if (loading || !game.field) { room.frame(dt, session ? { head: s.head, quat: s.headQuat } : null); net.update(dt); return; }
     // the button for the menu
-    if (s.taps.has('high' + (1 - player.D)) && state === 'battle' && !busy) { if (!menu.page) open(game.me?.alive ? 'pause' : 'dead'); else if (game.vote) menu.show('vote'); else if (game.me?.alive) menu.hide(); }
+    if (s.taps.has('high' + (1 - player.D)) && state === 'battle' && !busy) { if (!menu.page) open(game.me?.alive ? 'pause' : 'dead'); else if (game.rest) menu.show('break'); else if (game.me?.alive) menu.hide(); }
     if (state === 'battle') {
-      const me = game.me, live = !menu.page && !busy; game.update(dt, t, input, s, view, live); if (!game.battle) return; if (me && !me.alive && game.phase === 'battle' && !game.battle.over) { if (me.died && !menu.page && me.dead < game.battle.mode.respawn - 0.9) open('dead'); if (me.dead <= 0) { app.held -= dt; if (app.held <= 0 && (!menu.page || menu.page === 'dead')) { app.held = 0.7; game.ask('deploy', [app.want]); } } } else if (me?.alive && menu.page === 'dead') menu.hide(); if (game.battle.over && menu.page && !game.vote) { if (menu.page === 'dead') menu.hide(); }
+      const me = game.me, live = !menu.page && !busy; game.update(dt, t, input, s, view, live); if (!game.battle) return; if (me && !me.alive && game.phase === 'battle' && !game.battle.over) { if (me.died && !menu.page && me.dead < game.battle.mode.respawn - 0.9) open('dead'); if (me.dead <= 0) { app.held -= dt; if (app.held <= 0 && (!menu.page || menu.page === 'dead')) { app.held = 0.7; game.ask('deploy', [app.want]); } } } else if (me?.alive && menu.page === 'dead') menu.hide(); if (game.battle.over && menu.page && !game.rest) { if (menu.page === 'dead') menu.hide(); }
     } else player.rest(dt, input, s);
     if (!session) { camera.position.copy(s.head); camera.quaternion.copy(s.headQuat); const W = playing() && player.pose.gun.on ? spec(player.weapon) : null, alt = playing() && flatIn.alt && game.me?.alive, want = (innerWidth < innerHeight ? 86 : 72) / (alt ? W?.zoom || (game.me?.seat ? 1.8 : 1.3) : 1); if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * Math.min(1, dt * 14); camera.updateProjectionMatrix(); } const sc = alt && W?.zoom > 2; $('scope').hidden = !sc; if (player.battle) player.gun.group.visible &&= !sc; player.body.group.visible = !sc && !!game.me?.alive; $('dot').hidden = !playing() || sc || !game.me?.alive; if (settings.shake && playing() && game.show?.fx.shake > 0) { const k = game.show.fx.shake; camera.rotateZ(Math.sin(t * 61) * k * 0.02); camera.rotateX(Math.sin(t * 53) * k * 0.016); } }
     player.rig.updateMatrixWorld(true); view.eye.copy(player.head); view.quat.copy(player.headQuat); view.dir.set(0, 0, -1).applyQuaternion(view.quat); view.up.set(0, 1, 0).applyQuaternion(view.quat);
@@ -112,6 +114,6 @@ async function boot() {
   if (APP !== null && !vr.hidden) (early || Promise.resolve()).then((s) => s && !over ? adopt(s) : enterVR()); requestAnimationFrame(() => { $('load').classList.add('gone'); $('ui').hidden = !!session; });
   navigator.storage?.persist?.().catch(() => {}); if ('serviceWorker' in navigator && isSecureContext && !/localhost|127\.0\.0\.1/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => {});
   // A window for tests and curious developers.
-  window.pwar = { app, menu, game, player, net, war, hud, audio, sky, scene, camera, renderer, settings, set, flatIn, view, get parade() { return parade; }, get state() { return state; }, get inXR() { return !!session; }, get loading() { return !!loading; } };
+  window.pwar = { app, menu, game, player, net, war, hud, audio, sky, lamps, scene, camera, renderer, settings, set, flatIn, view, get parade() { return parade; }, get state() { return state; }, get inXR() { return !!session; }, get loading() { return !!loading; } };
 }
 boot().catch((e) => { console.error(e); $('stage').textContent = 'The game could not load: ' + e.message; });

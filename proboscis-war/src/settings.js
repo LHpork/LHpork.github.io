@@ -3,11 +3,11 @@ import { cleanLook, cleanGarage, STARTER } from './cosmetics.js';
 import { cleanLoadout, LOADOUT } from './arsenal.js';
 
 const KEY = 'pwar-you', heard = [];
-export const DEFAULTS = { volume: 0.8, music: 0.4, voices: 0.9, mic: 1, level: -1, turn: 'snap', vignette: 0.6, seated: 0, walk: 0, lefty: 0, look: 1, shake: 1, names: 1, name: '', xp: 0, wins: 0, battles: 0, knocks: 0, wearing: STARTER, garage: {}, loadout: LOADOUT, wish: null, seen: 0 };
+export const DEFAULTS = { volume: 0.8, music: 0.4, voices: 0.9, mic: 1, level: -1, turn: 'snap', vignette: 0.6, seated: 0, walk: 0, lefty: 0, look: 1, shake: 1, names: 1, name: '', xp: 0, wins: 0, battles: 0, knocks: 0, wearing: STARTER, garage: {}, loadout: LOADOUT, seen: 0 };
 const NUM = { volume: [0, 1], music: [0, 1], voices: [0, 1], mic: [0, 1], level: [-1, 2], vignette: [0, 1], seated: [0, 1], walk: [0, 1], lefty: [0, 1], look: [0, 1], shake: [0, 1], names: [0, 1], xp: [0, 1e9], wins: [0, 1e9], battles: [0, 1e9], knocks: [0, 1e9], seen: [0, 9] };
 const read = () => { try { return JSON.parse(globalThis.localStorage?.getItem(KEY) || '{}') || {}; } catch { return {}; } };
 /** Whatever is on the disk, this is something the game can use. */
-export function clean(o = {}) { const s = { ...DEFAULTS }; for (const [k, [lo, hi]] of Object.entries(NUM)) if (Number.isFinite(o[k])) s[k] = Math.min(hi, Math.max(lo, o[k])); if (o.turn === 'smooth') s.turn = 'smooth'; s.name = cleanName(o.name); s.wearing = cleanLook(o.wearing || STARTER); s.garage = cleanGarage(o.garage); s.loadout = cleanLoadout(o.loadout); const w = o.wish, word = (x) => typeof x === 'string' && /^[a-z]{2,12}$/.test(x) ? x : null; s.wish = w && (word(w.map) || word(w.mode)) ? { map: word(w.map), mode: word(w.mode) } : null; return s; }
+export function clean(o = {}) { const s = { ...DEFAULTS }; for (const [k, [lo, hi]] of Object.entries(NUM)) if (Number.isFinite(o[k])) s[k] = Math.min(hi, Math.max(lo, o[k])); if (o.turn === 'smooth') s.turn = 'smooth'; s.name = cleanName(o.name); s.wearing = cleanLook(o.wearing || STARTER); s.garage = cleanGarage(o.garage); s.loadout = cleanLoadout(o.loadout); return s; }
 export const cleanName = (n) => String(n || '').replace(/[^\p{L}\p{N} _.-]/gu, '').trim().slice(0, 14);
 export const settings = clean(read());
 let due = 0;

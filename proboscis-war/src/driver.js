@@ -7,7 +7,7 @@ export class Driver {
   constructor(v) { this.v = v; this.ctl = idle(); this.stuck = 0; this.back = 0; this.side = 1; this.push = 0; this.lost = 0; }
   /** Towards the goal of a field of arrows (see nav.js). near: stop this close to it. others: vehicles to keep away from. Returns how far it still is. */
   drive(dt, nav, field, near = 12, others = [], pace = 1) {
-    const { v, ctl } = this, grid = nav.wheel, S = v.spec, far = grid.way(field, v.pos.x, v.pos.z, dir, 7), speed = v.speed; ctl.brake = 0; if (far < near || far === Infinity) { ctl.go = 0; ctl.turn = 0; ctl.brake = 1; this.stuck = this.back = 0; return far; }
+    const { v, ctl } = this, S = v.spec, grid = S.sea ? nav.sea : nav.wheel, far = grid.way(field, v.pos.x, v.pos.z, dir, 7), speed = v.speed; ctl.brake = 0; if (far < near || far === Infinity) { ctl.go = 0; ctl.turn = 0; ctl.brake = 1; this.stuck = this.back = 0; return far; }
     // keep away from the others: whoever is in front is given way to on the right
     let dx = dir.x, dz = dir.z, slow = 1; const fx = sin(v.yaw), fz = cos(v.yaw); for (const o of others) { if (o === v || o.dead) continue; const px = o.pos.x - v.pos.x, pz = o.pos.z - v.pos.z, d = hypot(px, pz), room = S.size[2] + o.spec.size[2] + 3 + max(0, speed) * 0.6; if (d > room || d < 0.1) continue; const ahead = (px * fx + pz * fz) / d; if (ahead < 0.35) continue; const k = (1 - d / room) * 1.5; dx += (-px / d - fz) * k; dz += (-pz / d + fx) * k; if (ahead > 0.75 && o.spec.fly !== true) slow = min(slow, max(0.12, (d - S.size[2] - o.spec.size[2]) / room * 1.6)); }
     let e = turned(atan2(dx, dz) - v.yaw);
@@ -23,6 +23,6 @@ export class Driver {
   fly(dt, terrain, goal, high, { near = 14, face = null, land = false } = {}) {
     const { v, ctl } = this, dx = goal.x - v.pos.x, dz = goal.z - v.pos.z, d = hypot(dx, dz), ground = terrain.heightAt(v.pos.x, v.pos.z), fx = sin(v.yaw), fz = cos(v.yaw); let top = ground; for (const k of [12, 26, 44]) top = max(top, terrain.heightAt(v.pos.x + v.vel.x / (hypot(v.vel.x, v.vel.z) || 1) * k, v.pos.z + v.vel.z / (hypot(v.vel.x, v.vel.z) || 1) * k));
     const want = land && d < 5 ? -9 : max(top, terrain.water) + (land && d < 18 ? 8 : high), up = want - v.pos.y; ctl.lift = clamp(up * 0.22 - v.vel.y * 0.12, land && d < 5 ? -0.42 : -0.8, 1);
-    const e = turned((d > near ? atan2(dx, dz) : face ?? v.yaw) - v.yaw); ctl.yaw = clamp(e * 1.7, -1, 1); const vx = d > 1 ? dx / d * min(v.spec.top, max(0, d - near * 0.4) * 0.45) : 0, vz = d > 1 ? dz / d * min(v.spec.top, max(0, d - near * 0.4) * 0.45) : 0, ax = clamp((vx - v.vel.x) * 0.28, -1, 1), az = clamp((vz - v.vel.z) * 0.28, -1, 1); if (up > 9 && !land) { ctl.pitch = ctl.roll = 0; if (v.ground) return d; } ctl.pitch = clamp(ax * fx + az * fz, -1, 1); ctl.roll = clamp(ax * fz - az * fx, -1, 1); return d;
+    const e = turned((d > near ? atan2(dx, dz) : face ?? v.yaw) - v.yaw); ctl.yaw = clamp(e * 1.7, -1, 1); const vx = d > 1 ? dx / d * min(v.spec.top, max(0, d - near * 0.4) * 0.45) : 0, vz = d > 1 ? dz / d * min(v.spec.top, max(0, d - near * 0.4) * 0.45) : 0, ax = vx, az = vz; if (up > 9 && !land) { ctl.pitch = ctl.roll = 0; if (v.ground) return d; } ctl.pitch = clamp((ax * fx + az * fz) / v.spec.top, -1, 1); ctl.roll = clamp((ax * fz - az * fx) / 11, -1, 1); return d;
   }
 }

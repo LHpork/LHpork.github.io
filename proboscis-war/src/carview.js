@@ -8,7 +8,7 @@ import { paintOf } from './cosmetics.js';
 import { TEAMS } from './config.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), { PI } = Math, C = (h) => new THREE.Color(h), a = V(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m = new THREE.Matrix4(), UP = V(0, 1, 0), X = V(1, 0, 0), Z = V(0, 0, 1), ONE = V(1, 1, 1);
-const HOME = { jungle: 'jungle', desert: 'desert', canyon: 'desert', snow: 'snow', city: 'city', airfield: 'city', forest: 'forest', islands: 'jungle' };
+const HOME = { jungle: 'jungle', desert: 'desert', canyon: 'desert', snow: 'snow', city: 'city', airfield: 'city', forest: 'forest', islands: 'jungle', trenches: 'forest', hills: 'forest' };
 let wheelMat = null, plainMat = null, sheet = null;
 // ---- what is painted on the nose ----------------------------------------------------------------------------------------
 const DECAL = ['star', 'nose', 'teeth', 'skull', 'leaf', 'number', 'flames'];
@@ -25,7 +25,7 @@ function decals() {
 /** The same picture on a button. */
 export function drawDecal(g, id, x, y, size) { const n = DECAL.indexOf(id); if (n >= 0) g.drawImage(decals().map.image, n % 4 * 128, Math.floor(n / 4) * 128, 128, 128, x, y, size, size); }
 /** Where the picture goes: height, along, and how big. How far out the side is there, and how it leans, is measured on the shape itself. */
-const SPOT = { tank: [1.12, 0.25, 0.55], apc: [1.62, -1.3, 0.62], humvee: [1.12, 0.6, 0.46], jeep: [0.80, 0.42, 0.3], truck: [1.36, 1.55, 0.5], heli: [1.75, -2.5, 0.66] };
+const SPOT = { tank: [1.12, 0.25, 0.55], apc: [1.62, -1.3, 0.62], humvee: [1.12, 0.6, 0.46], jeep: [0.80, 0.42, 0.3], truck: [1.36, 1.55, 0.5], heli: [1.75, -2.5, 0.66], boat: [1.24, 0.4, 0.4] };
 function side(g, d, y, z) { const P = g.attributes.position.array, I = g.index.array; let best = 0; for (let i = 0; i < I.length; i += 3) { const p = I[i] * 3, q = I[i + 1] * 3, r = I[i + 2] * 3, ay = P[p + 1] - y, az = P[p + 2] - z, by = P[q + 1] - y, bz = P[q + 2] - z, cy = P[r + 1] - y, cz = P[r + 2] - z, u = by * cz - bz * cy, v = cy * az - cz * ay, w = ay * bz - az * by; if ((u < 0 || v < 0 || w < 0) && (u > 0 || v > 0 || w > 0)) continue; const t = u + v + w; if (!t) continue; best = Math.max(best, d * (u * P[p] + v * P[q] + w * P[r]) / t); } return best; }
 const SPOTS = new Map();
 function picture(kind, id, shape) {

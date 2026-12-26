@@ -42,19 +42,19 @@ export class Net {
   #unlook() { this.scout?.leave(); this.scout = null; }
 
   // ---- in and out ---------------------------------------------------------------------------------------------------------------------------
-  /** kind: 'match', 'create' or 'enter'. Resolves true once we are in, and know where the battle is. */
+  /** kind: 'match' (arg: 'war' or 'navy'), 'create' (arg: { map, mode }) or 'enter' (arg: a code). Resolves true once we are in, and know where the battle is. */
   async go(kind, arg, card) {
-    this.leave(); this.#unlook(); this.problem = ''; this.mine = card; this.status = { match: 'Looking for a battle', create: 'Opening a lobby', enter: 'Knocking on the door' }[kind]; const w = kind === 'create' ? arg : firstBattle(settings.wish), first = orders(w.map, w.mode);
-    const L = this.lobby = new Lobby({ role: () => { if (this.lobby === L) this.#role(); }, joined: (s) => this.peers.set(s, { slot: s, card: null, ready: false, clock: new Clock() }), left: (s) => this.#left(s), message: (s, m) => { try { if (this.lobby === L) this.#hear(s, m); } catch (e) { console.warn('odd message', m?.t, e); } }, bytes: (s, b) => { if (this.lobby === L) this.#bytes(s, b); }, others: () => this.crew.filter((s) => s !== this.slot), resting: () => this.game.phase === 'vote', card: () => ({ map: this.game.orders?.map || first.map, mode: this.game.orders?.mode || first.mode }),
+    this.leave(); this.#unlook(); this.problem = ''; this.mine = card; this.status = { match: 'Looking for a battle', create: 'Opening a lobby', enter: 'Knocking on the door' }[kind]; const first = kind === 'create' ? orders(arg.map, arg.mode, { fixed: true }) : firstBattle(kind === 'match' ? arg === 'navy' : PUBLIC.some((p) => p.code === arg && p.navy));
+    const L = this.lobby = new Lobby({ role: () => { if (this.lobby === L) this.#role(); }, joined: (s) => this.peers.set(s, { slot: s, card: null, ready: false, clock: new Clock() }), left: (s) => this.#left(s), message: (s, m) => { try { if (this.lobby === L) this.#hear(s, m); } catch (e) { console.warn('odd message', m?.t, e); } }, bytes: (s, b) => { if (this.lobby === L) this.#bytes(s, b); }, others: () => this.crew.filter((s) => s !== this.slot), resting: () => this.game.phase === 'break' || !!this.game.battle?.quiet, card: () => ({ map: this.game.orders?.map || first.map, mode: this.game.orders?.mode || first.mode }),
       lost: () => { this.moving = true; this.game.hud.toast('The host has left. Finding a new one', { t: 6, ink: '#ffb08a' }); }, gone: () => { this.moving = false; if (this.joined) this.lost('Lost the connection to the others'); } });
-    this.first = first; this.where = null; let r; try { r = await L[kind](kind === 'enter' ? arg : undefined); } catch (e) { console.warn(e); r = 'blocked'; } if (this.lobby !== L) return false; if (r !== 'in') { this.problem = WHY[r] ?? WHY.blocked; this.leave(); return false; }
+    this.first = first; this.where = null; let r; try { r = await L[kind](kind === 'create' ? undefined : arg); } catch (e) { console.warn(e); r = 'blocked'; } if (this.lobby !== L) return false; if (r !== 'in') { this.problem = WHY[r] ?? WHY.blocked; this.leave(); return false; }
     if (!this.host) { this.status = 'Asking for the way'; const end = now() + 12; while (!this.where && !this.host && now() < end && this.lobby === L) await new Promise((f) => setTimeout(f, 40)); if (this.lobby !== L) return false; if (!this.where && !this.host) { this.problem = WHY.blocked; this.leave(); return false; } }
     this.orders = this.where || first; this.joined = true; this.tracks.clear(); if (this.host) this.#tellCrew(); this.talk(); this.changed(); return true;
   }
   leave() { const L = this.lobby; this.lobby = null; this.joined = this.live = this.moving = false; this.peers.clear(); this.crew = []; this.tracks.clear(); this.shots.length = 0; this.status = ''; this.waiter?.(null); this.waiter = null; this.voice.leave(); this.picker.close(); L?.leave(); }
   /** We are the host now, or somebody else is. */
   #role() {
-    const L = this.lobby, B = this.game.battle; this.clock = new Clock(); if (L.role === 'guest') { this.peers.clear(); L.send(0, { t: 'who', card: this.mine, wish: settings.wish, war: this.game.war.pack() }); if (this.joined) { this.tracks.clear(); if (B) B.host = false; } }
+    const L = this.lobby, B = this.game.battle; this.clock = new Clock(); if (L.role === 'guest') { this.peers.clear(); L.send(0, { t: 'who', card: this.mine, war: this.game.war.pack() }); if (this.joined) { this.tracks.clear(); if (B) B.host = false; } }
     else if (this.joined) { this.tracks.clear(); this.moving = false; this.game.slot = L.slot; this.waiter?.(null); this.waiter = null; if (B) { B.host = true; B.serial += 5000 * (1 + L.slot); this.game.hud.toast('You keep the books of this battle now', { t: 4 }); clearTimeout(this.sweep); this.sweep = setTimeout(() => { if (this.lobby !== L || !this.host || !this.game.battle) return; for (const s of [...this.game.battle.soldiers.values()]) if (s.human && s.id !== L.slot && !this.peers.has(s.id)) this.game.battle.leave(s.id); this.game.battle.fill(); }, 9000); } this.#tellCrew(); }
     this.changed();
   }
@@ -68,20 +68,20 @@ export class Net {
     const L = this.lobby, G = this.game; if (m.t === 'k') { this.#introduce(slot, m); return; } if (m.t === 'war') { if (G.war.merge(m.l)) { G.war.save(); if (this.host) L.all({ t: 'war', l: G.war.pack() }, slot); } return; }
     if (this.host) {
       const p = this.peers.get(slot); if (!p) return; switch (m.t) {
-        case 'who': p.card = m.card || {}; p.wish = m.wish || null; if (G.war.merge(m.war)) G.war.save(); L.send(slot, { t: 'where', o: G.orders || this.first }); L.send(slot, { t: 'war', l: G.war.pack() }); this.#tellCrew(); this.changed(); break;
+        case 'who': p.card = m.card || {}; if (G.war.merge(m.war)) G.war.save(); L.send(slot, { t: 'where', o: G.orders || this.first }); L.send(slot, { t: 'war', l: G.war.pack() }); this.#tellCrew(); this.changed(); break;
         case 'state': p.wants = true; this.#answer(p); break;
-        case 'ask': if (m.n === 'vote') G.voted(slot, m.a?.[0]); else if (m.n === 'wish') p.wish = m.a?.[0] || null; else if (typeof m.n === 'string') { if (m.n === 'gear') p.card = m.a?.[0] || p.card; G.serve(slot, m.n, m.a); } break;
+        case 'ask': if (typeof m.n === 'string') { if (m.n === 'gear') p.card = m.a?.[0] || p.card; G.serve(slot, m.n, m.a); } break;
         case 'e': if (p.ready && m.e && typeof m.e === 'object') this.#judge(slot, m.e); break;
       } return;
     }
     switch (m.t) {
       case 'where': if (!this.joined) { this.where = m.o; break; } if (this.moving || G.orders?.seed === m.o.seed) { this.moving = false; if (G.battle && G.orders.seed === m.o.seed) this.state().then((s) => { if (s && !this.host) G.resume(s, this.slot); }); else G.next(m.o); } else G.next(m.o); break;
       case 'state': this.waiter?.(m); this.waiter = null; break; case 'crew': if (Array.isArray(m.l)) { this.crew = m.l.filter((s) => Number.isInteger(s) && s >= 0 && s < SEATS); this.#voices(); this.changed(); } break;
-      case 'e': if (this.live && m.e) G.hear(m.e); break; case 'next': this.live = false; this.waiter?.(null); this.waiter = null; G.next(m.o); break; case 'vote': if (this.live) G.opened(m); break; case 'tally': G.tallied(m); this.changed(); break;
+      case 'e': if (this.live && m.e) G.hear(m.e); break; case 'next': this.live = false; this.waiter?.(null); this.waiter = null; G.next(m.o); break; case 'rest': if (this.live && m.o) G.resting({ left: +m.left || 0, o: m.o, winner: m.winner }); break;
     }
   }
   /** Host: tells a newcomer how things stand, as soon as there is something to tell. From here on they hear everything that happens. */
-  #answer(p) { const G = this.game, B = G.battle; if (!p.wants || !B || G.phase === 'load') return; p.wants = false; if (!B.get(p.slot)) G.arrive(p.slot, p.card); p.ready = true; const v = G.vote; this.lobby.send(p.slot, { t: 'state', o: G.orders, s: B.state(), vote: v && { maps: v.maps, modes: v.modes, left: v.left, winner: v.winner, n: v.n } }); }
+  #answer(p) { const G = this.game, B = G.battle; if (!p.wants || !B || G.phase === 'load') return; p.wants = false; if (!B.get(p.slot)) G.arrive(p.slot, p.card); p.ready = true; this.lobby.send(p.slot, { t: 'state', o: G.orders, s: B.state(), rest: G.rest }); }
   /** Host: what a guest says they did. The numbers are looked up here, not taken from them. */
   #judge(slot, e) {
     const G = this.game, B = G.battle, s = B?.get(slot); if (!s) return; const W = typeof e.w === 'string' && spec(e.w); if (e.t === 'claim') { if (!W || W.blast || !Array.isArray(e.l) || !B.mayFire(s, e.w)) return; const p = this.peers.get(slot), rate = (W.rate || 2) * (W.burst ? 3 : 1); p.shots = Math.min(rate + 3, (p.shots ?? 4) + (now() - (p.shotAt ?? now())) * rate * 1.3); p.shotAt = now(); if (p.shots < 1) return; p.shots--; for (const h of e.l.slice(0, 8)) { if (!Array.isArray(h)) continue; const t = h[0] ? B.vehicles[h[1]] : B.get(h[1]); if (t && t !== s && Number.isFinite(h[2]) && t.pos.distanceTo(s.pos) < (W.range || 100) + 12) B.hit(slot, e.w, t, Math.max(0, h[2]), !!h[3], Number(h[4]) || 1); } return; }
@@ -96,17 +96,18 @@ export class Net {
   // ---- what game.js needs of us --------------------------------------------------------------------------------------------------------------------------
   /** Something has happened on this machine. */
   pass(e) {
-    const L = this.lobby; if (!L) return; if (e.t === 'next') { for (const p of this.peers.values()) p.ready = false; L.all(e); return; } if (e.t === 'vote' || e.t === 'tally') { this.#all(e); return; } if (e.local) return; if (e.t === 'shot') { if (this.shots.length < 90) this.shots.push(e); return; }
+    const L = this.lobby; if (!L) return; if (e.t === 'next') { for (const p of this.peers.values()) p.ready = false; L.all(e); return; } if (e.t === 'rest') { this.#all(e); return; } if (e.local) return; if (e.t === 'shot') { if (this.shots.length < 90) this.shots.push(e); return; }
     if (!this.host) { if (['claim', 'launch', 'boom', 'reload'].includes(e.t)) L.send(0, { t: 'e', e }); return; } if (e.t === 'hurt' || e.t === 'dent') { const to = new Set([e.by]); if (e.t === 'hurt') to.add(e.who); else for (const id of this.game.battle.vehicles[e.v]?.seats || []) to.add(id); for (const id of to) if (this.peers.get(id)?.ready) L.send(id, { t: 'e', e }); return; } if (e.t === 'boom' && e.ask) return; this.#all({ t: 'e', e });
   }
   ask(n, args) { this.lobby?.send(0, { t: 'ask', n, a: args }); }
-  wishes() { return [...this.peers.values()].map((p) => p.wish); }
   cards() { return [...this.peers.values()].filter((p) => p.card).map((p) => ({ slot: p.slot, card: p.card })); }
   /** Guest: how does the battle stand? Resolves null if that has become pointless. */
   state() { this.waiter?.(null); this.live = true; const L = this.lobby; return new Promise((done) => { if (!L || this.host) { done(null); return; } this.waiter = done; L.send(0, { t: 'state' }); setTimeout(() => { if (this.waiter === done) { this.waiter = null; done(null); } }, 45000); }); }
   ready() { this.tracks.clear(); if (this.host) for (const p of this.peers.values()) this.#answer(p); else this.live = true; this.changed(); }
   news() { this.lobby?.all({ t: 'war', l: this.game.war.pack() }); }
-  card(c) { this.mine = c; } wish(w) { if (this.on && !this.host) this.ask('wish', [w]); }
+  card(c) { this.mine = c; }
+  /** What somebody who waits for enemies should know. */
+  hint() { const L = this.lobby; if (!L) return ''; this.told = !this.told; return this.told ? this.crew.length > 1 ? 'Waiting for somebody on the other side' : 'You are the first one here. Look round while you wait' : L.open ? 'Others come in when they press PLAY' : `Friends can join with the code  ${L.code}`; }
 
   // ---- small and quick messages ---------------------------------------------------------------------------------------------------------------------------------
   #bytes(slot, b) {
@@ -131,7 +132,7 @@ export class Net {
   }
   #man(B, p, q, f, dt) {
     const s = B.get(q.id); if (!s || s === B.me || !s.alive || p.is !== q.is) return; if (B.host && !s.human) return; const from = p.head || p.pos, to = q.head || q.pos; if (from.distanceTo(to) > 6) f = f < 0.5 ? 0 : 1; if (!s.seat) { a.copy(s.pos); s.pos.lerpVectors(from, to, f); if (dt > 0) { a.subVectors(s.pos, a).divideScalar(dt); if (a.lengthSq() < 900) s.vel.lerp(a, Math.min(1, dt * 10)); } } s.weapon = q.weapon || s.weapon; s.trigger = q.trigger; if (q.is === BOT) { s.yaw = swing(p.yaw, q.yaw, f); s.pitch = p.pitch + (q.pitch - p.pitch) * f; s.aiming = q.aiming; return; }
-    const P = s.pose ??= Object.assign(newPose(), { gunHand: 1, steady: false, grabs: [-1, -1], thing: null }); P.head.lerpVectors(p.head, q.head, f); P.headQuat.slerpQuaternions(p.headQuat, q.headQuat, f); for (const i of [0, 1]) { P.hands[i].lerpVectors(p.hands[i], q.hands[i], f); P.quats[i].slerpQuaternions(p.quats[i], q.quats[i], f); for (const k of [0, 1, 2]) P.fingers[i][k] = p.fingers[i][k] + (q.fingers[i][k] - p.fingers[i][k]) * f; P.grabs[i] = q.grabs[i]; } P.gunHand = q.gunHand; P.steady = q.steady; P.thing = q.thing; P.gun.on = q.gunOn; if (q.gunOn) { if (p.gunOn) { P.gun.p.lerpVectors(p.gunP, q.gunP, f); P.gun.q.slerpQuaternions(p.gunQ, q.gunQ, f); } else { P.gun.p.copy(q.gunP); P.gun.q.copy(q.gunQ); } } a.set(0, 0, -1).applyQuaternion(P.headQuat); s.yaw = Math.atan2(a.x, a.z); s.pitch = Math.asin(clamp(a.y, -1, 1)); s.aiming = true;
+    const P = s.pose ??= Object.assign(newPose(), { gunHand: 1, steady: false, grabs: [-1, -1], thing: null }); P.head.lerpVectors(p.head, q.head, f); P.headQuat.slerpQuaternions(p.headQuat, q.headQuat, f); for (const i of [0, 1]) { P.hands[i].lerpVectors(p.hands[i], q.hands[i], f); P.quats[i].slerpQuaternions(p.quats[i], q.quats[i], f); for (const k of [0, 1, 2]) P.fingers[i][k] = p.fingers[i][k] + (q.fingers[i][k] - p.fingers[i][k]) * f; P.grabs[i] = q.grabs[i]; } P.gunHand = q.gunHand; P.steady = q.steady; P.thing = q.thing; P.torch = q.torch; P.gun.on = q.gunOn; if (q.gunOn) { if (p.gunOn) { P.gun.p.lerpVectors(p.gunP, q.gunP, f); P.gun.q.slerpQuaternions(p.gunQ, q.gunQ, f); } else { P.gun.p.copy(q.gunP); P.gun.q.copy(q.gunQ); } } a.set(0, 0, -1).applyQuaternion(P.headQuat); s.yaw = Math.atan2(a.x, a.z); s.pitch = Math.asin(clamp(a.y, -1, 1)); s.aiming = true;
     if (s.seat) { const v = s.seat.v; v.eye(s.seat.i, a); const d = a.sub(P.head); P.head.add(d); for (const h of P.hands) h.add(d); P.gun.p.add(d); }          // riders sit in their seat, wherever the vehicle is on this screen
   }
   #car(B, v, dt) {

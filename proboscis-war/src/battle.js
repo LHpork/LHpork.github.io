@@ -19,13 +19,16 @@ export class Soldier {
 }
 
 export class Battle {
-  /** field: a laid-out Battlefield. clock: the time that sky and weather go by. on(event): sounds, sparks, network. */
-  constructor(field, { mode = 'tdm', event = 'none', host = true, seed = 1, clock = 0, on = () => {}, team = 0 } = {}) {
-    Object.assign(this, { field, world: field.world, id: seed, modeId: mode, mode: MODES[mode], event: eventOf(event), host, clock, on, time: 0, left: MODES[mode].minutes * 60, over: 0, winner: -1, score: [0, 0], soldiers: new Map(), vehicles: [], shots: [], pads: [], hill: 2, hillLeft: 0, crates: [], clouds: [], baskets: [], mines: [], strike: null, serial: 1, me: null, rng: mulberry(seed) }); this.size = team || this.mode.team;
-    this.zones = field.zones.map((z, i) => ({ i, id: z.id, x: z.x, y: z.y, z: z.z, r: z.r, owner: -1, take: 0, active: !!this.mode.zones?.includes(z.id) })); this.flags = this.mode.flags ? field.bases.map((q, team) => ({ team, home: q.flag.clone(), pos: q.flag.clone(), holder: -1, loose: 0 })) : []; if (this.mode.tickets) this.score = [this.mode.tickets, this.mode.tickets]; this.nextCrate = 45 * (this.event.crates || 1); this.nextStrike = 80; this.drip = 0; if (this.mode.hill) { this.hillLeft = this.mode.hill; this.zones[this.hill].active = true; }
-    field.world.movers = this.vehicles; const list = this.mode.pads; for (const base of field.bases) for (const kind of list) base.pads[kind].forEach((p, i) => { if (kind === 'tank' && i >= (this.mode.tanks || 1)) return; const v = new Vehicle(this.vehicles.length, kind, base.team, p.pos, p.yaw); v.settle(); v.remember(); this.vehicles.push(v); });
+  /** bots: the computer makes up the numbers (training). field: a laid-out Battlefield. clock: the time that sky and weather go by. on(event): sounds, sparks, network. */
+  constructor(field, { mode = 'tdm', event = 'none', host = true, seed = 1, clock = 0, on = () => {}, team = 0, bots = false } = {}) {
+    Object.assign(this, { field, world: field.world, id: seed, modeId: mode, mode: MODES[mode], event: eventOf(event), host, clock, on, time: 0, left: MODES[mode].minutes * 60, over: 0, winner: -1, score: [0, 0], soldiers: new Map(), vehicles: [], shots: [], pads: [], hill: 2, hillLeft: 0, crates: [], clouds: [], baskets: [], mines: [], strike: null, serial: 1, me: null, rng: mulberry(seed), bots, begun: bots, limit: 0 }); this.#most(); this.size = team || this.mode.team;
+    this.zones = (this.mode.sea && field.buoys || field.zones).map((z, i) => ({ i, id: z.id, x: z.x, y: z.y, z: z.z, r: z.r * (this.mode.wide || 1), owner: -1, take: 0, active: !!this.mode.zones?.includes(z.id) })); this.flags = this.mode.flags ? field.bases.map((q, team) => ({ team, home: q.flag.clone(), pos: q.flag.clone(), holder: -1, loose: 0 })) : []; if (this.mode.tickets) this.score = [this.mode.tickets, this.mode.tickets]; this.nextCrate = 45 * (this.event.crates || 1); this.nextStrike = 80; this.drip = 0; if (this.mode.hill) { this.hillLeft = this.mode.hill; this.zones[this.hill].active = true; }
+    field.world.movers = this.vehicles; const list = this.mode.pads; for (const base of field.bases) for (const kind of list) base.pads[kind]?.forEach((p, i) => { if (kind === 'tank' && i >= (this.mode.tanks || 1)) return; const v = new Vehicle(this.vehicles.length, kind, base.team, p.pos, p.yaw); v.settle(); v.remember(); this.vehicles.push(v); });
   }
-  get gravity() { return this.event.gravity || 1; }
+  /** Online, with nobody on the other side yet: you can look round and drive about, but nothing counts. */
+  get quiet() { return !this.bots && (!this.count(0, true) || !this.count(1, true)); }
+  /** How far a battle goes: a full one all the way, one with only a few people in it less far. It never gets shorter again. */
+  #most() { const M = this.mode; this.limit = max(this.limit, this.bots || !M.kill ? M.limit : Math.round(M.limit * clamp(this.count(0, true) + this.count(1, true), 3, 12) / 60) * 5); }
   get(id) { return this.soldiers.get(id); }
   *foes(team) { for (const s of this.soldiers.values()) if (s.team !== team && s.alive) yield s; }
   count(team, human = false) { let n = 0; for (const s of this.soldiers.values()) if (s.team === team && (!human || s.human)) n++; return n; }
@@ -40,12 +43,12 @@ export class Battle {
   /** Can this one change sides without making the teams lopsided? */
   mayMove(id) { const s = this.get(id); return !!s && this.count(1 - s.team, true) <= this.count(s.team, true) - 1; }
   move(id) { if (!this.mayMove(id)) return false; const s = this.get(id); this.emit({ t: 'join', who: id, team: 1 - s.team, name: s.name, look: s.look, garage: s.garage, loadout: s.loadout, k: s.k, d: s.d, score: s.score }); this.fill(); return true; }
-  /** The computer makes up the numbers, on both sides. */
+  /** Training: the computer makes up the numbers, on both sides. */
   fill() {
-    if (!this.host) return; for (const team of [0, 1]) { let n = this.count(team); while (n > this.size) { const b = [...this.soldiers.values()].filter((s) => !s.human && s.team === team).sort((p, q) => p.alive - q.alive || p.score - q.score)[0]; if (!b) break; this.emit({ t: 'left', who: b.id }); n--; } while (n < this.size) { let id = SEATS; while (this.soldiers.has(id)) id++; if (id >= MOST) break; this.emit({ t: 'join', who: id, team, name: NAMES[(id * 7 + this.id) % NAMES.length], look: null, loadout: this.arm(id) }); n++; } }
+    if (!this.host || !this.bots) return; for (const team of [0, 1]) { let n = this.count(team); while (n > this.size) { const b = [...this.soldiers.values()].filter((s) => !s.human && s.team === team).sort((p, q) => p.alive - q.alive || p.score - q.score)[0]; if (!b) break; this.emit({ t: 'left', who: b.id }); n--; } while (n < this.size) { let id = SEATS; while (this.soldiers.has(id)) id++; if (id >= MOST) break; this.emit({ t: 'join', who: id, team, name: NAMES[(id * 7 + this.id) % NAMES.length], look: null, loadout: this.arm(id) }); n++; } }
   }
   /** What a computer soldier carries. */
-  arm(id) { const r = mulberry(id * 31 + this.id), pick = [['howler', 30], ['trident', 20], ['coconut', 11], ['stampede', 8], ['rainmaker', 9], ['bulwark', 5], ['longnose', 6], ['whisper', 6], ['boomfruit', 5], [this.mode.pads.includes('tank') ? 'skyhook' : 'howler', this.mode.wreck ? 22 : 9]]; let n = r() * pick.reduce((q, [, w]) => q + w, 0), primary = 'howler'; for (const [k, w] of pick) if ((n -= w) < 0) { primary = k; break; } return { primary, pistol: r() < 0.6 ? 'nipper' : 'banana', gadget: ['grenade', 'grenade', 'medkit', 'smoke'][Math.floor(r() * 4)] }; }
+  arm(id) { const r = mulberry(id * 31 + this.id), pick = [['m4', 24], ['ak47', 24], ['m16', 12], ['m870', 9], ['m1014', 6], ['m249', 7], ['m240', 4], ['m24', 5], ['svd', 5], ['m79', 4], [this.mode.pads.some((k) => k !== 'jeep' && k !== 'humvee') ? 'rpg7' : 'ak47', this.mode.wreck ? 18 : 8]]; let n = r() * pick.reduce((q, [, w]) => q + w, 0), primary = 'm4'; for (const [k, w] of pick) if ((n -= w) < 0) { primary = k; break; } return { primary, pistol: r() < 0.6 ? 'm9' : 'm1911', gadget: ['grenade', 'grenade', 'medkit', 'smoke'][Math.floor(r() * 4)] }; }
 
   // ---- coming into battle --------------------------------------------------------------------------------------
   /** Places a team can start from: [{ id, name, x, z }]. 'base' is always one of them. */
@@ -58,7 +61,7 @@ export class Battle {
   }
   landing(team, place) {
     const base = this.field.bases[team], clear = (p) => { let d = 99; for (const s of this.soldiers.values()) if (s.alive) d = min(d, hypot(s.pos.x - p.x, s.pos.z - p.z)); for (const v of this.vehicles) d = min(d, hypot(v.pos.x - p.x, v.pos.z - p.z) - v.spec.size[2]); return d; }; let best = null, far = -9; const foot = this.field.nav.foot;
-    if (place.id === 'base') for (const p of base.spawns) { const d = min(6, clear(p)) + this.rng() * 2; if (d > far) { far = d; best = p; } } else for (let i = 0; i < 14; i++) { const w = this.rng() * 6.283, r = 4 + this.rng() * 7, k = foot.free(place.x + sin(w) * r, place.z + cos(w) * r, 5), p = V(foot.x(k), foot.floor[k], foot.z(k)), d = min(6, clear(p)); if (d > far) { far = d; best = p; } }
+    if (place.id === 'base') for (const p of this.mode.sea && base.docks || base.spawns) { const d = min(6, clear(p)) + this.rng() * 2; if (d > far) { far = d; best = p; } } else for (let i = 0; i < 14; i++) { const w = this.rng() * 6.283, r = 4 + this.rng() * 7, k = foot.free(place.x + sin(w) * r, place.z + cos(w) * r, 5), p = V(foot.x(k), foot.floor[k], foot.z(k)), d = min(6, clear(p)); if (d > far) { far = d; best = p; } }
     // a hair beside the corners of the ground: an eye exactly above one makes a browser that draws without a graphics chip smear that square
     const pos = V(best.x + 0.03, this.stand(best.x, best.z, best.y + 0.6) + 0.95, best.z + 0.02), other = this.field.bases[1 - team]; return { pos, yaw: place.id === 'base' ? base.yaw : Math.atan2(other.x - pos.x, other.z - pos.z) };
   }
@@ -69,7 +72,7 @@ export class Battle {
   apply(e) {
     const s = e.who !== undefined ? this.get(e.who) : null;
     switch (e.t) {
-      case 'join': { const o = new Soldier(e.who, e.team, e); if (s) { this.unseat(s); o.k = s.k; o.d = s.d; o.score = s.score; } if (e.k !== undefined) Object.assign(o, { k: e.k, d: e.d, score: e.score }); o.dead = o.human ? 0.2 : 0.4 + (e.who % 12) * 0.35; this.soldiers.set(e.who, o); if (e.who === this.me?.id) this.me = o; break; }
+      case 'join': { const o = new Soldier(e.who, e.team, e); if (s) { this.unseat(s); o.k = s.k; o.d = s.d; o.score = s.score; } if (e.k !== undefined) Object.assign(o, { k: e.k, d: e.d, score: e.score }); o.dead = o.human ? 0.2 : 0.4 + (e.who % 12) * 0.35; this.soldiers.set(e.who, o); if (e.who === this.me?.id) this.me = o; this.#most(); break; }
       case 'left': if (s) { this.unseat(s); this.drop(s.id); this.soldiers.delete(e.who); } break;
       case 'gear': if (s) { s.loadout = cleanLoadout(e.loadout); if (e.look) s.look = e.look; if (e.garage) s.garage = e.garage; if (e.name) s.name = e.name; if (!s.alive || e.now) { s.weapon = s.loadout.primary; s.uses = undefined; } } break;
       case 'spawn': if (s) { this.unseat(s); s.pos.fromArray(e.pos); s.vel.set(0, 0, 0); s.yaw = e.yaw; s.pitch = 0; s.hp = PLAY.health; s.dead = 0; s.guard = PLAY.protect; s.calm = 9; s.weapon = s.loadout.primary; s.boost = 0; s.uses = undefined; s.fresh = true; s.trail = null; } break;
@@ -89,6 +92,7 @@ export class Battle {
       case 'crate': this.crates.push({ id: e.id, x: e.x, z: e.z, y: e.y + 46, floor: e.y, left: 90 }); break;
       case 'taken': { this.crates = this.crates.filter((q) => q.id !== e.id); if (s) { s.hp = PLAY.health; s.boost = 20; s.uses = undefined; s.score += 75; s.refill = true; } break; }
       case 'strike': this.strike = { ...e, at: e.wait, done: 0 }; break;
+      case 'begin': this.begun = true; this.left = this.mode.minutes * 60; this.score = this.mode.tickets ? [this.mode.tickets, this.mode.tickets] : [0, 0]; for (const z of this.zones) Object.assign(z, { owner: -1, take: 0 }); break;
       case 'over': this.over = e.rest; this.winner = e.winner; this.score = e.score; this.shots.length = 0; break;
     }
   }
@@ -98,7 +102,7 @@ export class Battle {
   // ---- bolts, bangs and what they do ---------------------------------------------------------------------------
   /** The first soldier a straight line meets: { s, far, head }, or null. */
   struck(from, dir, most, but, team = -1) {
-    let best = null; for (const s of this.soldiers.values()) { if (!s.alive || s.id === but || s.team === team) continue; const dx = s.pos.x - from.x, dz = s.pos.z - from.z, dy = s.pos.y - from.y, along = dx * dir.x + dy * dir.y + dz * dir.z, limit = best ? best.far : most; if (along < -1 || along > limit + 1 || dx * dx + dy * dy + dz * dz - along * along > 1.1) continue; const big = this.event.nose ? 1.3 : 1; let far = sphere(from, dir, s.pos.x, s.pos.y, s.pos.z, HEAD * big), head = true; const f = capsule(from, dir, s.pos, 0.3, SHORT, BODY); if (f < far) { far = f; head = false; } if (far < limit) best = { s, far, head }; } return best;
+    let best = null; for (const s of this.soldiers.values()) { if (!s.alive || s.id === but || s.team === team) continue; const dx = s.pos.x - from.x, dz = s.pos.z - from.z, dy = s.pos.y - from.y, along = dx * dir.x + dy * dir.y + dz * dir.z, limit = best ? best.far : most; if (along < -1 || along > limit + 1 || dx * dx + dy * dy + dz * dz - along * along > 1.1) continue; let far = sphere(from, dir, s.pos.x, s.pos.y, s.pos.z, HEAD), head = true; const f = capsule(from, dir, s.pos, 0.3, SHORT, BODY); if (f < far) { far = f; head = false; } if (far < limit) best = { s, far, head }; } return best;
   }
   /** One bolt: where it ends and what it meets. by: a soldier's id, team: whose bolts pass through whom, skip: the vehicle it comes from. */
   trace(from, dir, range, by, team, skip = null) { const what = this.world.ray(from, dir, range, skip), far = this.world.far, hit = this.struck(from, dir, far, by, team); if (hit) return { far: hit.far, soldier: hit.s, head: hit.head, vehicle: null, surface: null }; return { far, soldier: null, head: false, vehicle: what?.spec ? what : null, surface: what || null }; }
@@ -160,7 +164,7 @@ export class Battle {
 
   // ---- time goes by ---------------------------------------------------------------------------------------------------
   tick(dt) {
-    dt = min(dt, 0.1); this.time += dt; this.clock += dt; if (this.over) { this.over = max(0.01, this.over - dt); } else this.left = max(0, this.left - dt); this.#engines(dt); this.#fly(dt); this.#people(dt); for (const q of this.clouds) { q.left -= dt; q.age += dt; } this.clouds = this.clouds.filter((q) => q.left > 0); for (const q of this.baskets) q.left -= dt; this.baskets = this.baskets.filter((q) => q.left > 0); for (const q of this.crates) { q.y = max(q.floor, q.y - dt * 7); q.left -= dt; } this.crates = this.crates.filter((q) => q.left > 0); if (this.strike) this.#strike(dt); if (this.host && !this.over) this.#rules(dt);
+    dt = min(dt, 0.1); this.time += dt; this.clock += dt; if (this.over) { this.over = max(0.01, this.over - dt); } else if (!this.quiet) this.left = max(0, this.left - dt); this.#engines(dt); this.#fly(dt); this.#people(dt); for (const q of this.clouds) { q.left -= dt; q.age += dt; } this.clouds = this.clouds.filter((q) => q.left > 0); for (const q of this.baskets) q.left -= dt; this.baskets = this.baskets.filter((q) => q.left > 0); for (const q of this.crates) { q.y = max(q.floor, q.y - dt * 7); q.left -= dt; } this.crates = this.crates.filter((q) => q.left > 0); if (this.strike) this.#strike(dt); if (this.host && !this.over) this.#rules(dt);
   }
   #people(dt) {
     for (const s of this.soldiers.values()) {
@@ -174,7 +178,7 @@ export class Battle {
     for (const v of this.vehicles) {
       v.remember(); if (v.dead > 0) { v.dead -= dt; v.burn = max(0, (v.burn || 0) - dt); if (v.dead <= 0 && this.host) { this.emit({ t: 'fresh', v: v.id }); continue; } if (v.burn <= 0) { if (v.pos.y > -400) v.pos.y = -500; continue; } }
       if (!this.mineToMove(v)) { v.net?.(dt, v); continue; } if (v.pos.y < -400) continue; const ctl = v.ctl && v.driver !== null ? v.ctl : REST; if (v.driver === null && v.ground && v.vel.lengthSq() < 0.0004 && (v.sleep = (v.sleep || 0) + dt) > 1.2) { v.vel.set(0, 0, 0); v.spin = max(0, v.spin - dt / 5); this.#care(v, dt); continue; } if (v.driver !== null || v.vel.lengthSq() > 0.01) v.sleep = 0;
-      const n = max(1, Math.ceil(dt / 0.02)); let hard = 0; for (let i = 0; i < n; i++) hard = max(hard, v.step(dt / n, ctl, this.world)); if (hard > 9 && v.alive) { this.on({ t: 'crash', v: v.id, n: hard }); if (this.host) this.batter(v, (hard - 9) * (v.spec.fly ? 22 : 7), v.lastBy ?? -1, 'wreck'); else v.crashed = max(v.crashed || 0, hard); } this.#care(v, dt);
+      const n = max(1, Math.ceil(dt / 0.02)); let hard = 0; for (let i = 0; i < n; i++) hard = max(hard, v.step(dt / n, ctl, this.world)); if (hard > 9 && v.alive) { this.on({ t: 'crash', v: v.id, n: hard }); if (this.host) this.batter(v, (hard - 9) * (v.spec.fly ? 13 : 7), v.lastBy ?? -1, 'wreck'); else v.crashed = max(v.crashed || 0, hard); } this.#care(v, dt);
     }
   }
   /** Host: water in the engine, home from the wilderness, and patched up at the base. */
@@ -185,16 +189,17 @@ export class Battle {
 
   // ---- the rules: only on the host ---------------------------------------------------------------------------------------
   #rules(dt) {
-    const m = this.mode; this.beat = (this.beat || 0) + dt; const slow = this.beat > 0.2; const span = this.beat; if (slow) this.beat = 0;
+    const quiet = this.quiet; if (!quiet && !this.begun) this.emit({ t: 'begin' }); const m = this.mode; this.beat = (this.beat || 0) + dt; const slow = this.beat > 0.2; const span = this.beat; if (slow) this.beat = 0;
     if (slow) {
       // holding places
-      for (const z of this.zones) { if (!z.active) continue; const n = [0, 0], who = [[], []]; for (const s of this.soldiers.values()) { if (!s.alive || s.pos.y > z.y + 14 || s.pos.y < z.y - 8) continue; if (hypot(s.pos.x - z.x, s.pos.z - z.z) < z.r && !(s.seat && s.seat.v.spec.fly)) { n[s.team]++; who[s.team].push(s.id); } } z.n = n; const d = n[0] - n[1]; if (d) z.take = clamp(z.take + Math.sign(d) * min(3, 1 + (abs(d) - 1) * 0.5) * span * (m.hill ? 0.22 : 0.11), -1, 1); else if (!n[0] && !n[1]) z.take += clamp((z.owner < 0 ? 0 : z.owner ? -1 : 1) - z.take, -span * 0.05, span * 0.05); const owner = z.take >= 0.999 ? 0 : z.take <= -0.999 ? 1 : z.owner === 0 && z.take <= 0 || z.owner === 1 && z.take >= 0 ? -1 : z.owner; if (owner !== z.owner) this.emit({ t: 'zone', i: z.i, owner, by: owner >= 0 ? who[owner] : [] }); }
+      for (const z of this.zones) { if (!z.active || quiet) continue; const n = [0, 0], who = [[], []]; for (const s of this.soldiers.values()) { if (!s.alive || s.pos.y > z.y + 14 || s.pos.y < z.y - 8) continue; if (hypot(s.pos.x - z.x, s.pos.z - z.z) < z.r && !(s.seat && s.seat.v.spec.fly)) { n[s.team]++; who[s.team].push(s.id); } } z.n = n; const d = n[0] - n[1]; if (d) z.take = clamp(z.take + Math.sign(d) * min(3, 1 + (abs(d) - 1) * 0.5) * span * (m.hill ? 0.22 : 0.11), -1, 1); else if (!n[0] && !n[1]) z.take += clamp((z.owner < 0 ? 0 : z.owner ? -1 : 1) - z.take, -span * 0.05, span * 0.05); const owner = z.take >= 0.999 ? 0 : z.take <= -0.999 ? 1 : z.owner === 0 && z.take <= 0 || z.owner === 1 && z.take >= 0 ? -1 : z.owner; if (owner !== z.owner) this.emit({ t: 'zone', i: z.i, owner, by: owner >= 0 ? who[owner] : [] }); }
       // vehicles that run somebody over
       for (const v of this.vehicles) { const sp = v.vel.length(); if (sp < 4.5 || !v.alive || v.driver === null) continue; for (const s of this.soldiers.values()) if (s.alive && !s.seat && s.team !== v.team && s.pos.distanceTo(v.pos) < v.radius + 1 && v.dist(s.pos.x, s.pos.y - 0.35, s.pos.z) < 0.4) this.hurt(s, sp * 11, v.driver, 'wheels'); }
       for (const q of this.mines) { q.arm -= span; if (q.arm > 0) continue; for (const v of this.vehicles) if (v.alive && v.team !== q.team && !v.empty && v.dist(q.pos.x, q.pos.y + 0.3, q.pos.z) < 0.7) { this.emit({ t: 'pop', id: q.id }); this.on({ t: 'bang', pos: vec(q.pos), size: 1.1 }); this.batter(v, GADGETS.mine.damage * GADGETS.mine.armour, q.who, 'mine'); this.blast(q.pos, GADGETS.mine.blast, 90, q.who, 'mine', 0, v); break; } }
       for (const q of this.crates) if (q.y <= q.floor + 0.5) for (const s of this.soldiers.values()) if (s.alive && !s.seat && hypot(s.pos.x - q.x, s.pos.z - q.z) < 1.9 && abs(s.pos.y - q.floor) < 3) { this.emit({ t: 'taken', id: q.id, who: s.id }); break; }
-      if (m.flags) this.#banners(span);
+      if (m.flags && !quiet) this.#banners(span);
     }
+    if (quiet) return;
     // points for holding on
     if (m.drip && (this.drip += dt) > m.drip) { this.drip = 0; const s = this.score.slice(); for (const z of this.zones) if (z.active && z.owner >= 0) s[z.owner]++; if (s[0] !== this.score[0] || s[1] !== this.score[1]) this.emit({ t: 'score', score: s }); }
     if (m.bleed && (this.drip += dt) > m.bleed) { this.drip = 0; const own = [0, 0]; for (const z of this.zones) if (z.owner >= 0) own[z.owner]++; if (own[0] !== own[1]) { const s = this.score.slice(), lose = own[0] < own[1] ? 0 : 1; s[lose] = max(0, s[lose] - max(1, abs(own[0] - own[1]) - 1)); this.emit({ t: 'score', score: s }); } }
@@ -203,7 +208,7 @@ export class Battle {
     if ((this.nextCrate -= dt) < 0) { this.nextCrate = (75 + this.rng() * 60) * (this.event.crates || 1); const g = this.field.nav.foot; for (let i = 0; i < 20; i++) { const w = this.rng() * 6.283, r = 15 + this.rng() * 70, x = sin(w) * r, z = cos(w) * r, k = g.at(x, z); if (g.cost[k] > 60) continue; if (this.world.ray(a.set(g.x(k), g.floor[k] + 1.2, g.z(k)), UP, 40)) continue; this.emit({ t: 'crate', id: this.serial++, x: g.x(k), z: g.z(k), y: g.floor[k] }); break; } }
     if (m.strikes && (this.nextStrike -= dt) < 0) { this.nextStrike = 85 + this.rng() * 50; const own = [0, 0]; for (const z of this.zones) if (z.owner >= 0) own[z.owner]++; const lead = own[0] === own[1] ? (this.rng() < 0.5 ? 0 : 1) : own[0] > own[1] ? 0 : 1, l = this.zones.filter((z) => z.owner === lead); if (l.length) { const z = l[Math.floor(this.rng() * l.length)]; this.emit({ t: 'strike', zone: z.i, team: 1 - lead, wait: 7, spots: Array.from({ length: 7 }, (_, i) => { const w = i * 2.4 + this.rng(), r = i ? 4 + this.rng() * 11 : 0; return [Math.round(z.x + sin(w) * r), Math.round(z.z + cos(w) * r)]; }) }); } }
     // is it over?
-    const [r, u] = this.score; let win = -1; if (m.tickets ? min(r, u) <= 0 : max(r, u) >= m.limit) win = r === u ? 2 : r > u ? 0 : 1; else if (this.left <= 0) win = r === u ? 2 : r > u ? 0 : 1; if (win >= 0) this.emit({ t: 'over', winner: win, score: this.score, rest: 9 });
+    const [r, u] = this.score; let win = -1; if (m.tickets ? min(r, u) <= 0 : max(r, u) >= this.limit) win = r === u ? 2 : r > u ? 0 : 1; else if (this.left <= 0) win = r === u ? 2 : r > u ? 0 : 1; if (win >= 0) this.emit({ t: 'over', winner: win, score: this.score, rest: 9 });
   }
   #banners(dt) {
     for (const f of this.flags) {
@@ -215,11 +220,11 @@ export class Battle {
   // ---- for somebody who comes in later, or takes over ------------------------------------------------------------------------
   /** Everything a newcomer needs to know. */
   state() {
-    return { id: this.id, map: this.field.map.id, mode: this.modeId, event: this.event.id, size: this.size, clock: this.clock, time: this.time, left: this.left, over: this.over, winner: this.winner, score: this.score, hill: this.hill, hillLeft: this.hillLeft, serial: this.serial, zones: this.zones.map((z) => [z.owner, Math.round(z.take * 100) / 100]), flags: this.flags.map((f) => [f.holder, vec(f.pos), f.loose]), crates: this.crates, mines: this.mines.map((m) => ({ ...m, pos: vec(m.pos) })),
+    return { id: this.id, map: this.field.map.id, mode: this.modeId, event: this.event.id, size: this.size, begun: this.begun, limit: this.limit, clock: this.clock, time: this.time, left: this.left, over: this.over, winner: this.winner, score: this.score, hill: this.hill, hillLeft: this.hillLeft, serial: this.serial, zones: this.zones.map((z) => [z.owner, Math.round(z.take * 100) / 100]), flags: this.flags.map((f) => [f.holder, vec(f.pos), f.loose]), crates: this.crates, mines: this.mines.map((m) => ({ ...m, pos: vec(m.pos) })),
       soldiers: [...this.soldiers.values()].map((s) => ({ who: s.id, team: s.team, name: s.name, look: s.look, garage: s.garage, loadout: s.loadout, k: s.k, d: s.d, score: s.score, hp: Math.round(s.hp), dead: s.dead, pos: vec(s.pos), yaw: s.yaw, w: s.weapon })), vehicles: this.vehicles.map((v) => ({ team: v.team, pos: vec(v.pos), yaw: v.yaw, hp: Math.round(v.hp), dead: v.dead, seats: v.seats })) };
   }
   load(o) {
-    Object.assign(this, { clock: o.clock, time: o.time, left: o.left, over: o.over, winner: o.winner, score: o.score, hillLeft: o.hillLeft, serial: o.serial + 1000 * (1 + (this.me?.id || 0)), size: o.size, crates: o.crates, mines: o.mines.map((m) => ({ ...m, pos: V(...m.pos) })) }); if (this.mode.hill) { this.zones[this.hill].active = false; this.hill = o.hill; this.zones[o.hill].active = true; } o.zones.forEach(([w, t], i) => Object.assign(this.zones[i], { owner: w, take: t })); o.flags.forEach(([h, p, l], i) => { const f = this.flags[i]; if (f) { f.holder = h; f.pos.fromArray(p); f.loose = l; } }); this.soldiers.clear();
+    Object.assign(this, { clock: o.clock, time: o.time, left: o.left, over: o.over, winner: o.winner, score: o.score, begun: o.begun, limit: o.limit, hillLeft: o.hillLeft, serial: o.serial + 1000 * (1 + (this.me?.id || 0)), size: o.size, crates: o.crates, mines: o.mines.map((m) => ({ ...m, pos: V(...m.pos) })) }); if (this.mode.hill) { this.zones[this.hill].active = false; this.hill = o.hill; this.zones[o.hill].active = true; } o.zones.forEach(([w, t], i) => Object.assign(this.zones[i], { owner: w, take: t })); o.flags.forEach(([h, p, l], i) => { const f = this.flags[i]; if (f) { f.holder = h; f.pos.fromArray(p); f.loose = l; } }); this.soldiers.clear();
     for (const s of o.soldiers) { this.apply({ t: 'join', ...s }); const q = this.get(s.who); Object.assign(q, { hp: s.hp, dead: s.dead, yaw: s.yaw, weapon: s.w }); q.pos.fromArray(s.pos); } o.vehicles.forEach((u, i) => { const v = this.vehicles[i]; if (!v) return; Object.assign(v, { team: u.team, yaw: u.yaw, hp: u.hp, dead: u.dead }); v.pos.fromArray(u.pos); v.settle(); u.seats.forEach((id, k) => { const s = this.get(id); if (s) { v.seats[k] = id; s.seat = { v, i: k }; } }); });
   }
 }

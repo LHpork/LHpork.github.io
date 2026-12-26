@@ -8,7 +8,8 @@ const HOME = () => globalThis.PWAR_MEET || {}, ADDRESSES = 3, OPEN = 'OPEN';
 export const ICE = { iceServers: [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun.cloudflare.com:3478'] }, { urls: ['turn:eu-0.turn.peerjs.com:3478', 'turn:us-0.turn.peerjs.com:3478'], username: 'peerjs', credential: 'peerjsp' }] };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms)), random = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => (b % 36).toString(36)).join(''), address = (code, turn) => `pwar${VERSION}-${code}-${turn % ADDRESSES}`;
 /** The public battles. Everybody knows their codes, so anybody can walk in. */
-export const PUBLIC = ['Kapok Camp', 'Mangrove Line', 'Longnose Ridge', 'River Bend', 'Banana Front', 'Canopy Post', 'Red Mud', 'Old Timber'].map((name, i) => ({ name, code: OPEN + (i + 1) }));
+export const PUBLIC = ['Alpha Company', 'Bravo Company', 'Charlie Company', 'Delta Company', 'Echo Company', 'Foxtrot Company', 'First Fleet', 'Second Fleet'].map((name, i) => ({ name, code: OPEN + (i + 1), ...(i > 5 && { navy: true }) }));
+const alike = (code) => { const navy = !!PUBLIC.find((p) => p.code === code)?.navy; return PUBLIC.filter((p) => !!p.navy === navy).map((p) => p.code); };          // on land or at sea: nobody is moved from one to the other
 export const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(CODE)), (b) => LETTERS[b % LETTERS.length]).join('');
 export const cleanCode = (s) => String(s || '').toUpperCase().split('').filter((c) => LETTERS.includes(c)).join('').slice(0, CODE);
 /** PeerJS is only fetched when somebody plays online. */
@@ -52,9 +53,9 @@ export class Lobby {
   get size() { return this.role === 'host' ? this.wires.size + 1 : this.people || 1; }
 
   // ---- finding a lobby -------------------------------------------------------------------
-  /** Joins the fullest public lobby with room in it, or starts one. */
-  async match() { return this.#busy(async () => {
-    const codes = PUBLIC.map((p) => p.code), found = await this.#call(codes, 2600); if (found === null) return this.why; if (await this.#pick(found) === 'in') return 'in';
+  /** Joins the fullest public lobby with room in it, or starts one. what: 'war', or 'navy' for ships. */
+  async match(what) { return this.#busy(async () => {
+    const codes = PUBLIC.filter((p) => !!p.navy === (what === 'navy')).map((p) => p.code), found = await this.#call(codes, 2600); if (found === null) return this.why; if (await this.#pick(found) === 'in') return 'in';
     for (const code of codes) if (!found.some((f) => f.code === code)) { const r = await this.#claim(code); if (r) return r; } return 'full';
   }); }
   /** What is going on in the public lobbies: [{ code, n, map, mode }], or null if there is no way to find out. */
@@ -120,7 +121,7 @@ export class Lobby {
   }
   async #regroup(woke) {
     if (this.moving) return; this.moving = true; try {
-      const mine = this.code + this.turn % ADDRESSES, n = this.size, codes = this.open && !woke ? PUBLIC.map((p) => p.code) : [this.code], found = await this.#call(codes, 2000) || [], old = this.desk;
+      const mine = this.code + this.turn % ADDRESSES, n = this.size, codes = this.open && !woke ? alike(this.code) : [this.code], found = await this.#call(codes, 2000) || [], old = this.desk;
       const better = found.filter((f) => (woke || !this.wires.size) && (f.n > (woke ? 0 : n) || f.n === n && f.code + f.turn < mine)); for (const f of found) if (!better.includes(f)) f.wire.end(); if (await this.#pick(better) === 'in') setTimeout(() => old.hush(), 4000);
     } finally { this.moving = false; }
   }

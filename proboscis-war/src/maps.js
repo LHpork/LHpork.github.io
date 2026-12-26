@@ -1,4 +1,4 @@
-// The eight places the war is fought over. Both halves of a map are the same, turned round, so neither army has it easier.
+// The places the war is fought over: forest, trenches and hills take turns online, the islands are for ships, and the others are there for your own battles. Both halves of a map are the same, turned round, so neither army has it easier.
 // x and z are metres from the middle; the red base lies on the side of -x, the blue one on the side of +x.
 import { fbm, ridge } from './terrain.js';
 import { noise2, smooth, lerp, mulberry } from './rng.js';
@@ -28,7 +28,7 @@ const ring = (r, width, extra = {}) => ({ pts: Array.from({ length: 17 }, (_, i)
 const J = layout({ base: [-152, 0], a: [-74, 62], b: [-64, -60], main: [[-100, 9], [-66, -5], [-52, -1, 1.6], [-44, 0, 1.5]], north: [[-110, 40], [-74, 50], [-36, 100], [22, 108], [60, 90], [92, 62], [112, 34]] });
 const jungleHills = hills(0.013, 4), riverX = (z) => 30 * sin(z * 0.02);
 const jungle = {
-  id: 'jungle', name: 'Proboscis Basin', kind: 'Dense jungle', blurb: 'Rivers, a lost temple and rope bridges high in the trees.', size: 440, limit: 205, water: -1.5, beyond: 12, seed: 11, earth: 'earth', ...J, roads: [...J.roads, ring(16.5, 5)],
+  id: 'jungle', name: 'Jungle', kind: 'Dense jungle', blurb: 'Rivers, a lost temple and rope bridges high in the trees.', size: 440, limit: 205, water: -1.5, beyond: 12, seed: 11, earth: 'earth', ...J, roads: [...J.roads, ring(16.5, 5)],
   height(x, z) {
     const r = hypot(x, z), d = abs(x - riverX(z)), ford = smooth(9, 3, abs(abs(z) - 106)), channel = (1 - smooth(6, 14, d)) * smooth(24, 32, r), moat = 1 - smooth(4, 10, abs(r - 33)), wet = max(channel, moat), h = 2.2 + (jungleHills(x, z) - 0.42) * 30 * smooth(20, 70, r) + rim(x, z, 205, 34);
     return lerp(h, lerp(-3.8, -1.85, ford), wet);
@@ -58,7 +58,7 @@ const jungle = {
 const D = layout({ base: [-150, 0], a: [-72, 70], b: [-70, -66], main: [[-96, -8], [-62, 4], [-44, 0]], north: [[-116, 42], [-72, 56], [-24, 92], [26, 88], [70, 80], [112, 40]], width: 8 });
 const dunes = even((x, z) => ridge(x * 0.011 + z * 0.004, z * 0.017, 3)), swell = hills(0.02, 3);
 const desert = {
-  id: 'desert', name: 'Camp Sandstorm', kind: 'Desert military base', blurb: 'A walled base in the dunes, two old towns and an oil field.', size: 440, limit: 205, beyond: 12, seed: 23, earth: 'earth', ...D,
+  id: 'desert', name: 'Desert', kind: 'Desert military base', blurb: 'A walled base in the dunes, two old towns and an oil field.', size: 440, limit: 205, beyond: 12, seed: 23, earth: 'earth', ...D,
   height: (x, z) => { const r = hypot(x, z); return (dunes(x, z) - 0.55) * 22 * smooth(48, 95, r) + (swell(x, z) - 0.45) * 5 + rim(x, z, 205, 40, 0.35) + smooth(178, 205, r) * 5; },
   flats: [...plots(D, 2), { x: 0, z: 0, w: 92, d: 78, y: 0.8, soft: 16 }, ...D.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 26, soft: 14 }))],
   ground: { layers: ['sand', 'gravel', 'dirt', 'canyon'], tints: ['#ffffff', '#efd9b4', '#e8c696', '#ffffff'], tile: [0.22, 0.3, 0.3, 0.12] },
@@ -78,7 +78,7 @@ const desert = {
 const N = layout({ base: [-140, 0], a: [-66, 66], b: [-62, -58], main: [[-100, 0], [-64, 12], [-34, 8], [-14, 4]], north: [[-108, 40], [-66, 54], [-24, 84], [22, 78], [62, 70], [98, 40]] });
 const peaks = even((x, z) => ridge(x * 0.013 + 2, z * 0.013 + 5, 4)), drift = hills(0.03, 2);
 const snow = {
-  id: 'snow', name: 'Frostbite Ridge', kind: 'Snowy mountains', blurb: 'A listening post on a frozen summit, with blizzards on the way.', size: 400, limit: 185, beyond: 10, seed: 31, snow: 1, earth: 'earth', ...N,
+  id: 'snow', name: 'Snow', kind: 'Snowy mountains', blurb: 'A listening post on a frozen summit, with blizzards on the way.', size: 400, limit: 185, beyond: 10, seed: 31, snow: 1, earth: 'earth', ...N,
   height(x, z) { const r = hypot(x, z), lake = smooth(26, 15, hypot(abs(x - 18 * Math.sign(z)) * 0.7, abs(z) - 44)); return lerp((peaks(x, z) - 0.5) * 30 * smooth(30, 80, r) + 13 * smooth(62, 12, r) + (drift(x, z) - 0.45) * 5 + rim(x, z, 185, 58), 1, lake); },
   flats: [...plots(N, 3), { x: 0, z: 0, r: 20, y: 14, soft: 16 }, ...N.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 16, soft: 12 }))],
   ground: { layers: ['snow', 'gravel', 'dirt', 'rock'], tints: ['#ffffff', '#b8c0cc', '#9a9690', '#a9b0bb'], tile: [0.25, 0.3, 0.3, 0.13] },
@@ -99,7 +99,7 @@ const GRID = [-84, -42, 0, 42, 84], street = 9;
 const C4 = layout({ base: [-138, 0], a: [-42, 63], b: [-63, -42], main: [[-96, 0], [-84, 0]], north: [[-108, 0], [-84, 0]], width: street }); C4.roads = [...GRID.flatMap((g) => [{ pts: [[g, -100], [g, 100]], width: street, level: 0 }, { pts: [[-100, g], [100, g]], width: street, level: 0 }]), { pts: [[-150, 0], [-100, 0]], width: street }, { pts: [[100, 0], [150, 0]], width: street }];
 const rough = hills(0.02, 3);
 const city = {
-  id: 'city', name: 'Rust City', kind: 'Abandoned city', blurb: 'Fight from room to room, or go over the roofs.', size: 360, limit: 168, beyond: 8, seed: 47, earth: 'stone', ...C4,
+  id: 'city', name: 'City', kind: 'Abandoned city', blurb: 'Fight from room to room, or go over the roofs.', size: 360, limit: 168, beyond: 8, seed: 47, earth: 'stone', ...C4,
   height: (x, z) => { const e = max(abs(x) - 104, abs(z) - 104); return (rough(x, z) - 0.4) * 14 * smooth(4, 40, e) + rim(x, z, 168, 30); }, flats: [...plots(C4, 0.5), { x: 0, z: 0, w: 210, d: 210, y: 0, soft: 12 }],
   ground: { layers: ['concrete', 'grass', 'asphalt', 'dirt'], tints: ['#a39e92', '#ffffff', '#ffffff', '#d8ccb8'], tile: [0.3, 0.3, 0.25, 0.2] },
   cover: (x, z, g, road) => { const e = max(abs(x), abs(z)), n = noise2(x * 0.07, z * 0.07); return [max(smooth(102, 112, e), smooth(0.62, 0.74, n) * smooth(0, 3, road)), smooth(0.5, -0.2, road), smooth(0.6, 0.8, noise2(x * 0.05 + 8, z * 0.05)) * smooth(0, 2, road) * 0.9]; },
@@ -116,50 +116,55 @@ const city = {
   },
 };
 
+// it never gets light at the front: from the last of the dusk to the first grey of the morning, and back
+const NIGHT = [0.77, 1.23];
 // ---- 5. islands ------------------------------------------------------------------------------------------------------
 const I = layout({ base: [-158, 0], a: [-62, 88], b: [-74, -76], main: [[-104, 0], [-60, -6], [-34, 0], [-20, 0]], north: [[-120, 36], [-90, 78], [-62, 78], [-20, 92], [30, 90], [58, 82], [86, 62], [114, 40]], above: 1 });
-const coast = hills(0.03, 3), isle = [[0, 0, 50, 7], [-158, 0, 56, 3.6], [-62, 88, 38, 5], [-74, -76, 38, 5], [158, 0, 56, 3.6], [62, -88, 38, 5], [74, 76, 38, 5], [-10, 60, 15, 3], [10, -60, 15, 3], [-116, -62, 16, 6], [116, 62, 16, 6]];
+const shore = hills(0.03, 3), coast = (x, z) => 0.45 + (shore(x, z) + shore(-x, -z) - 0.9) * 0.7,          // the same on both sides, so that nobody has more shallows in the way
+  isle = [[0, 0, 33, 5], [-158, 0, 56, 3.6], [-62, 88, 38, 5], [-74, -76, 38, 5], [158, 0, 56, 3.6], [62, -88, 38, 5], [74, 76, 38, 5], [-10, 60, 15, 3], [10, -60, 15, 3], [-116, -62, 16, 6], [116, 62, 16, 6]];
+const BOATS = [[-149, 55, 0], [-139.4, 55, 0], [-149, -56, PI], [-139.4, -56, PI]];
 const islands = {
-  id: 'islands', name: 'Kahuna Atoll', kind: 'Tropical islands', blurb: 'Seven islands, one lighthouse, and a warm sea to swim in.', size: 480, limit: 226, water: 0, sea: true, beyond: 0, seed: 59, earth: 'earth', ...I, roads: [...I.roads, ring(20, 5)],
+  id: 'islands', name: 'Islands', kind: 'Islands and open sea', blurb: 'Gunboats between the islands, and a lighthouse in the middle.', size: 480, limit: 226, water: 0, sea: true, beyond: 0, seed: 59, earth: 'earth', ...I, roads: [],          // nothing but water between the islands: this one is for boats
+  boats: BOATS, docks: [[-150, 33], [-146, 32], [-142, 32], [-138, 33], [-134, -31], [-146, -30], [-142, -30], [-138, -31]], buoys: [{ id: 'A', x: -100, z: 47, r: 10 }, { id: 'B', x: -82, z: -20, r: 10 }, { id: 'C', x: 0, z: 0, r: 17 }, { id: 'D', x: 82, z: 20, r: 10 }, { id: 'E', x: 100, z: -47, r: 10 }],
   height(x, z) { let h = -7; for (const [a, b, r, y] of isle) { const d = hypot(x - a, z - b) + (coast(x, z) - 0.45) * 26; h = max(h, lerp(-7, y, smooth(r * 1.18, r * 0.42, d))); } return h + (coast(x * 2, z * 2) - 0.45) * 3 * smooth(0, 3, h); },
-  flats: [...plots(I, 3.2, 10), { x: 0, z: 0, r: 24, y: 6.5, soft: 14 }, ...I.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 14, y: 4, soft: 9 }))],
+  flats: [...plots(I, 3.2, 10), { x: 0, z: 0, r: 13, y: 4.4, soft: 10 }, ...I.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 14, y: 4, soft: 9 }))],
   ground: { layers: ['sand', 'grass', 'dirt', 'rock'], tints: ['#fff6e4', '#e8f4cc', '#e8d8b8', '#c0b8a8'], tile: [0.25, 0.3, 0.28, 0.15] },
   cover: (x, z, g, road) => { const n = noise2(x * 0.1, z * 0.1); return [smooth(1.7, 2.8, g.h + n * 1.4) * 0.95, smooth(1, -1, road + n * 2.6) * 0.85, 0]; },
-  sky: { zenith: '#1f73c9', haze: '#bfe0ee', ground: '#8f8c62', sun: '#fff3d8', fog: 0.0028, weather: ['clear', 'clear', 'cloudy', 'clear', 'rain', 'storm'], start: 0.38 }, sounds: 'sea',
+  sky: { zenith: '#1f73c9', haze: '#bfe0ee', ground: '#8f8c62', sun: '#fff3d8', fog: 0.0034, weather: ['cloudy', 'rain', 'storm', 'cloudy', 'rain', 'clear'], start: 0.38, night: NIGHT, front: 0.4 }, sounds: 'sea',
   flora: (() => { const away = (x, z) => near(x, z, I.zones, 14); return [{ kind: 'palm', n: 48, near: 4, above: 1, size: [0.6, 1.15], where: away }, { kind: 'jungleB', n: 24, near: 4.5, above: 2.6, size: [0.6, 1], where: away }, { kind: 'banana', n: 26, near: 2.4, above: 2.2, where: away, solid: false }, { kind: 'bush', n: 70, above: 1.6, size: [0.7, 1.3], tint: '#c4d89c' }, { kind: 'broad', n: 200, above: 2.2 }, { kind: 'grass', n: 420, above: 1.5, tint: '#dff0b0' }, { kind: 'flowers', n: 60, above: 2.2 }, { kind: 'aloe', n: 60, above: 1.3 }, { kind: 'babypalm', n: 60, above: 1.4 }]; })(),
   build(k, m) {
-    m.put(0, 0, 0, () => S.lighthouse(k, 18)); m.twin(-9, 7, 0.7, () => S.bunker(k, 8, 5, { slit: 'nw' })); m.twin(9, 11, 0.4, () => S.nest(k)); m.twin(-13, -7, 1, () => S.crates(k, 6)); m.twin(3, -13, 0, () => S.sandbags(k, 6, 4)); m.twin(-27, 19, 0.8, () => S.hut(k, 5, 4.4, { seed: 1 }));
-    for (const [x, z, a, i] of [[-76, 94, 1.8, 1], [-62, 104, PI, 2], [-48, 96, -2, 3], [-72, 76, 0.6, 4]]) m.twin(x, z, a, () => S.hut(k, 5, 4.4, { seed: i })); m.twin(-62, 88, 0, () => S.nest(k, 2.4)); m.twin(-54, 86, 0.5, () => S.crates(k, 4)); m.at(-62, 0.8, 114, 0, () => S.pier(k, 20)); m.at(62, 0.8, -114, PI, () => S.pier(k, 20)); m.at(-57, -0.7, 130, 0.4, () => S.boat(k)); m.at(57, -0.7, -130, 0.4 + PI, () => S.boat(k, '#a0563c'));
+    m.put(0, 0, 0, () => S.lighthouse(k, 18)); for (const [x, z, a] of [[-100, 47, 0.4], [-82, -20, 1.1]]) for (const q of [1, -1]) m.at(x * q, 0, z * q, a + (q < 0 ? PI : 0), () => S.rig(k)); for (const [x, z, a] of [[-144, 38, 0], [-144, -36, PI]]) for (const q of [1, -1]) m.pier(x * q, 0.7, z * q, a + (q < 0 ? PI : 0), 24, 3.2); m.burn(-140, 8, 0.7); m.twin(-9, 7, 0.7, () => S.bunker(k, 8, 5, { slit: 'nw' })); m.twin(9, 11, 0.4, () => S.nest(k)); m.twin(-13, -7, 1, () => S.crates(k, 6)); m.twin(3, -12, 0, () => S.sandbags(k, 6, 4)); m.twin(-15, 5, 1.2, () => S.hut(k, 4.4, 4, { seed: 1 }));
+    for (const [x, z, a, i] of [[-76, 94, 1.8, 1], [-62, 104, PI, 2], [-48, 96, -2, 3], [-72, 76, 0.6, 4]]) m.twin(x, z, a, () => S.hut(k, 5, 4.4, { seed: i })); m.twin(-62, 88, 0, () => S.nest(k, 2.4)); m.twin(-54, 86, 0.5, () => S.crates(k, 4)); m.pier(-62, 0.8, 114, 0, 20, 3.2); m.pier(62, 0.8, -114, PI, 20, 3.2); m.at(-57, -0.7, 130, 0.4, () => S.boat(k)); m.at(57, -0.7, -130, 0.4 + PI, () => S.boat(k, '#a0563c'));
     m.twin(-84, -84, 0.8, () => S.bunker(k, 9, 6, { slit: 'sw', door: 'n' })); m.twin(-64, -84, 0.3, () => S.nissen(k, 3.8, 10, { color: '#7f8a78', open: 'ns' })); m.twin(-74, -76, 0, () => S.barrier(k, 2)); m.twin(-82, -68, 0.6, () => S.sandbags(k, 5, 4)); m.twin(-61, -67, 0.6, () => S.drums(k, 5)); m.twin(-88, -72, 0, () => S.tower(k, 6.5));
     m.twin(-10, 60, 0.4, () => S.hut(k, 5, 4.4, { seed: 7 })); m.twin(-116, -62, 0.2, () => S.idol(k, 1.3)); m.at(-138, -0.9, -36, 1.1, () => S.boat(k, '#7a6a5a')); m.at(138, -0.9, 36, 1.1 + PI, () => S.boat(k, '#7a6a5a')); m.bases({ hut: '#7f8a78' }); m.scatter(40, (r) => S.rock(k, r.range(0.6, 2.4), 1 + Math.floor(r() * 99), { color: '#a8a294' }), 3, 0.4);
   },
 };
 
 // ---- 6. forest ------------------------------------------------------------------------------------------------------------
-const F = layout({ base: [-146, 0], a: [-70, 64], b: [-60, -62], main: [[-104, 6], [-66, -10], [-34, -2], [-20, 0]], north: [[-112, 40], [-70, 52], [-30, 88], [26, 84], [60, 74], [104, 36]] });
-const downs = hills(0.014, 4, 8.1, 2.2), creek = (x) => 22 * sin(x * 0.024);
+const F = layout({ base: [-116, 0], a: [-58, 58], b: [-52, -54], main: [[-74, 5], [-56, -8], [-32, -2], [-20, 0]], north: [[-84, 14], [-76, 28], [-60, 44], [-30, 78], [14, 80], [40, 70], [78, 34], [84, 16]], width: 6 });
+const downs = hills(0.014, 4, 8.1, 2.2), creek = (x) => 16 * sin(x * 0.034);
+const HOLES = S.cutsOf([[[-46, -26], [-42, -12]], [[-48, 12], [-42, 28]], [[-66, -46], [-60, -36]], [[-22, 34], [-12, 38]]]);
 const forest = {
-  id: 'forest', name: 'Old Timber Line', kind: 'Forest battlefield', blurb: 'Trenches, a burnt-out farm and a windmill between old oaks.', size: 440, limit: 198, water: -1.2, beyond: 10, seed: 67, earth: 'earth', ...F,
-  height(x, z) { const r = hypot(x, z), d = min(abs(z - creek(x) - 38), abs(z - creek(x) + 38)), h = 2.4 + (downs(x, z) - 0.44) * 26 * smooth(22, 70, r) + rim(x, z, 198, 28); let t = 0; for (const s of [1, -1]) for (const [tx, tz, a, L] of TRENCH) { const dx = x - tx * s, dz = z - tz * s, u = dx * cos(a) - dz * sin(a), v = dx * sin(a) + dz * cos(a); t = max(t, smooth(1.9, 0.9, abs(v)) * smooth(L / 2 + 1.2, L / 2 - 0.6, abs(u))); } return lerp(h, -2, (1 - smooth(2.5, 9, d)) * smooth(26, 40, abs(x)) * smooth(130, 100, abs(x)) * 0.9) - t * 1.75; },
-  flats: [...plots(F, 3), { x: 0, z: 0, r: 26, y: 2.6, soft: 14 }],
-  ground: { layers: ['grass', 'jungle', 'dirt', 'rock'], tints: ['#f0f4d8', '#e8dcc0', '#d8c4a4', '#bcbcb0'], tile: [0.3, 0.32, 0.28, 0.15] },
-  cover: (x, z, g, road) => { const n = noise2(x * 0.08, z * 0.08); return [smooth(0.35, 0.6, noise2(x * 0.035 + 4, z * 0.035)) * smooth(18, 34, hypot(x, z)), max(smooth(1.4, -0.8, road + n * 1.8), smooth(-0.6, -1.3, g.h)), 0]; },
-  sky: { zenith: '#3b78b6', haze: '#cddbe0', ground: '#5c5f3c', sun: '#ffeecb', fog: 0.0046, weather: ['clear', 'cloudy', 'mist', 'clear', 'rain', 'clear'], start: 0.33 }, sounds: 'forest',
-  flora: (() => { const away = (x, z) => near(x, z, F.zones, 16) * smooth(24, 34, hypot(x, z)), wood = (x, z) => away(x, z) * smooth(0.3, 0.5, noise2(x * 0.02 + 30, z * 0.02)); return [{ kind: 'oak', n: 60, near: 6, size: [0.7, 1.25], where: wood, vary: '#e8c870' }, { kind: 'birch', n: 44, near: 4, size: [0.7, 1.15], where: wood }, { kind: 'fir', n: 34, near: 5, size: [0.6, 1.1], where: away }, { kind: 'dead', n: 6, near: 5, where: away }, { kind: 'bush', n: 130, size: [0.6, 1.2], tint: '#a8bc80', where: away }, { kind: 'fern', n: 330, size: [0.7, 1.2], where: (x, z) => smooth(0.4, 0.6, noise2(x * 0.05, z * 0.05)) }, { kind: 'grass', n: 760, size: [0.8, 1.5], tint: '#d8e4a8' }, { kind: 'nettle', n: 160 }, { kind: 'flowers', n: 90 }, { kind: 'reeds', n: 80, below: 0, above: -1.6, flat: 0.6 }]; })(),
+  id: 'forest', name: 'Forest', kind: 'Rain in the dark woods', blurb: 'Foxholes, a creek and an old mill between tall trees.', size: 360, limit: 162, water: -1.2, beyond: 10, seed: 67, earth: 'earth', ...F,
+  height(x, z) { const r = hypot(x, z), d = min(abs(z - creek(x) - 34), abs(z - creek(x) + 34)), h = 2.4 + (downs(x, z) - 0.44) * 24 * smooth(22, 70, r) + rim(x, z, 162, 28); return lerp(h, -2, (1 - smooth(2.5, 9, d)) * smooth(24, 36, abs(x)) * smooth(86, 70, abs(x)) * 0.9) - S.dugAt(HOLES, x, z); },
+  flats: [...plots(F, 3), { x: 0, z: 0, r: 24, y: 2.6, soft: 14 }],
+  ground: { layers: ['jungle', 'moss', 'mud', 'rock'], tints: ['#c9c3a4', '#c4cc9c', '#c2ad90', '#a5a79c'], tile: [0.32, 0.3, 0.28, 0.15] },
+  cover: (x, z, g, road) => { const n = noise2(x * 0.08, z * 0.08); return [smooth(0.35, 0.6, noise2(x * 0.035 + 4, z * 0.035)) * smooth(18, 34, hypot(x, z)), max(smooth(1.4, -0.8, road + n * 1.8), smooth(-0.4, -1.2, g.h), smooth(0.62, 0.78, noise2(x * 0.06 + 20, z * 0.06)) * 0.7), 0]; },
+  sky: { zenith: '#3b5f86', haze: '#9fb0b8', ground: '#4c4f36', sun: '#ffe6c0', fog: 0.0068, weather: ['rain', 'rain', 'storm', 'rain', 'mist'], start: 0.33, night: NIGHT }, sounds: 'forest',
+  flora: (() => { const away = (x, z) => near(x, z, F.zones, 14) * smooth(20, 30, hypot(x, z)), wood = (x, z) => away(x, z) * smooth(0.25, 0.42, noise2(x * 0.024 + 30, z * 0.024)); return [{ kind: 'fir', n: 92, near: 3.6, size: [0.8, 1.35], where: away, tint: '#a9b890' }, { kind: 'oak', n: 40, near: 5.5, size: [0.8, 1.25], where: wood, tint: '#b8b48a' }, { kind: 'birch', n: 34, near: 3.6, size: [0.8, 1.2], where: wood, tint: '#c4c49a' }, { kind: 'dead', n: 14, near: 4.5, where: away }, { kind: 'bush', n: 120, size: [0.6, 1.2], tint: '#8fa070', where: away }, { kind: 'fern', n: 420, size: [0.8, 1.5], tint: '#b9c492', where: (x, z) => smooth(0.35, 0.55, noise2(x * 0.05, z * 0.05)) }, { kind: 'grass', n: 420, size: [0.7, 1.3], tint: '#b8c088' }, { kind: 'nettle', n: 160 }, { kind: 'reeds', n: 80, below: 0, above: -1.6, flat: 0.6 }]; })(),
   build(k, m) {
-    m.put(0, 0, 0.6, () => S.windmill(k, 10)); m.twin(-17, 10, 1.2, () => S.barn(k)); m.twin(12, 15, 0.2, () => S.cabin(k, 7, 6, { color: '#c4b8a0', layer: 'plaster', roof: '#8a5a48' })); for (const [x, z] of [[-6, 9], [-8, 7.4], [8, 6], [5, 20], [-4, 19]]) m.twin(x, z, x, () => S.hay(k, 0, 0)); m.twin(-24, -8, PI / 2, () => S.fence(k, 14, { h: 1.1, layer: 'planks', color: '#a08c70' })); m.twin(-10, -20, 0.2, () => S.fence(k, 14, { h: 1.1, layer: 'planks', color: '#a08c70' })); m.twin(-10, -4, 0.8, () => S.sandbags(k, 5, 4)); m.twin(-24, 0, 0, () => S.silo(k, 2.2, 7));
-    for (const s of [1, -1]) for (const [x, z, a, L] of TRENCH) m.at(x * s, m.y(x * 1.001 + sin(a) * 3, z + cos(a) * 3), z * s, a + (s < 0 ? PI : 0), () => S.trench(k, L));
-    m.twin(-60, -54, 0.2, () => S.bunker(k, 7, 5)); m.twin(-50, -66, 0.5, () => S.crates(k, 3)); m.twin(-70, -70, 0.4, () => S.nest(k)); m.twin(-82, 70, 1.5, () => S.cabin(k, 7, 5, { color: '#8f7458' })); m.twin(-70, 76, PI, () => S.cabin(k, 6, 5, { color: '#8f7458' })); m.twin(-56, 82, 0.4, () => S.logs(k, 4, 5)); m.twin(-58, 49, 1.2, () => S.logs(k, 3, 5)); m.twin(-78, 58, 0.4, () => S.sandbags(k, 5, 4)); m.twin(-70, 64, 0.9, () => S.crates(k, 9)); m.twin(-98, -30, 0.5, () => S.tower(k, 7)); m.twin(-30, 60, 0.4, () => S.wreckCar(k)); m.twin(-104, 26, 1, () => S.bunker(k, 7, 5, { slit: 'nw' }));
-    m.bases(); m.scatter(34, (r) => S.rock(k, r.range(0.6, 2), 1 + Math.floor(r() * 99), { color: '#a5a596' }), 3); m.scatter(18, (r) => S.log(k, r.range(3, 6), r.range(0.25, 0.4)), 4);
+    m.put(0, 0, 0.6, () => S.windmill(k, 10)); m.twin(-16, 10, 1.2, () => S.barn(k, '#6f4436')); m.twin(12, 15, 0.2, () => S.cabin(k, 7, 6, { color: '#a59c88', layer: 'plaster', roof: '#6b4a3e' })); for (const [x, z] of [[-6, 9], [8, 6], [-4, 19]]) m.twin(x, z, x, () => S.hay(k, 0, 0)); m.twin(-23, -9, PI / 2, () => S.stones(k, 13)); m.twin(-10, -20, 0.2, () => S.stones(k, 14)); m.twin(-10, -4, 0.8, () => S.sandbags(k, 5, 4)); m.twin(-6, -13, 0.3, () => S.hulk(k)); m.burn(-6, -13, 1.1, 1.4); m.twin(5, -10, 0, () => S.brazier(k)); m.burn(5, -10, 0.55, 0.9);
+    S.trenches(k, m, HOLES);
+    m.twin(-52, -44, 0.2, () => S.bunker(k, 7, 5)); m.twin(-44, -58, 0.5, () => S.crates(k, 3)); m.twin(-60, -62, 0.4, () => S.nest(k)); m.twin(-68, 64, 1.5, () => S.cabin(k, 7, 5, { color: '#7d654c' })); m.twin(-56, 68, PI, () => S.cabin(k, 6, 5, { color: '#7d654c' })); m.twin(-46, 72, 0.4, () => S.logs(k, 4, 5)); m.twin(-45, 43, 1.2, () => S.logs(k, 3, 5)); m.twin(-66, 54, 0.4, () => S.sandbags(k, 5, 4)); m.twin(-58, 58, 0.9, () => S.crates(k, 9)); m.twin(-67, 48, 0, () => S.brazier(k)); m.burn(-67, 48, 0.55, 0.9); m.twin(-66, -32, 0.5, () => S.tower(k, 7)); m.twin(-30, 56, 0.4, () => S.wreckCar(k)); m.twin(-28, -22, 1, () => S.nest(k, 2.2, 4)); m.twin(-34, 20, 1.3, () => S.wire(k, 8)); m.twin(-34, -34, 1.7, () => S.wire(k, 8)); m.twin(-82, 46, 0.9, () => S.howitzer(k));
+    m.bases(); m.scatter(30, (r) => S.rock(k, r.range(0.6, 2), 1 + Math.floor(r() * 99), { color: '#8f9084' }), 3); m.scatter(20, (r) => S.log(k, r.range(3, 6), r.range(0.25, 0.4)), 4); m.scatter(16, (r) => S.stump(k, r.range(0.8, 2.4), r.range(0.2, 0.34)), 3);
   },
 };
-const TRENCH = [[-40, -18, 1.35, 22], [-46, 24, 1.8, 20], [-72, -58, 0.3, 16]];
 
 // ---- 7. airfield ------------------------------------------------------------------------------------------------------------
 const A = layout({ base: [-162, 0], a: [-66, 74], b: [-70, -70], main: [[-120, 0], [-90, 0]], north: [[-124, 40], [-80, 58], [-20, 62], [20, 62], [78, 60], [124, 40]], width: 8 }); A.roads.push({ pts: [[-135, 0], [135, 0]], width: 24, level: 0.4 }, ...[[-80, 1], [80, 1], [-26, 1], [26, 1], [-80, -1], [80, -1], [-26, -1], [26, -1]].map(([x, s]) => ({ pts: [[x, 0], [x, s * 58]], width: 11, level: 0.4 })), { pts: [[-90, -58], [90, -58]], width: 11, level: 0.4 }, { pts: [[-90, 58], [90, 58]], width: 11, level: 0.4 });
 const plain = hills(0.016, 3, 5.5, 1.2);
 const airfield = {
-  id: 'airfield', name: 'Banana Air Station', kind: 'Large military airfield', blurb: 'A long runway, big hangars and very little to hide behind.', size: 480, limit: 222, beyond: 10, seed: 71, earth: 'earth', ...A,
+  id: 'airfield', name: 'Airfield', kind: 'Large military airfield', blurb: 'A long runway, big hangars and very little to hide behind.', size: 480, limit: 222, beyond: 10, seed: 71, earth: 'earth', ...A,
   height: (x, z) => 0.4 + (plain(x, z) - 0.42) * 26 * smooth(82, 130, max(abs(x) * 0.62, abs(z))) + rim(x, z, 222, 26), flats: [...plots(A, 0.8), { x: 0, z: 0, w: 200, d: 176, y: 0.4, soft: 20 }],
   ground: { layers: ['grass', 'gravel', 'asphalt', 'concrete'], tints: ['#ecf0cc', '#ddd6c4', '#ffffff', '#c4beb0'], tile: [0.3, 0.3, 0.22, 0.25] },
   cover: (x, z, g, road) => { const pad = abs(z) > 62 && abs(z) < 104 && abs(x) < 104 ? 1 : 0; return [smooth(0.6, 0.75, noise2(x * 0.05, z * 0.05)) * 0.7, smooth(0.6, -0.2, road), pad * smooth(0, 1.5, road) * 0.95]; },
@@ -179,7 +184,7 @@ const gorge = (x) => 30 * sin(x * 0.026), HIGH = 17;
 const Y = layout({ base: [-156, 0, 2], a: [-60, 78], b: [-66, -60], main: [[-122, gorge(-122) * 0.4, 1.5], [-92, gorge(-92), 1], [-60, gorge(-60), 0.5], [-28, gorge(-28), 0.5], [0, 0, 0.5]], north: [[-124, 30, 5], [-112, 58, 12], [-88, 68, HIGH], [-60, 63, HIGH], [-10, 74, HIGH], [38, 72, HIGH], [66, 78, HIGH], [98, 60, 13], [124, 30, 5]] });
 const crags = even((x, z) => ridge(x * 0.02 + 6, z * 0.02 + 1, 3)), strata = (h) => { const s = 3.4, k = h / s, f = Math.floor(k); return (f + smooth(0.25, 0.75, k - f)) * s; };
 const canyon = {
-  id: 'canyon', name: 'Red Nose Canyon', kind: 'Rocky canyon', blurb: 'Tanks below, snipers above, and an old mine full of ladders.', size: 440, limit: 202, beyond: 8, seed: 83, earth: 'stone', ...Y,
+  id: 'canyon', name: 'Canyon', kind: 'Rocky canyon', blurb: 'Tanks below, snipers above, and an old mine full of ladders.', size: 440, limit: 202, beyond: 8, seed: 83, earth: 'stone', ...Y,
   height(x, z) { const d = abs(z - gorge(x)), side = min(hypot(x + 40, z + 62), hypot(x - 40, z - 62)), open = max(smooth(26, 14, d - 8 * noise2(x * 0.04, 3)), smooth(24, 10, side), smooth(60, 38, abs(abs(x) - 162) + abs(z) * 0.5)); const top = HIGH + (crags(x, z) - 0.5) * 12; return lerp(lerp(strata(top), top, 0.4), (crags(x * 2, z * 2) - 0.5) * 2.2 + 0.5, open) + rim(x, z, 202, 30); },
   flats: [...plots(Y, 2), { x: 0, z: 0, r: 20, y: 0.5, soft: 7 }, ...[1, -1].flatMap((s) => [{ x: -60 * s, z: 78 * s, r: 18, y: HIGH, soft: 8 }, { x: -66 * s, z: -60 * s, r: 16, y: HIGH, soft: 8 }])],
   ground: { layers: ['dirt', 'sand', 'gravel', 'canyon'], tints: ['#f4c8a0', '#ffd8b0', '#e8bc98', '#ffffff'], tile: [0.28, 0.24, 0.3, 0.11] },
@@ -195,5 +200,49 @@ const canyon = {
   },
 };
 
-export const MAPS = [jungle, desert, snow, city, islands, forest, airfield, canyon];
-export const mapOf = (id) => MAPS.find((m) => m.id === id) || jungle;
+// ---- 9. trenches --------------------------------------------------------------------------------------------------------------
+const Tr = layout({ base: [-108, 0], a: [-58, 48], b: [-50, -50], main: [[-66, 4], [-44, -2], [-22, 2]], north: [[-76, 18], [-74, 34], [-72, 60], [-50, 74], [-12, 84], [18, 80], [42, 76], [66, 60], [74, 34], [76, 16]], width: 6 });
+const CUTS = S.cutsOf([[[-30, -57], [-23, -45], [-30, -31], [-23, -17], [-27, -9]], [[-27, 9], [-22, 20], [-30, 32], [-23, 44], [-29, 55]], [[-30, -31], [-44, -27], [-54, -15]], [[-30, 32], [-44, 27], [-56, 15]], [[-23, -45], [-38, -43]], [[-23, 44], [-40, 46]]]);
+const heave = hills(0.03, 3, 1.3, 4.4), PITS = (() => { const r = mulberry(1917), l = []; while (l.length < 84) { const a = r() * 6.283, d = Math.sqrt(r()) * 132, x = cos(a) * d * (r() < 0.55 ? 0.42 : 1), z = sin(a) * d * 0.9, R = r.range(2, 5.6) * (r() < 0.12 ? 1.5 : 1); if (hypot(x, z) < 11 || hypot(abs(x) - 108, z) < 36 || l.some((p) => hypot(p.x - x, p.z - z) < (p.r + R) * 0.8)) continue; l.push({ x, z, r: R, d: R * r.range(0.27, 0.4) }, { x: -x, z: -z, r: R, d: R * 0.33 }); } for (let i = 1; i < l.length; i += 2) l[i].d = l[i - 1].d; return l; })();
+/** Where shells have come down: a bowl with a rim of earth round it. */
+const pitAt = (x, z) => { let h = 0; for (const p of PITS) { const d = hypot(x - p.x, z - p.z) / p.r; if (d < 1.5) h += d < 1 ? -p.d * (1 - d * d) + 0.22 * p.d * d * d : 0.22 * p.d * smooth(1.5, 1, d); } return max(h, -2.3); };
+const trenches = {
+  id: 'trenches', name: 'Trenches', kind: 'Mud, wire and shell holes', blurb: 'Two lines of trenches with nothing but craters between them.', size: 320, step: 1.25, limit: 148, water: -0.55, beyond: 7, seed: 73, earth: 'earth', ...Tr,
+  height(x, z) { const cut = S.dugAt(CUTS, x, z); return 1.3 + (heave(x, z) - 0.45) * 5 * smooth(8, 40, hypot(x, z)) + pitAt(x, z) * (1 - min(1, cut)) + rim(x, z, 148, 17) - cut; },
+  flats: [...plots(Tr, 1.8, 12), { x: 0, z: 0, r: 11, y: 1.7, soft: 6 }],
+  ground: { layers: ['mud', 'dirt', 'moss', 'rock'], tints: ['#b5a48e', '#b39c80', '#a8a582', '#9a958a'], tile: [0.26, 0.28, 0.3, 0.15] },
+  cover: (x, z, g, road) => { const n = noise2(x * 0.09, z * 0.09), mid = smooth(16, 74, abs(x)); return [smooth(0.42, 0.66, n) * 0.8 + smooth(1.2, -0.6, road) * 0.3, smooth(0.45, 0.7, noise2(x * 0.04 + 9, z * 0.04)) * mid * smooth(0, 3, road) * 0.85, 0]; },
+  sky: { zenith: '#3d4a5a', haze: '#8d9296', ground: '#4c4438', sun: '#ffdcb0', fog: 0.0072, weather: ['storm', 'rain', 'storm', 'rain', 'cloudy'], start: 0.3, night: NIGHT, front: 1 }, sounds: 'front',
+  flora: (() => { const back = (x) => smooth(40, 74, abs(x)); return [{ kind: 'dead', n: 40, near: 6, size: [0.6, 1.1], where: (x, z) => near(x, z, Tr.zones, 12) }, { kind: 'dry', n: 220, size: [0.6, 1.1], where: (x) => 0.35 + 0.65 * back(x), tint: '#6e6650' }, { kind: 'grass', n: 240, size: [0.6, 1], where: back, tint: '#a5a878' }, { kind: 'nettle', n: 70, where: back }, { kind: 'reeds', n: 60, below: -0.1, above: -1.1, tint: '#a89f70', flat: 0.7 }]; })(),
+  build(k, m) {
+    m.put(0, 0, 0.3, () => S.block(k, { w: 9, d: 8, floors: 2, layer: 'brick', color: '#a07f70', ruin: 0.75, seed: 5 })); for (const [x, z, s, i] of [[-6.5, 3, 1.3, 2], [-3, -7.5, 1.1, 5], [3, 7.6, 0.9, 9]]) m.twin(x, z, 0, () => S.rubble(k, 0, 0, s, i)); m.twin(-8.5, -3.4, 1.4, () => S.sandbags(k, 5, 4)); m.burn(-4, 5, 0.8);
+    S.trenches(k, m, CUTS);
+    for (const [x, z, a] of [[-16, -50, 1.5], [-15.5, -38, 1.7], [-16.5, -26, 1.5], [-15, -14, 1.65], [-15.5, 15, 1.5], [-16, 27, 1.68], [-15, 39, 1.5], [-16.5, 51, 1.62], [-9, -32, 1.2], [-8, 22, 1.9]]) m.twin(x, z, a, () => S.wire(k, 9)); for (const [x, z] of [[-17, -6.5], [-17, 6.8], [-13, -8], [-11, 11.5]]) m.twin(x, z, x + z, () => S.hedgehog(k));
+    m.twin(-11, -21, 0.7, () => S.hulk(k)); m.burn(-11, -21, 1, 1.4); m.twin(-7, 43, 2.3, () => S.hulk(k, '#5d5048')); m.twin(-38, -58, PI / 2, () => S.bunker(k, 6, 4.6, { color: '#8f8a7c' })); m.twin(-37, 55, PI / 2, () => S.bunker(k, 6, 4.6, { color: '#8f8a7c' })); m.twin(-52, -44, PI / 2, () => S.bunker(k, 7, 5, { color: '#8f8a7c' })); m.twin(-56, -56, 0.4, () => S.nest(k)); m.twin(-46, -60, 0.8, () => S.crates(k, 4)); m.twin(-64, 52, 0.3, () => S.tent(k, 4, 5, { color: '#77745a' })); m.twin(-54, 58, 1.3, () => S.nissen(k, 2.6, 7, { color: '#6c7059', open: 'ns' })); m.twin(-52, 42, 0.5, () => S.crates(k, 7)); m.twin(-62, 43, 0.6, () => S.sandbags(k, 5, 4));
+    for (const [x, z, a] of [[-65, -24, 1.4], [-65, -36, 1.7], [-49, 65, 1.8]]) m.twin(x, z, a, () => S.howitzer(k)); for (const [x, z] of [[-47, -8], [-48, 9], [-66, 30]]) { m.twin(x, z, 0, () => S.brazier(k)); m.burn(x, z, 0.55, 0.9); } m.twin(-34, -4.6, 0.2, () => S.barrier(k, 2)); m.twin(-82, -58, 0.4, () => S.wreckCar(k)); m.twin(-84, -44, 0.8, () => S.tower(k, 6.5));
+    m.bases({ hut: '#6b6f58', bag: '#a8946c' }); m.scatter(30, (r) => S.stump(k, r.range(0.7, 3.2), r.range(0.18, 0.34)), 3); m.scatter(16, (r) => S.rubble(k, 0, 0, r.range(0.5, 1), Math.floor(r() * 99)), 3);
+  },
+};
+
+// ---- 10. hills ----------------------------------------------------------------------------------------------------------------
+const H = layout({ base: [-122, 0], a: [-64, 58], b: [-60, -56], main: [[-76, 5], [-54, -4], [-38, -22], [-22, -28], [-11, -20], [-6, -8]], north: [[-90, 18], [-88, 34], [-84, 54], [-68, 76], [-40, 84], [-8, 88], [26, 84], [54, 80], [80, 58], [88, 34], [90, 18]], width: 6 });
+const rolling = hills(0.017, 3, 6.6, 3.9), TOPS = [[0, 0, 13, 27], ...[[-64, 58, 7.5, 21], [-60, -56, 7, 20], [-26, 44, 6, 15], [-72, -34, 5, 15], [-30, -84, 6, 20], [-84, 88, 7, 20]].flatMap(([x, z, h, r]) => [[x, z, h, r], [-x, -z, h, r]])];
+const hillsMap = {
+  id: 'hills', name: 'Hills', kind: 'Bare hills under a storm', blurb: 'Whoever holds the top sees everyone else coming.', size: 380, limit: 168, beyond: 14, seed: 83, earth: 'earth', ...H,
+  height(x, z) { let h = 2.6 + (rolling(x, z) - 0.44) * 20 * smooth(24, 62, hypot(x, z)); for (const [a, b, up, r] of TOPS) { const d = hypot(x - a, z - b) / r; if (d < 3) h += up * Math.exp(-d * d); } return h + rim(x, z, 168, 32); },
+  flats: [...plots(H, 3.4), { x: 0, z: 0, r: 12, y: 15, soft: 11 }, ...H.zones.filter((z) => z.id !== 'C').map((z) => ({ x: z.x, z: z.z, r: 11, soft: 9 }))],
+  ground: { layers: ['grass', 'moss', 'dirt', 'rock'], tints: ['#cdc99c', '#b5b487', '#b09a7c', '#a8a69c'], tile: [0.3, 0.3, 0.28, 0.15] },
+  cover: (x, z, g, road) => { const n = noise2(x * 0.07, z * 0.07); return [smooth(0.4, 0.68, noise2(x * 0.03 + 7, z * 0.03)) * 0.9, max(smooth(1.2, -0.8, road + n * 1.4), smooth(0.64, 0.78, n) * 0.6), smooth(0.9, 0.82, g.ny + n * 0.03)]; },
+  sky: { zenith: '#45607e', haze: '#a3b1ba', ground: '#565640', sun: '#ffe2b8', fog: 0.0052, weather: ['cloudy', 'rain', 'storm', 'rain', 'mist'], start: 0.35, night: NIGHT, front: 0.6 }, sounds: 'hills',
+  flora: (() => { const low = (x, z) => near(x, z, H.zones, 16) * smooth(34, 46, hypot(x, z)), wood = (x, z) => low(x, z) * smooth(0.5, 0.62, noise2(x * 0.022 + 12, z * 0.022)); return [{ kind: 'fir', n: 58, near: 3.8, size: [0.7, 1.2], where: wood, tint: '#a8b48c' }, { kind: 'oak', n: 22, near: 7, size: [0.7, 1.1], where: low, tint: '#b8b488' }, { kind: 'dead', n: 12, near: 5, where: low }, { kind: 'bush', n: 150, size: [0.6, 1.2], tint: '#949c6c', where: low }, { kind: 'grass', n: 980, size: [0.8, 1.6], tint: '#c2be88' }, { kind: 'dry', n: 260, size: [0.8, 1.3], tint: '#8a8060' }, { kind: 'flowers', n: 70 }, { kind: 'nettle', n: 80 }]; })(),
+  build(k, m) {
+    m.put(0, 0, 0, () => S.mast(k, 15)); m.twin(-7, 3.4, -PI / 2, () => S.bunker(k, 6, 4.6)); for (let i = 0; i < 4; i++) { const a = i / 4 * PI + 0.35; m.twin(cos(a) * 11.6, sin(a) * 11.6, PI / 2 - a, () => S.sandbags(k, 5.6, 4)); } m.twin(3, 6.4, 0.6, () => S.howitzer(k)); m.twin(-3.4, -5.4, 0.4, () => S.crates(k, 2)); m.twin(6.6, 0.6, 0, () => S.brazier(k)); m.burn(6.6, 0.6, 0.55, 0.9);
+    m.twin(-70, 64, 1.4, () => S.cabin(k, 7, 5, { color: '#8a8478', layer: 'plaster', roof: '#5d5048' })); m.twin(-58, 65, PI, () => S.cabin(k, 6, 5, { color: '#7d654c' })); m.twin(-64, 58, 0.6, () => S.crates(k, 5)); m.twin(-54, 54, 1.2, () => S.sandbags(k, 5, 4)); m.twin(-72, 52, 0.2, () => S.hay(k, 0, 0)); m.twin(-62, 49, 0, () => S.brazier(k)); m.burn(-62, 49, 0.55, 0.9);
+    m.twin(-62, -61, 0.3, () => S.block(k, { w: 9, d: 7, floors: 1, layer: 'brick', color: '#94867a', ruin: 0.7, seed: 8 })); m.twin(-52, -52, 0.9, () => S.nest(k, 2.3, 4)); m.twin(-68, -50, 0.4, () => S.bunker(k, 6, 5, { slit: 'ne' })); m.twin(-55, -62, 0.4, () => S.crates(k, 8));
+    for (const [x, z, a, l] of [[-40, 12, 0.3, 14], [-30, 22, 1.6, 12], [-52, 26, 0.9, 12], [-26, -46, 0.4, 14], [-78, -20, 1.4, 12], [-38, -52, 1.9, 12], [-20, 62, 0.2, 14], [-44, 42, 1.3, 10]]) m.twin(x, z, a, () => S.stones(k, l)); m.twin(-26, 44, 0.8, () => S.nest(k, 2.3, 4)); m.twin(-22, 13, 1.1, () => S.wire(k, 9)); m.twin(-24, -9, 1.9, () => S.wire(k, 9)); m.twin(-8, 27, 0.2, () => S.wire(k, 9)); m.twin(-46, -12, 0.8, () => S.hulk(k)); m.burn(-46, -12, 1, 1.4); m.twin(-30, 74, 0.5, () => S.wreckCar(k)); m.twin(-72, -34, 0.6, () => S.tower(k, 7)); m.twin(-73, 36, 1.8, () => S.howitzer(k)); m.twin(-14, -40, 0.4, () => S.hedgehog(k)); m.twin(-34, 0, 0.4, () => S.hedgehog(k));
+    m.bases({ hut: '#6b6f58' }); m.scatter(44, (r) => S.rock(k, r.range(0.7, 2.6), 1 + Math.floor(r() * 99), { color: '#94938a' }), 3); m.scatter(12, (r) => S.log(k, r.range(3, 6), r.range(0.22, 0.36)), 4);
+  },
+};
+
+export const MAPS = [forest, trenches, hillsMap, islands, jungle, desert, snow, city, airfield, canyon];
+export const mapOf = (id) => MAPS.find((m) => m.id === id) || forest;
