@@ -37,6 +37,9 @@ namespace Outbreak.Simulation
             return new Vec3(x * k, y * k, z * k);
         }
 
+        /// <summary>Each part with its own: for colours and light.</summary>
+        public Vec3 Times(Vec3 o) => new Vec3(x * o.x, y * o.y, z * o.z);
+
         public Vec3 WithY(float ny) => new Vec3(x, ny, z);
 
         public static Vec3 operator +(Vec3 a, Vec3 b) => new Vec3(a.x + b.x, a.y + b.y, a.z + b.z);

@@ -15,11 +15,15 @@ namespace Outbreak.Simulation
         public readonly LobbyState lobby = new LobbyState(); public Match Match { get; private set; } public Balance balance = new Balance(); public float Now { get; private set; } readonly bool[] spectates = new bool[MatchState.Players];
         float owed, stateIn, lobbyIn; bool lobbyChanged = true; byte[][] records = new byte[0][]; ushort[] versions = new ushort[0]; readonly Wire scratch = Wire.Writer(4096), one = Wire.Writer(256); readonly List<uint> notes = new List<uint>(); readonly List<int> gone = new List<int>(); Rng rng = new Rng((uint)Environment.TickCount);
         /// <summary>For players without a service that finds them: the lobby starts when everyone is ready, or when the host says so.</summary>
-        public float countdownTime = 6; public int minPlayers = 1; public Action<MatchReport> onFinished; public string roomCode = "";
+        public float countdownTime = 6; public int minPlayers = 1; public Action<MatchReport> onFinished; /// <summary>Accounts that the host does not want to meet.</summary>
+        public Func<string, bool> unwanted; public string roomCode = "";
 
         public HostSession(MatchRules rules = null, bool isPublic = false) { lobby.rules = rules ?? new MatchRules(); lobby.isPublic = isPublic; }
         public void Listen(ITransport t) => transports.Add(t);
         public int Humans { get { int n = 0; foreach (Seat s in lobby.seats) if (s.taken && s.connected) n++; return n; } }
+
+        /// <summary>Lets everybody in, or only those who know the code. A new code: null leaves it as it is.</summary>
+        public void Open(bool isPublic, string code = null) { lobby.isPublic = isPublic; if (code != null) { roomCode = code; lobby.code = code; } lobbyChanged = true; }
 
         // ---- one turn
 
@@ -150,7 +154,7 @@ namespace Outbreak.Simulation
         void Hello(Peer p, Wire w)
         {
             ushort version = 0; string code = ""; var id = new Identity(); w.UShort(ref version); w.Text(ref code, 16); id.Io(w); if (w.Bad) return; void No(Refusal r) { byte b = (byte)r; p.channel.Queue(Protocol.Pack(Msg.Refused, x => x.Byte(ref b))); }
-            if (version != Protocol.Version) { No(Refusal.Version); return; } if (roomCode != "" && !string.Equals(code, roomCode, StringComparison.OrdinalIgnoreCase)) { No(Refusal.WrongRoom); return; } if (banned.Contains(id.account)) { No(Refusal.Kicked); return; } if (p.seat >= 0) { Welcome(p); return; } long proof = Protocol.Proof(id.token);
+            if (version != Protocol.Version) { No(Refusal.Version); return; } if (roomCode != "" && !string.Equals(code, roomCode, StringComparison.OrdinalIgnoreCase)) { No(Refusal.WrongRoom); return; } if (banned.Contains(id.account)) { No(Refusal.Kicked); return; } if (unwanted != null && p.seat < 0 && unwanted(id.account)) { No(Refusal.Full); return; } if (p.seat >= 0) { Welcome(p); return; } long proof = Protocol.Proof(id.token);
             Seat seat = null; bool back = false; foreach (Seat s in lobby.seats) if (s.taken && s.proof != 0 && s.proof == proof) { seat = s; back = true; break; }
             if (seat == null) { bool host = transports[p.transport].AddressOf(p.id)?.StartsWith("mem:") == true; foreach (Seat s in lobby.seats) if (!s.taken && !(Match != null && Match.Actors[s.index].used && !Match.Actors[s.index].bot)) { seat = s; break; } if (seat == null) { No(Refusal.Full); return; } seat.taken = true; seat.proof = proof; seat.account = string.IsNullOrEmpty(id.account) ? "guest-" + proof.ToString("x") : id.account; seat.host = host && Host() == null; seat.waiting = Match != null; seat.waits = lobby.queue.Of(seat.account).wait; }
             foreach (Peer o in peers.Values) if (o != p && o.seat == seat.index) { o.seat = -1; o.channel.LastHeard = -99; }

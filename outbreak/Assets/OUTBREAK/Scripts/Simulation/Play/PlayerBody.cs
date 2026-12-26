@@ -52,7 +52,7 @@ namespace Outbreak.Simulation
         public void Enter(MatchWorld w, Vec3 head, float yaw) { place = w; TrackedInput now = last.body; arms = new ArmLocomotion(w.world); arms.Update(1 / 72f, now); arms.Teleport(head, yaw); foreach (Grasp g in grasps) { g.device = g.wanted = g.item = -1; g.using_ = false; } Stop(); Dark = 1; shape = Creature.None; arms.body = BodyProfile.Survivor(); drop = arms.body.bodyDrop; was = Life.Active; launched = 0; Compose(); }
         public void Put(Vec3 head, float yaw) { if (Vec3.Distance(head, arms.head) > 0.4f) Dark = 1; arms.Teleport(head, yaw); charge = 0; Compose(); }
         void Stop() { Winding = -1; windFor = 0; Ready = false; charge = 0; Progress = 0; ProgressHand = -1; }
-        RigInput last;
+        RigInput last; public Vec3 LastLeft => last.body.left; public Vec3 LastRight => last.body.right;
         public void Shake(int hand, float strength, float seconds) { if (settings.haptics > 0.01f && buzzes.Count < 12) buzzes.Add(new Buzz { hand = hand, strength = Mathx.Clamp01(strength * settings.haptics), seconds = seconds }); }
 
         Actor Me => state != null && me >= 0 ? state.actors[me] : null;

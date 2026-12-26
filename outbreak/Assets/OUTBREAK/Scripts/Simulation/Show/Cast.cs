@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+
+namespace Outbreak.Simulation
+{
+    /// <summary>A body as it is to be drawn: its bones, its clothes, its face.</summary>
+    public sealed class Figure
+    {
+        public int index; public Creature kind; public BodyRig rig; public Pose pose; public BodyLook look; public bool shown, own; public string name = "";
+        public Cosmetics.Outfit fit; public Vec3 suit, trim, glow; /// <summary>0..1: how far the growth has spread over the suit; how solid the body is (people who come too close fade); how loud it speaks.</summary>
+        public float infected, solid = 1, talk; internal uint dressed = uint.MaxValue; internal int dressed2 = -1; internal float hurt, stunned;
+        public void Dress(uint look, ushort head, ushort back) { int b = head << 16 | back; if (look == dressed && b == dressed2) return; dressed = look; dressed2 = b; fit = Cosmetics.Outfit.From(look, head, back); suit = ThingShow.Linear(Cosmetics.Get(LookSlot.Suit, fit.suit).color); trim = ThingShow.Linear(Cosmetics.Get(LookSlot.Trim, fit.trim).color); glow = ThingShow.Linear(Cosmetics.Get(LookSlot.Glow, fit.glow).color); }
+    }
+
+    /// <summary>Everybody who can be seen, in the lobby and in a match, and the double that shows one's own suit in the issue room.</summary>
+    public sealed class Cast
+    {
+        public const int Double = MatchState.Actors; public readonly Figure[] all = new Figure[MatchState.Actors + 1]; readonly Func<Creature, Bone[]> bones; MatchWorld place; float time;
+        public Cast(Func<Creature, Bone[]> bones) { this.bones = bones; for (int i = 0; i < all.Length; i++) all[i] = new Figure { index = i }; }
+        public void Enter(MatchWorld w) { place = w; foreach (Figure f in all) { f.shown = false; f.rig = null; } }
+
+        Figure Show(int i, Creature k, in Pose p) { Figure f = all[i]; if (f.rig == null || f.kind != k) { f.kind = k; f.rig = new BodyRig(bones(k), k) { floor = Floor }; } if (!f.shown) f.rig.Reset(); f.shown = true; f.pose = p; return f; }
+        float Floor(Vec3 p, float down) => place != null && place.world.Raycast(p, p + Vec3.Down * down, out Hit h, ColliderFlags.Minor) ? h.position.y : float.NaN;
+
+        /// <param name="talk">How loudly each seat speaks at the moment.</param>
+        /// <param name="space">Teammates who come nearer than this fade away, so that nobody can stand inside another's face.</param>
+        public void Match(MatchState s, int me, in Pose mine, float fear, float[] talk, float space, float dt)
+        {
+            time += dt; all[Double].shown = false; foreach (Actor a in s.actors)
+            {
+                Figure f = all[a.index]; if (!a.InPlay) { f.shown = false; continue; } bool own = a.index == me; f = Show(a.index, a.life == Life.Turning ? Creature.None : a.creature, own ? mine : a.pose); f.own = own; f.name = a.name; f.Dress(a.look, a.lookHead, a.lookBack); f.hurt = Math.Max(0, f.hurt - dt); float t = a.index < talk.Length ? talk[a.index] : 0; f.talk += (t - f.talk) * Mathx.Clamp01(dt * 18);
+                f.infected = a.life == Life.Turning ? Mathx.Clamp01(1 - a.timer / 5 * 0.7f) : a.creature != Creature.None ? 1 : a.infection * 0.6f; float scared = a.Survivor ? Mathx.Clamp01((60 - a.health) / 60 + (a.life == Life.Downed ? 0.6f : 0)) : 0; Actor near = null; float d = 7; foreach (Actor o in s.actors) if (o != a && o.InPlay) { float x = Vec3.Distance(o.pose.head, a.pose.head); if (o.Infected && a.Survivor) { if (x < 9) scared = Math.Max(scared, 1 - x / 9); } if (x < d) { d = x; near = o; } }
+                f.look = new BodyLook { kind = f.kind, life = a.life, act = a.act, actTime = a.actTime, actLength = a.actLength, infection = a.infection, turning = a.life == Life.Turning ? 5 - a.timer : -1, holdsLeft = a.item0 >= 0, holdsRight = a.item1 >= 0, stun = a.act == Act.Stunned ? 1 : 0, talk = f.talk, fear = own ? fear : scared, hurt = f.hurt, lookAt = near?.pose.head ?? default, looks = near != null }; f.rig.Update(f.pose, f.look, dt);
+                Actor I = me >= 0 ? s.actors[me] : null; f.solid = own || I == null || a.Infected != I.Infected || s.phase == MatchPhase.Results ? 1 : Near(a.pose.head, mine.head, space);
+            }
+        }
+        static float Near(Vec3 a, Vec3 b, float space) => space < 0.05f ? 1 : Mathx.Smooth(Mathx.Clamp01((Vec3.Distance(a, b) - space * 0.6f) / (space * 0.5f)));
+
+        /// <summary>The holding area. Whoever has a seat and has been heard from stands about.</summary>
+        public void Lobby(ClientSession c, in Pose mine, uint look, ushort head, ushort back, float[] talk, float space, float dt)
+        {
+            time += dt; int me = c?.Seat ?? 0; for (int i = 0; i < MatchState.Players; i++)
+            {
+                bool own = i == me || c == null && i == 0; Seat s = c?.Lobby.seats[i]; if (!own && (s == null || !s.taken || !s.connected || !c.Here(i))) { all[i].shown = false; continue; } Figure f = Show(i, Creature.None, own ? mine : c.PoseOf(i)); f.own = own; f.name = s?.name ?? ""; if (own) f.Dress(look, head, back); else f.Dress(s.look, s.lookHead, s.lookBack); f.infected = 0; f.talk += (talk[i] - f.talk) * Mathx.Clamp01(dt * 18); f.solid = own ? 1 : Near(f.pose.head, mine.head, space);
+                f.look = new BodyLook { talk = f.talk, life = Life.Active, turning = -1, lookAt = own ? default : mine.head, looks = !own && Vec3.Distance(f.pose.head, mine.head) < 5 }; f.rig.Update(f.pose, f.look, dt);
+            }
+            for (int i = MatchState.Players; i < MatchState.Actors; i++) all[i].shown = false; Figure m = all[Double]; Spot at = null; if (place != null) foreach (Spot s in place.level.Spots(SpotKind.Vantage, "mirror")) at = s; if (at == null) { m.shown = false; return; }
+            Vec3 to = mine.head - at.position; float yaw = Vec3.Distance(mine.head, at.position) < 6 ? (float)Math.Atan2(to.x, to.z) : at.yaw, turn = m.shown ? m.pose.headRot.Yaw : at.yaw; turn += Mathx.Clamp(Mathx.WrapAngle(yaw - turn), -dt, dt); Pose p = Pose.At(at.position + Vec3.Up * (1.02f + 0.01f * Mathx.Sin(time * 1.3f)), turn); Quat q = Quat.FromYaw(turn); p.left = p.head + q * new Vec3(-0.36f, -0.3f + 0.05f * Mathx.Sin(time * 0.8f), 0.18f); p.right = p.head + q * new Vec3(0.36f, -0.22f + 0.1f * Mathx.Sin(time * 0.55f + 1), 0.22f);
+            m = Show(Double, Creature.None, p); m.own = false; m.Dress(look, head, back); m.infected = 0; m.look = new BodyLook { life = Life.Active, turning = -1, lookAt = mine.head, looks = true }; m.rig.Update(p, m.look, dt);
+        }
+        public void Event(in GameEvent e) { if (e.kind == EventKind.Hurt && e.actor >= 0 && e.actor < all.Length) all[e.actor].hurt = 0.6f; if (e.kind == EventKind.Strike && e.target >= 0 && e.target < all.Length) all[e.target].hurt = 0.5f; }
+
+        /// <summary>Every machine and everything that lies about or is carried, in the rooms that can be seen.</summary>
+        public void Things(MatchWorld w, MatchState s, int me, in Pose mine, Func<int, bool> seen, List<Part> into)
+        {
+            into.Clear(); if (w == null || s == null) return; for (int i = 0; i < w.level.devices.Count && i < s.devices.Length; i++) { DeviceDef d = w.level.devices[i]; if (d.kind == DeviceKind.Terminal || !(d.room < 0 || seen(d.room) || d.room2 >= 0 && seen(d.room2))) continue; ThingShow.Device(w.level, s, i, w.panels[i]?.center ?? d.position, time, into); }
+            foreach (Item it in s.items)
+            {
+                if (it.kind == ItemKind.None || it.where == ItemWhere.Gone) continue; Vec3 at = it.position; Quat q = it.rotation; if (it.where == ItemWhere.Held && it.holder >= 0) { Pose h = it.holder == me ? mine : s.actors[it.holder].pose; if (!s.actors[it.holder].InPlay) continue; ThingShow.InHand(it.kind, it.hand, out Vec3 lp, out Quat lq); q = h.HandRot(it.hand); at = h.Hand(it.hand) + q * lp; q = q * lq; } Room r = w.level.RoomAt(at); if (r != null && !seen(r.id)) continue; into.Add(new Part(ThingMesh(it.kind), at, q, ThingShow.ItemLamp(it, time)));
+            }
+        }
+        static readonly string[] names = Enum.GetNames(typeof(ItemKind)); static string ThingMesh(ItemKind k) => names[(int)k];
+    }
+}

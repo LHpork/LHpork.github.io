@@ -1,0 +1,124 @@
+using System;
+using System.Collections.Generic;
+
+namespace Outbreak.Simulation
+{
+    /// <summary>A line from a hand to what it points at.</summary>
+    public struct Beam { public bool on; public Vec3 from, to; }
+
+    /// <summary>
+    /// Every screen of the game: the machines in the holding area, the band on the wrist, the glass that comes up in front of the player when there
+    /// is something to decide, and the words that are spoken. Each draws what is true at that moment and acts through the game, never on its own.
+    /// </summary>
+    public sealed partial class Screens
+    {
+        enum Page { None, Reveal, Choose, Down, Out, Results, Menu, Link, Invite }
+        readonly Game g; readonly Letters letters; public readonly List<Panel> panels = new List<Panel>(); readonly Panel wrist, front, words; readonly Panel[] tags = new Panel[2]; public readonly Beam[] beams = new Beam[2]; readonly bool[] holds = new bool[2]; float time; Page page; float pageFor; bool menu, menuWas; string asked = "", askedCode = ""; float askedLeft;
+        Settings S => g.settings; Profile P => g.profile;
+
+        public Screens(Game g)
+        {
+            this.g = g; letters = g.files.letters; wrist = Make("wrist", 430, 320, 0.00036f, Wrist); wrist.every = 0.1f; wrist.glass = true; front = Make("front", 1160, 720, 0.0008f, Front); front.every = 0.05f; front.glass = true; front.shown = false; words = Make("words", 1200, 300, 0.0009f, Words); words.every = 0.1f; words.glass = true; words.touchable = false; for (int h = 0; h < 2; h++) { int k = h; tags[h] = Make("tag" + h, 420, 76, 0.0005f, u => Tag(u, k)); tags[h].every = 0.1f; tags[h].glass = true; tags[h].touchable = false; tags[h].shown = false; }
+        }
+        Panel Make(string id, float w, float h, float unit, Action<Ui> draw) { var p = new Panel(id, letters, w, h, unit) { draw = draw }; p.ui.felt = Felt; p.ui.tint = Tint; return p; }
+        void Felt(string kind, int hand) { switch (kind) { case "hover": g.sound.Flat("ui_hover", 0.25f, 1, 0, Bus.Interface); g.body.Shake(hand, 0.12f, 0.012f); break; case "slide": g.sound.Flat("ui_slide", 0.25f, 1, 0, Bus.Interface); g.body.Shake(hand, 0.1f, 0.01f); break; default: g.sound.Flat("ui_press", 0.6f, kind == "off" ? 0.85f : 1, 0, Bus.Interface); g.body.Shake(hand, 0.45f, 0.03f); break; } }
+
+        /// <summary>For eyes that do not tell red from green, or blue from yellow, or that need more contrast: the colours that mean something move apart.</summary>
+        uint Tint(uint c)
+        {
+            uint rgb = c & 0xFFFFFF, a = c & 0xFF000000; uint Is(uint ink) => ink & 0xFFFFFF; switch (S.vision)
+            {
+                case VisionMode.RedGreen: if (rgb == Is(Ink.Red)) return a | 0xFF8A1E; if (rgb == Is(Ink.Green) || rgb == Is(Ink.Teal)) return a | 0x4DA3FF; if (rgb == Is(Ink.Toxic)) return a | 0xFFE14D; return c;
+                case VisionMode.BlueYellow: if (rgb == Is(Ink.Amber)) return a | 0xFF7DA8; if (rgb == Is(Ink.Cyan)) return a | 0x7CF5D0; if (rgb == Is(Ink.Toxic)) return a | 0xFF9ED0; return c;
+                case VisionMode.HighContrast: if (rgb == Is(Ink.Grey) || rgb == Is(Ink.Dim)) return a | 0xE6EEF0; if (rgb == Is(Ink.Back) || rgb == Is(Ink.Plate)) return a | 0x000000; if (rgb == Is(Ink.Line)) return a | 0x9FC4CC; return c; default: return c;
+            }
+        }
+
+        // ---- where they are
+
+        /// <summary>A new place: its machines get their screens.</summary>
+        public void Enter()
+        {
+            panels.Clear(); pages.Clear(); panels.Add(wrist); panels.Add(front); panels.Add(words); panels.Add(tags[0]); panels.Add(tags[1]); page = Page.None; menu = false; revealFor = 0; LevelDef l = g.place.level;
+            foreach (DeviceDef d in l.devices) { if (d.kind != DeviceKind.Terminal) continue; Action<Ui> draw = Machine(d.name); if (draw == null) continue; Panel p = Make(d.name, d.half.x * 2000, d.half.y * 2000, 0.001f, draw); p.Face(d.position + d.Facing * (d.half.z + 0.004f), d.Facing, Vec3.Up); p.every = 0.25f; p.touchable = l.id == "lobby"; p.reach = 3.6f; panels.Add(p); }
+            if (l.id == "lobby") { Panel w = Make("wall", 2400, 1180, 0.001f, Wall); w.Face(new Vec3(0, 2.72f, 6.82f), Vec3.Forward * -1, Vec3.Up); w.every = 0.12f; w.touchable = false; panels.Add(w); }
+        }
+        readonly Dictionary<string, Panel> pages = new Dictionary<string, Panel>(); public Panel Find(string id) => panels.Find(p => p.id == id);
+        public void Home() { page = Page.None; }
+        public void Invite(string who, string code) { asked = who; askedCode = code; askedLeft = 25; g.sound.Flat("ui_open", 0.8f, 1, 0, Bus.Interface); }
+
+        /// <summary>Whether this hand is at a screen, so that its trigger belongs to it.</summary>
+        public bool Holds(int hand) => holds[hand];
+
+        public void Point(PlayerBody body, in RigInput rig, float dt)
+        {
+            if (rig.menu && !menuWas) { menu = !menu; settingsTab = 0; menuTab = 0; g.sound.Flat(menu ? "ui_open" : "ui_slide", 0.6f, 1, 0, Bus.Interface); } menuWas = rig.menu;
+            for (int h = 0; h < 2; h++)
+            {
+                Vec3 hand = body.arms.hands[h].target, way = body.pose.HandRot(h).Forward, tip = hand + way * 0.07f; Panel best = null; float near = 99; foreach (Panel p in panels) { if (p == wrist && h != body.Main) { p.ui.pointers[h].on = false; continue; } if (!p.shown || !p.touchable) { p.Point(h, tip, hand, way, false); continue; } float far = Vec3.SqrDistance(p.at, hand); if (far > 60) { p.Lose(h); continue; } float d = p.Point(h, tip, hand, way, rig.Trigger(h)); if (d < near) { near = d; best = p; } }
+                foreach (Panel p in panels) if (p != best) p.Lose(h); holds[h] = best != null; beams[h] = new Beam { on = best != null && near > 0.02f, from = tip, to = hand + way * near };
+            }
+        }
+
+        float turn; Vec3 anchor; bool placed;
+        public void Update(float dt)
+        {
+            time += dt; Pose me = g.body.pose; Vec3 head = me.head; float yaw = me.headRot.Yaw; askedLeft = Math.Max(0, askedLeft - dt); revealFor = Math.Max(0, revealFor - dt); Actor a = g.Me; MatchState s = g.State;
+            // the wrist
+            int side = 1 - g.body.Main; Quat q = me.HandRot(side); Vec3 up = q * Vec3.Up, at = me.Hand(side) + up * 0.055f + q * Vec3.Forward * -0.10f; wrist.Face(at, up, q * Vec3.Right * (side == 0 ? -1 : 1)); Vec3 to = (head - at).Normalized; float facing = Vec3.Dot(up, to); wrist.bright = Mathx.Clamp01((facing - 0.25f) / 0.25f); wrist.shown = wrist.bright > 0.02f && Vec3.Distance(at, head) < 0.95f && !(g.body.Spectating);
+            // the glass in front
+            Page want = Wanted(a, s); if (want != page) { page = want; pageFor = 0; placed = false; if (want == Page.Results || want == Page.Choose) g.sound.Flat("ui_open", 0.5f, 1, 0, Bus.Interface); } pageFor += dt; front.shown = page != Page.None; if (front.shown) { front.touchable = page != Page.Reveal && page != Page.Down && page != Page.Link; Vec3 dir = Vec3.FromYaw(yaw); float off = Mathx.WrapAngle(turn - yaw); if (!placed || Vec3.Distance(anchor, head) > 0.55f || Math.Abs(off) > 1.1f || page == Page.Down) { if (!placed) { anchor = head; turn = yaw; placed = true; } else { float k = Mathx.Clamp01(dt * (page == Page.Down ? 5 : 3.5f)); anchor = Vec3.Lerp(anchor, head, k); turn += Mathx.WrapAngle(yaw - turn) * k; } } _ = dir; Vec3 f = Vec3.FromYaw(turn); front.Face(anchor + f * 0.92f + Vec3.Down * 0.10f, (f + Vec3.Down * 0.1f).Normalized * -1, Vec3.Up); }
+            // the words
+            wordsTurn = !wordsPlaced ? yaw : wordsTurn + Drift(Mathx.WrapAngle(yaw - wordsTurn), 0.45f) * Mathx.Clamp01(dt * 4); wordsPlaced = true; Vec3 w = Vec3.FromYaw(wordsTurn); words.Face(head + w * 1.25f + Vec3.Down * 0.46f, (w * -1 + Vec3.Up * 0.33f).Normalized, Vec3.Up); words.shown = HasWords();
+            for (int h = 0; h < 2; h++) { Focus f = g.body.focus[h]; bool on = f.Any && S.showHints && page == Page.None && !(g.body.atScreen[h]); tags[h].shown = on; if (!on) continue; Vec3 spot = me.Hand(h) + Vec3.Up * 0.11f; tags[h].Face(spot + (head - spot).Normalized * 0.05f, (head - spot).Normalized, Vec3.Up); }
+            foreach (Panel p in panels) { if (p.shown && p.glass == false && Vec3.SqrDistance(p.at, head) > 400) continue; p.Update(dt, time); }
+        }
+        float wordsTurn; bool wordsPlaced; static float Drift(float off, float free) => Math.Abs(off) < free ? 0 : off - Math.Sign(off) * free * 0.4f;
+
+        Page Wanted(Actor a, MatchState s)
+        {
+            if (g.session.Status == SessionStatus.Reconnecting || g.session.Status == SessionStatus.Migrating) return Page.Link; if (menu) return Page.Menu; if (askedLeft > 0 && !g.InMatch) return Page.Invite; if (!g.InMatch || a == null) return g.InMatch && s.phase == MatchPhase.Results ? Page.Results : Page.None; if (s.phase == MatchPhase.Results) return Page.Results;
+            if (!a.used) return Page.Out; if (a.chooses && (a.life == Life.Turning || a.alpha && s.phase == MatchPhase.HeadStart)) return Page.Choose; if (revealFor > 0) return Page.Reveal; if (a.life == Life.Downed) return Page.Down; if (!a.InPlay) return outFor(a) ? Page.Out : Page.None; return Page.None;
+        }
+        bool outFor(Actor a) => true;
+        float revealFor; bool revealAlpha; string best = ""; float upgradeSaid = -99;
+
+        public void Event(in GameEvent e)
+        {
+            if (e.kind == EventKind.RoleReveal && e.actor == g.Seat) { revealFor = g.balance.revealTime; revealAlpha = e.value > 0.5f; } if (e.kind == EventKind.NoteFound && e.actor == g.Seat) { note = (int)(e.value + 0.5f); noteFor = 14; } if (e.kind == EventKind.Awarded && e.actor == g.Seat && time - upgradeSaid > 2) { upgradeSaid = time; Say("You can grow. Look at your wrist.", 5); g.body.Shake(1 - g.body.Main, 0.7f, 0.3f); }
+            if (e.kind == EventKind.Echo && e.audience < 0) { }
+        }
+        int note; float noteFor; string said = ""; float saidFor; public void Say(string text, float seconds) { said = text; saidFor = seconds; }
+
+        // ---- what all of them share
+
+        static string Clock(float t) { int s = Math.Max(0, (int)Math.Ceiling(t)); return s / 60 + ":" + (s % 60).ToString("00"); }
+        /// <summary>The frame of a machine's screen: its name, and a line about what it is for.</summary>
+        void Frame(Ui u, string title, string line, string icon)
+        {
+            u.Box(0, 0, u.width, u.height, 0xFF0A1013, 18); u.Box(0, 0, u.width, 92, 0xFF10191E, 18); u.Box(0, 74, u.width, 18, 0xFF10191E); u.Box(0, 90, u.width, 3, Ink.Teal); u.Icon(icon, 62, 46, 58, Ink.Teal); u.Text(title, 108, 14, 50, Ink.White, "title"); if (!string.IsNullOrEmpty(line)) u.Text(line, u.width - 30, 32, 26, Ink.Grey, "body", 1);
+        }
+        void Foot(Ui u) { if (g.NoticeLeft > 0) { float a = Mathx.Clamp01(g.NoticeLeft); uint c = g.NoticeBad ? Ink.Red : Ink.Cyan; u.Box(24, u.height - 74, u.width - 48, 54, Ink.Fade(Ink.Plate2, a), 10); u.Icon(g.NoticeBad ? "warn" : "check", 56, u.height - 47, 34, Ink.Fade(c, a)); u.Fit(g.Notice, 84, u.height - 64, 26, u.width - 130, Ink.Fade(Ink.White, a)); } }
+        static void Label(Ui u, string s, float x, float y, uint c = Ink.Teal, float align = 0) => u.Text(s, x, y, 22, c, "bold", align);
+
+        static readonly string[] rows = { "1234567890", "QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM" };
+        /// <summary>Keys to type on. true: something was typed.</summary>
+        bool Keys(Ui u, string id, float x, float y, float w, float h, ref string text, int most, bool space)
+        {
+            float kw = (w - 9 * 8) / 10, kh = (h - 4 * 8) / (space ? 5 : 4) ; bool hit = false; for (int r = 0; r < rows.Length; r++) { float left = x + (10 - rows[r].Length) * 0.5f * (kw + 8) * (r < 3 ? 1 : 0.7f); for (int i = 0; i < rows[r].Length; i++) if (u.Button(id + rows[r][i], left + i * (kw + 8), y + r * (kh + 8), kw, kh, rows[r][i].ToString()) && text.Length < most) { text += rows[r][i]; hit = true; } if (r == 3 && u.Button(id + "<", left + 7 * (kw + 8), y + r * (kh + 8), kw * 1.8f, kh, "", 0, "left") && text.Length > 0) { text = text.Substring(0, text.Length - 1); hit = true; } }
+            if (space && u.Button(id + "_", x + w * 0.25f, y + 4 * (kh + 8), w * 0.5f, kh, "SPACE") && text.Length < most && text.Length > 0) { text += " "; hit = true; } return hit;
+        }
+
+        public static string ModeName(GameMode m) => m switch { GameMode.Outbreak => "OUTBREAK", GameMode.Hunt => "HUNT", GameMode.Blackout => "BLACKOUT", _ => "TRAINING" };
+        public static string ModeLine(GameMode m) => m switch
+        {
+            GameMode.Outbreak => "One of you is infected. The others get the site running again and get out. Whoever is caught changes sides.", GameMode.Hunt => "Two creatures, no orders, six minutes. The way out is hidden. Find it before they find you.", GameMode.Blackout => "The power is gone and stays gone. Flares, glowing growths and each other are all the light there is.", _ => "Learn to move, to carry, to be quiet, and what it is like on the other side."
+        };
+        public static string ItemName(ItemKind k) => k switch { ItemKind.FuelCell => "FUEL CELL", ItemKind.SampleA => "RED SAMPLE", ItemKind.SampleB => "GREEN SAMPLE", ItemKind.SampleC => "BLUE SAMPLE", ItemKind.KeycardAmber => "AMBER KEYCARD", ItemKind.KeycardTeal => "TEAL KEYCARD", ItemKind.Gear => "GEAR", ItemKind.Pump => "PUMP", ItemKind.Board => "CIRCUIT BOARD", ItemKind.ChemRed => "RED REAGENT", ItemKind.ChemGreen => "GREEN REAGENT", ItemKind.ChemBlue => "BLUE REAGENT", ItemKind.Decoy => "NOISE DECOY", ItemKind.Flare => "FLARE", ItemKind.Stabiliser => "STABILISER", ItemKind.MotionDetector => "MOTION DETECTOR", ItemKind.Lockdown => "LOCKDOWN DEVICE", ItemKind.Distraction => "FLASH CHARGE", ItemKind.Medkit => "MEDICAL KIT", ItemKind.Note => "NOTE", _ => k.ToString().ToUpperInvariant() };
+        static string ItemUse(ItemKind k) => k switch { ItemKind.Decoy => "TRIGGER, THEN THROW", ItemKind.Flare => "TRIGGER TO LIGHT", ItemKind.Stabiliser => "HOLD TRIGGER ON SOMEBODY", ItemKind.MotionDetector => "TRIGGER TO SWITCH ON", ItemKind.Lockdown => "TRIGGER AT A DOOR", ItemKind.Distraction => "TRIGGER, THEN THROW", ItemKind.Medkit => "HOLD TRIGGER TO BANDAGE", _ => "" };
+        static string ItemIcon(ItemKind k) => k switch { ItemKind.FuelCell => "cell", ItemKind.Decoy => "decoy", ItemKind.Flare => "flare", ItemKind.Stabiliser => "stabiliser", ItemKind.MotionDetector => "detector", ItemKind.Lockdown => "lockdown", ItemKind.Distraction => "distraction", ItemKind.Medkit => "medkit", ItemKind.Note => "note", ItemKind.KeycardAmber => "access", ItemKind.KeycardTeal => "access", _ => "hand" };
+        static string CreatureIcon(Creature c) => c switch { Creature.Stalker => "stalker", Creature.Howler => "howler", Creature.Brute => "brute", Creature.Spore => "spore", _ => "person" };
+        public static string TaskName(TaskKind k) => k switch { TaskKind.Power => "RESTORE POWER", TaskKind.Samples => "SECURE SAMPLES", TaskKind.Access => "OPEN THE ARCHIVE", TaskKind.Repair => "REPAIR THE LOCK", TaskKind.Synthesis => "MIX THE SERUM", TaskKind.Lockdown => "LIFT THE LOCKDOWN", _ => "GET OUT" };
+        static string TaskIcon(TaskKind k) => k switch { TaskKind.Power => "power", TaskKind.Samples => "samples", TaskKind.Access => "access", TaskKind.Repair => "repair", TaskKind.Synthesis => "synthesis", TaskKind.Lockdown => "lockdown", _ => "exit" };
+    }
+}
