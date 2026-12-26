@@ -12,6 +12,8 @@ namespace Outbreak.Simulation
 
         public static readonly Quat Identity = new Quat(0, 0, 0, 1);
 
+        /// <summary>Itself, or no turn at all if it is not a turn (a controller that has not been seen yet reports zeros).</summary>
+        public Quat Safe() => IsFinite && x * x + y * y + z * z + w * w > 0.5f ? this : Identity;
         public Quat Inverse => new Quat(-x, -y, -z, w);
         public Quat Normalized
         {

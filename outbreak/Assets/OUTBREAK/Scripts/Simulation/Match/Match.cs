@@ -92,7 +92,8 @@ namespace Outbreak.Simulation
         /// <returns>false if it was not believed: the client must go back to where the host has it.</returns>
         public bool SetPose(int slot, in Pose p, byte warp, float dt)
         {
-            Actor a = state.actors[slot]; if (!a.used || warp != a.warp || !p.IsFinite) return true; float step = Vec3.Distance(p.head, a.pose.head), most = 13.5f * Mathx.Clamp(dt, 0.02f, 0.5f) + 0.35f;
+            Actor a = state.actors[slot]; if (!a.used || warp != a.warp || !p.IsFinite) return true; if (!a.InPlay) { a.pose = p; return true; }      // who is out may look from where they like
+            float step = Vec3.Distance(p.head, a.pose.head), most = 13.5f * Mathx.Clamp(dt, 0.02f, 0.5f) + 0.35f;
             a.away = Math.Max(0, a.away - dt * 1.5f); if (step > most) a.away += step - most;
             if (a.away > 3.5f || Vec3.Distance(p.left, p.head) > 2 || Vec3.Distance(p.right, p.head) > 2 || !level.bounds.Contains(p.head, 6)) { a.away = 0; a.warp++; a.warpTo = a.pose.head; a.warpYaw = a.pose.headRot.Yaw; return false; }
             if (step > 0.5f && W.SphereCast(a.pose.head, p.head, 0.03f, out Hit h, ColliderFlags.Moving | ColliderFlags.Minor | ColliderFlags.SeeThrough | ColliderFlags.BigOnly) && h.solid.role == "wall") a.away += 0.8f;

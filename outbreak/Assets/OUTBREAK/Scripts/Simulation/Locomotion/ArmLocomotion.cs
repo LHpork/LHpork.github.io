@@ -40,6 +40,8 @@ namespace Outbreak.Simulation
         public Vec3 target;
         public Vec3 anchor, normal, velocity;
         public bool grip, gripBlocked, touching, holding;
+        /// <summary>Busy with a lever or a panel button: it follows the real hand and moves nothing but what it holds.</summary>
+        public bool busy;
         public Solid solid;
         public SurfaceType surface;
         public float contactTime;
@@ -215,6 +217,7 @@ namespace Outbreak.Simulation
             {
                 HandState h = hands[i]; Aim(h);
                 bool was = h.touching; h.touching = false; h.fix = Vec3.Zero;
+                if (h.busy) { h.contactTime = 0; if (h.holding) h.holding = false; continue; }
                 if (h.grip && !h.holding && !h.gripBlocked) TryGrab(h, i);
                 if (h.holding && (!h.grip || h.solid != null && !h.solid.enabled)) { h.holding = false; h.contactTime = 0; Emit(MoveEventKind.Release, i, h.position, h.normal, velocity.Length, h.solid); }
                 if (h.holding) { h.fix = h.anchor - h.target; held++; h.contactTime += dt; continue; }
@@ -257,7 +260,8 @@ namespace Outbreak.Simulation
             for (int i = 0; i < 2; i++)
             {
                 HandState h = hands[i]; Vec3 before = h.position; Aim(h);
-                if (h.holding)
+                if (h.busy) h.position = h.target;
+                else if (h.holding)
                 {
                     h.position = h.anchor;
                     if (Vec3.Distance(h.target, h.anchor) > T.unstick) { h.holding = false; h.gripBlocked = true; h.contactTime = 0; Emit(MoveEventKind.Release, i, h.position, h.normal, 0, h.solid); PlaceHand(h); }
