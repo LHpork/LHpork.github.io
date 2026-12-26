@@ -72,6 +72,20 @@ namespace Outbreak.Simulation
         public void Say(EventKind k, int actor = -1, int target = -1, Vec3 at = default, float value = 0, int extra = 0, int audience = -1)
             => events.Add(new GameEvent { kind = k, actor = actor, target = target, position = at, value = value, extra = extra, audience = audience });
 
+        /// <summary>Goes on from a copy of the state: the host is gone and this device has taken over. What only the host knew is made up anew.</summary>
+        public void Adopt(MatchState from, float at, Pose[] poses)
+        {
+            Wire w = Wire.Writer(8192); for (int i = 0; i < from.RecordCount; i++) from.Record(i, w); Wire r = Wire.Reader(w.ToArray()); for (int i = 0; i < state.RecordCount; i++) state.Record(i, r); time = at;
+            foreach (Actor a in state.actors)
+            {
+                if (!a.used) continue; if (poses[a.index].IsFinite && level.bounds.Contains(poses[a.index].head, 6)) a.pose = poses[a.index]; else a.pose = Pose.At(a.warpTo, a.warpYaw); a.act = Act.None; if (!a.bot) a.connected = false;
+                if (a.InPlay) { GiveBrain(a); brains[a.index].Placed(a.pose.head, a.pose.headRot.Yaw); } if (a.index >= MatchState.Players) { breached = a.index; breachLeft = 20; }
+            }
+            foreach (Item i in state.items) { i.home = i.position; i.asleep = i.where != ItemWhere.World; if (i.where != ItemWhere.Socket) continue; float near = 0.5f; for (int d = 0; d < level.devices.Count; d++) { float far = Vec3.Distance(level.devices[d].position, i.position); if (level.devices[d].kind == DeviceKind.Socket && far < near) { near = far; i.socket = d; } } if (i.socket >= 0) state.devices[i.socket].item = i.index; }
+            if (state.extraction < 0) state.extraction = rng.Range(0, level.extractions.Count); if (rules.mode == GameMode.Blackout || state.power != 0) darkZones = (byte)~state.power; else outage = 15; if (state.flood > 0.2f) flooding = 10; nextEvent = 40; if (state.doorsOpen) { DeviceNow d = state.devices[level.extractions[state.extraction].door]; d.goal = 1; d.rate = 0.5f; }
+            report.survivors = 0; foreach (Actor a in state.actors) if (a.used && !a.alpha && a.index < MatchState.Players) report.survivors++; place.Follow(state, true);
+        }
+
         // ---- where bodies are
 
         /// <summary>A player's own report of where the body is. Believed only as far as arms can carry it.</summary>
