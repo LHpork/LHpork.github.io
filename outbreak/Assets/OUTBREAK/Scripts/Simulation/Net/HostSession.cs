@@ -9,7 +9,7 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed class HostSession : IDisposable
     {
-        sealed class Peer { public int key, transport, id; public Channel channel; public int seat = -1; public float born; public ushort[] sure, sent; public float[] sentAt; public float poseTime = -1; public ushort lastPose; public bool anyPose; public float allowance = 40; /// <summary>Has set up the match and can take records in. What it got before that would be lost on it.</summary>
+        sealed class Peer { public int key, transport, id; public Channel channel; public int seat = -1; public float born; public ushort[] sure, sent; public float[] sentAt; public float poseTime = -1; public ushort lastPose; public bool anyPose; public float allowance = 40, talk = 20; /// <summary>Has set up the match and can take records in. What it got before that would be lost on it.</summary>
             public bool here; }
         readonly List<ITransport> transports = new List<ITransport>(); readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>(); readonly HashSet<string> banned = new HashSet<string>();
         public readonly LobbyState lobby = new LobbyState(); public Match Match { get; private set; } public Balance balance = new Balance(); public float Now { get; private set; } readonly bool[] spectates = new bool[MatchState.Players];
@@ -26,7 +26,7 @@ namespace Outbreak.Simulation
         public void Update(float dt)
         {
             Now += dt; for (int t = 0; t < transports.Count; t++) { int k = t; transports[t].Poll((id, d, n) => Packet(k, id, d, n)); }
-            gone.Clear(); foreach (Peer p in peers.Values) { if (Now - p.channel.LastHeard > (p.seat < 0 ? 4 : Protocol.Silence)) gone.Add(p.key); p.allowance = Math.Min(60, p.allowance + dt * 60); } foreach (int k in gone) Lose(peers[k]);
+            gone.Clear(); foreach (Peer p in peers.Values) { if (Now - p.channel.LastHeard > (p.seat < 0 ? 4 : Protocol.Silence)) gone.Add(p.key); p.allowance = Math.Min(60, p.allowance + dt * 60); p.talk = Math.Min(20, p.talk + dt * 55); } foreach (int k in gone) Lose(peers[k]);
             StepLobby(dt); if (Match != null) StepMatch(dt); else if ((idleIn -= dt) <= 0) { idleIn = Math.Max(0, idleIn + 1 / 20f); IdlePoses(); } if (lobbyChanged && (lobbyIn -= dt) <= 0) { lobbyChanged = false; lobbyIn = 0.1f; byte[] m = Protocol.Pack(Msg.Lobby, lobby.Io); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(m); }
             foreach (Peer p in peers.Values) p.channel.Flush(Now, p.seat >= 0);
         }
@@ -111,9 +111,21 @@ namespace Outbreak.Simulation
             p.channel.Receive(d, n, Now, m => Message(p, m), (k, w, seq) => Loose(p, k, w, seq));
         }
 
+        /// <summary>Speech goes to those who stand near enough to hear it, straight on and without being kept.</summary>
+        void Relay(Peer p, Wire w)
+        {
+            int n = w.Left; if (n < 8 || n > 400 || p.talk < 1 || lobby.seats[p.seat].voiceOff) return; p.talk--; scratch.Reset(); byte who = (byte)p.seat; scratch.Byte(ref who); for (int i = 0; i < n; i++) scratch.Byte(ref w.data[w.pos + i]);
+            foreach (Peer o in peers.Values) { if (o == p || o.seat < 0 || lobby.seats[o.seat].voiceOff || !Earshot(p.seat, o.seat)) continue; o.channel.Loose((byte)Msg.Voice, scratch, Now); }
+        }
+        /// <summary>In a match: whoever is still in it is heard near by, and those who are out hear each other wherever they are.</summary>
+        bool Earshot(int from, int to)
+        {
+            if (Match == null) return true; Actor a = Match.Actors[from], b = Match.Actors[to]; if (!a.used || !b.used) return !a.used && !b.used; if (Match.state.phase == MatchPhase.Results) return true; if (!a.InPlay || !b.InPlay) return a.InPlay == b.InPlay; return Vec3.Distance(a.pose.head, b.pose.head) < Protocol.Earshot;
+        }
+
         void Loose(Peer p, byte kind, Wire w, ushort seq)
         {
-            if (kind != (byte)Msg.Pose || p.seat < 0) return; if (p.anyPose && (short)(seq - p.lastPose) <= 0) return; byte warp = 0; w.Byte(ref warp); var pose = new Pose(); pose.Io(w); if (w.Bad) return; p.lastPose = seq; p.anyPose = true; float dt = p.poseTime < 0 ? 0.05f : Now - p.poseTime; p.poseTime = Now; if (Match == null) { if (pose.IsFinite && Math.Abs(pose.head.x) < 60 && Math.Abs(pose.head.y) < 30 && Math.Abs(pose.head.z) < 60) { idle[p.seat] = pose; idleAt[p.seat] = Now; } return; } Actor a = Match.Actors[p.seat]; if (a.connected) Match.SetPose(p.seat, pose, warp, dt);
+            if (kind == (byte)Msg.Voice && p.seat >= 0) { Relay(p, w); return; } if (kind != (byte)Msg.Pose || p.seat < 0) return; if (p.anyPose && (short)(seq - p.lastPose) <= 0) return; byte warp = 0; w.Byte(ref warp); var pose = new Pose(); pose.Io(w); if (w.Bad) return; p.lastPose = seq; p.anyPose = true; float dt = p.poseTime < 0 ? 0.05f : Now - p.poseTime; p.poseTime = Now; if (Match == null) { if (pose.IsFinite && Math.Abs(pose.head.x) < 60 && Math.Abs(pose.head.y) < 30 && Math.Abs(pose.head.z) < 60) { idle[p.seat] = pose; idleAt[p.seat] = Now; } return; } Actor a = Match.Actors[p.seat]; if (a.connected) Match.SetPose(p.seat, pose, warp, dt);
         }
 
         void Message(Peer p, byte[] data)

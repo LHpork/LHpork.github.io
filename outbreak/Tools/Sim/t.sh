@@ -10,4 +10,4 @@ one() {
 }; export -f one
 tests() { grep -oP '^\s*\[Test.*public void \K\w+' "$DIR/$1.cs"; }
 names=(); if [ $# -gt 0 ]; then names=("$@"); else for f in "$DIR"/*Tests.cs; do names+=("$(basename "$f" .cs)"); done; fi
-for n in "${names[@]}"; do case $n in MatchTests|NetTests) tests "$n";; *) echo "$n";; esac; done | xargs -P "${JOBS:-4}" -I{} bash -c 'one {}'
+for n in "${names[@]}"; do case $n in MatchTests|NetTests|SoundTests) tests "$n";; *) echo "$n";; esac; done | xargs -P "${JOBS:-4}" -I{} bash -c 'one {}'

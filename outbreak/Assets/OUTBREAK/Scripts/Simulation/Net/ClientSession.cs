@@ -59,6 +59,10 @@ namespace Outbreak.Simulation
         public void Vote(int mode) => channel.Queue(Protocol.Pack(Msg.Vote, w => w.Small(ref mode)));
         public void SetRules(MatchRules r) => channel.Queue(Protocol.Pack(Msg.Rules, r.Io));
         public void StartNow() => channel.Queue(Protocol.Pack(Msg.StartNow));
+        /// <summary>One packet of speech. It may get lost; speech that comes late is worth nothing.</summary>
+        public void Talk(byte[] packet) { if (Link != LinkState.Connected || me.voiceOff) return; speech.Reset(); for (int i = 0; i < packet.Length; i++) speech.Byte(ref packet[i]); channel.Loose((byte)Msg.Voice, speech, now); }
+        readonly Wire speech = Wire.Writer(256); /// <summary>Somebody's speech has arrived: whose, and the packet (data, from, length).</summary>
+        public event Action<int, byte[], int, int> Spoke;
         public void Kick(int seat) => channel.Queue(Protocol.Pack(Msg.Kick, w => w.Small(ref seat)));
         public void ProfileChanged() { if (Link == LinkState.Connected) channel.Queue(Protocol.Pack(Msg.Profile, me.Io)); }
         /// <summary>Says goodbye, so that nobody waits for this player to come back.</summary>
@@ -105,6 +109,7 @@ namespace Outbreak.Simulation
                     order[i] = seq; orderSet[i] = true; State.Record(i, Wire.Reader(w.data, at, n)); if (i == 1 + Seat) Mine();
                 }
             }
+            else if (kind == (byte)Msg.Voice) { byte who = 0; w.Byte(ref who); if (!w.Bad && who < Lobby.seats.Length && who != Seat) Spoke?.Invoke(who, w.data, w.pos, w.Left); }
             else if (kind == (byte)Msg.Snapshot)
             {
                 byte playing = 0; w.Byte(ref playing); if (playing != 0 != (State != null)) return; uint ms = 0; byte n = 0; w.UInt(ref ms); w.Byte(ref n); float t = ms * 0.001f; if (w.Bad || t <= newest) return; if (newest >= 0) { float gap = Math.Abs((now - heardAt) - (t - newest)); wobble += (Math.Min(gap, 0.3f) - wobble) * 0.06f; } newest = t; heardAt = now;

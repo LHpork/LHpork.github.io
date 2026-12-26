@@ -37,12 +37,12 @@ namespace Outbreak.Simulation
     /// <summary>Who somebody is, as told to others.</summary>
     public sealed class Identity { public string name = "SUBJECT", account = ""; public uint look; public ushort lookHead, lookBack; public byte level = 1; public long token; public bool declines, voiceOff; public void Io(Wire w) { w.Text(ref name, 24); w.Text(ref account, 40); w.UInt(ref look); w.UShort(ref lookHead); w.UShort(ref lookBack); w.Byte(ref level); w.Long(ref token); w.Bool(ref declines); w.Bool(ref voiceOff); } }
 
-    public enum Msg : byte { Hello = 1, Welcome, Refused, Lobby, Start, Events, Command, Ready, Vote, Profile, Rules, StartNow, Kick, Bye, Back, Here, Pose = 16, Snapshot, Records }
+    public enum Msg : byte { Hello = 1, Welcome, Refused, Lobby, Start, Events, Command, Ready, Vote, Profile, Rules, StartNow, Kick, Bye, Back, Here, Pose = 16, Snapshot, Records, Voice }
     public enum Refusal : byte { None, Full, Version, Kicked, WrongRoom, Closing }
 
     public static class Protocol
     {
-        public const int Version = 3; public const float Tick = 1 / 30f, StateEvery = 1 / 15f, SeatHeld = 60, Silence = 6;
+        public const int Version = 4; public const float Tick = 1 / 30f, StateEvery = 1 / 15f, SeatHeld = 60, Silence = 6, Earshot = 28;
         public static byte[] Pack(Msg m, Action<Wire> body = null) { Wire w = Wire.Writer(64); byte k = (byte)m; w.Byte(ref k); body?.Invoke(w); return w.ToArray(); }
         public static byte[] Hello(string code, Identity me) => Pack(Msg.Hello, w => { ushort v = Version; string c = code ?? ""; w.UShort(ref v); w.Text(ref c, 16); me.Io(w); });
         public static string Explain(Refusal r) => r switch { Refusal.Full => "This lobby is full.", Refusal.Version => "This lobby runs a different version of OUTBREAK. Update the game and try again.", Refusal.Kicked => "The host removed you from this lobby.", Refusal.WrongRoom => "There is no lobby with that code here.", Refusal.Closing => "The host has closed the lobby.", _ => "The lobby refused the connection." };

@@ -36,7 +36,7 @@ namespace Outbreak.Simulation
                 int i = -1; float c = Math.Min(limit, best); for (int k = 0; k < cost.Length; k++) if (!done[k] && cost[k] < c) { c = cost[k]; i = k; }
                 if (i < 0) break; done[i] = true; Portal p = level.portals[i];
                 if (p.a == b.id || p.b == b.id) { float d = c + Vec3.Distance(p.center, ear); if (d < best) { best = d; bestDoor = i; } }
-                foreach (int room in new[] { p.a, p.b }) foreach (int j in doorsOf[room]) if (!done[j]) { Portal q = level.portals[j]; float d = c + Vec3.Distance(p.center, q.center) + Toll(q); if (d < cost[j]) cost[j] = d; }
+                for (int side = 0; side < 2; side++) foreach (int j in doorsOf[side == 0 ? p.a : p.b]) if (!done[j]) { Portal q = level.portals[j]; float d = c + Vec3.Distance(p.center, q.center) + Toll(q); if (d < cost[j]) cost[j] = d; }
             }
             if (bestDoor >= 0) via = level.portals[bestDoor].center;
             return best;
