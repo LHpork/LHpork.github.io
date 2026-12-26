@@ -16,6 +16,7 @@ static class Program
         {
             case "export": Export(Levels.Get(args[1]), args[2]); return 0;
             case "nav": Probe.Run(args); return 0;
+            case "play": Play.Run(args); return 0;
             default: Console.WriteLine("outbreak-cli export <level> <file.json>"); return 1;
         }
     }

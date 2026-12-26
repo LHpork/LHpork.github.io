@@ -132,7 +132,7 @@ namespace Outbreak.Simulation
             b.Link("CW1", "CW2", -14.4f, 1.2f, 1.3f, 0);      // broken through
             b.Door(b.Link("CELLS", "ALPHA", 0, 4, 3.4f), Shutter, "shutter_alpha", false, false, false);
             b.Door(b.Link("CELLS", "ALPHA", -4.7f, 3, 2.6f, 0.9f), Pane, "pane_alpha1"); b.Door(b.Link("CELLS", "ALPHA", 4.7f, 3, 2.6f, 0.9f), Pane, "pane_alpha2");
-            b.Shaft("CELLS", "T_CELL", -5.3f, 28.7f); b.Shaft("ALPHA", "T_CELL", 4.7f, 33.2f, 1.4f, 1.3f);
+            b.Shaft("CELLS", "T_CELL", -5.3f, 28.7f); b.Door(b.Shaft("ALPHA", "T_CELL", 4.7f, 33.2f, 1.4f, 1.3f), Shutter, "hatch_alpha", false, false, false).travel = new Vec3(-1.3f, 0, 0);
             // Tunnels
             b.Link("T_HUB", "T_W", 0, 2, 2.2f); b.Link("T_HUB", "T_E", 0, 2, 2.2f); b.Link("T_HUB", "T_N", 0, 2, 2.2f); b.Link("T_HUB", "T_S", 0, 2, 2.2f);
             b.Link("T_W", "T_WN", 0, 2, 2.2f); b.Link("T_WN", "T_NW", 27.2f, 2, 2.2f); b.Link("T_NW", "T_CELL", 27.2f, 2, 2.2f); b.Link("T_N", "T_CELL", 0, 2, 2.2f);

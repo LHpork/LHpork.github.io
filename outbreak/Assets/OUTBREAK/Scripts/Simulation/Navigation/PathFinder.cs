@@ -53,19 +53,22 @@ namespace Outbreak.Simulation
 
         void Relax(int i, float here, PathAgent agent, Vec3? end)
         {
-            NavNode[] nodes = graph.nodes; int first = nodes[i].first, count = nodes[i].count;
-            for (int k = first; k < first + count; k++)
-            {
-                NavEdge e = graph.edges[k];
-                if (e.kind == EdgeKind.Climb && !agent.canClimb || e.kind == EdgeKind.Hop && !agent.canHop || e.kind == EdgeKind.Swim && !agent.canSwim) continue;
-                ref NavNode n = ref nodes[e.to];
-                if (n.clear < agent.radius - 0.01f || n.headroom < agent.height) continue;
-                float c = here + e.cost; if (e.device >= 0 && agent.device != null) { c += agent.device(e.device); if (c > 1e6f) continue; }
-                if (agent.extra != null) c += agent.extra(e.to);
-                if (seen[e.to] == stamp && cost[e.to] <= c) continue;
-                seen[e.to] = stamp; cost[e.to] = c; total[e.to] = c + (end.HasValue ? Vec3.Distance(n.position, end.Value) : 0); from[e.to] = i; Push(e.to);
-            }
+            foreach (NavEdge e in graph.Edges(i)) Try(i, here, e, agent, end);
+            if (agent.climbsAnything) foreach (NavEdge e in graph.Claws(i)) Try(i, here, e, agent, end);
         }
+
+        void Try(int i, float here, in NavEdge e, PathAgent agent, Vec3? end)
+        {
+            if (e.kind == EdgeKind.Climb && !agent.canClimb || e.kind == EdgeKind.Hop && !agent.canHop || e.kind == EdgeKind.Swim && !agent.canSwim) return;
+            ref NavNode n = ref graph.nodes[e.to];
+            if (n.clear < agent.radius - 0.01f || n.headroom < agent.height) return;
+            float c = here + e.cost; if (e.device >= 0 && agent.device != null) { c += agent.device(e.device); if (c > 1e6f) return; }
+            if (agent.extra != null) c += agent.extra(e.to);
+            if (seen[e.to] == stamp && cost[e.to] <= c) return;
+            seen[e.to] = stamp; cost[e.to] = c; total[e.to] = c + (end.HasValue ? Vec3.Distance(n.position, end.Value) * Greed : 0); from[e.to] = i; Push(e.to);
+        }
+        /// <summary>Above 1 the search looks at far fewer places and the way found is at most this much longer.</summary>
+        const float Greed = 1.15f;
 
         void Push(int v)
         {

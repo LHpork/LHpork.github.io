@@ -17,7 +17,7 @@ namespace Outbreak.Simulation
         /// <summary>How brightly it is lit with the mains on, and on batteries only. 1 is a well-lit room.</summary>
         public float mains, emergency, always;
         public bool water;
-        internal int first, count;
+        internal int first, count, upFirst, upCount;
     }
 
     /// <summary>
@@ -34,6 +34,15 @@ namespace Outbreak.Simulation
 
         public int Count => nodes.Length;
         public ReadOnlySpan<NavEdge> Edges(int node) => new ReadOnlySpan<NavEdge>(edges, nodes[node].first, nodes[node].count);
+
+        /// <summary>The ways up that only something with claws can take: every drop, in reverse.</summary>
+        NavEdge[] claws = new NavEdge[0];
+        public ReadOnlySpan<NavEdge> Claws(int node) => new ReadOnlySpan<NavEdge>(claws, nodes[node].upFirst, nodes[node].upCount);
+        void Reverse()
+        {
+            var up = new List<(int from, NavEdge e)>(); for (int i = 0; i < nodes.Length; i++) foreach (NavEdge e in Edges(i)) if (e.kind == EdgeKind.Drop) up.Add((e.to, new NavEdge { to = i, kind = EdgeKind.Climb, device = e.device, cost = (nodes[i].position.y - nodes[e.to].position.y) * 0.95f + Vec3.FlatDistance(nodes[i].position, nodes[e.to].position) + 0.8f }));
+            up.Sort((a, b) => a.from.CompareTo(b.from)); claws = new NavEdge[up.Count]; for (int k = 0; k < up.Count; k++) { claws[k] = up[k].e; ref NavNode n = ref nodes[up[k].from]; if (n.upCount++ == 0) n.upFirst = k; }
+        }
 
         static long Key(int x, int z) => (long)(x + 4096) << 20 | (uint)(z + 4096);
         static int Index(float v) => (int)Math.Floor(v / Cell);
@@ -57,6 +66,13 @@ namespace Outbreak.Simulation
                     }
             }
             return best;
+        }
+
+        /// <summary>Every node from which something at that place is within arm's reach.</summary>
+        public void Around(Vec3 p, float range, float up, float down, List<int> into)
+        {
+            into.Clear(); int r = (int)Math.Ceiling(range / Cell), cx = Index(p.x), cz = Index(p.z);
+            for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) if (columns.TryGetValue(Key(cx + x, cz + z), out var list)) foreach (int i in list) { Vec3 q = nodes[i].position; float dy = q.y - p.y; if (dy <= up && dy >= -down && Vec3.FlatDistance(q, p) <= range) into.Add(i); }
         }
 
         // ---- building
@@ -105,7 +121,7 @@ namespace Outbreak.Simulation
                         bool taken = false; foreach (int i in list) if (Math.Abs(nodes[i].position.y - p.y) < 0.8f) taken = true; if (taken) continue;
                         list.Add(nodes.Count); nodes.Add(new NavNode { position = p, room = (short)at.id, headroom = 2.4f, clear = 0.5f, water = true });
                     }
-            g.nodes = nodes.ToArray(); g.Connect(level, w, panels); if (prune) g.Prune(level); g.Illuminate(level, w); return g;
+            g.nodes = nodes.ToArray(); g.Connect(level, w, panels); if (prune) g.Prune(level); g.Reverse(); g.Illuminate(level, w); return g;
         }
 
         void Connect(LevelDef level, CollisionWorld w, Solid[] panels)
@@ -285,7 +301,7 @@ namespace Outbreak.Simulation
                 long key = Key(Index(n.position.x), Index(n.position.z)); if (!g.columns.TryGetValue(key, out var list)) g.columns[key] = list = new List<int>(); list.Add(k);
             }
             for (int k = 0; k < g.edges.Length; k++) g.edges[k] = new NavEdge { to = i.ReadInt32(), kind = (EdgeKind)i.ReadByte(), device = i.ReadInt16(), cost = i.ReadUInt16() / 1000f };
-            return g;
+            g.Reverse(); return g;
         }
     }
 }

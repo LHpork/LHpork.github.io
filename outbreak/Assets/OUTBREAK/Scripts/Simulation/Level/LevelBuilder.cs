@@ -85,7 +85,7 @@ namespace Outbreak.Simulation
             bool thinX = p.size.x < p.size.z; float w = thinX ? p.size.z : p.size.x; float t = kind == DeviceKind.BlastDoor ? 0.13f : kind == DeviceKind.Pane ? 0.03f : 0.06f;
             Vec3 half = thinX ? new Vec3(t, p.size.y / 2, w / 2) : new Vec3(w / 2, p.size.y / 2, t);
             DeviceDef d = Device(kind, name, p.center, 0, half, p.a); d.room2 = p.b; d.yaw = thinX ? Mathx.Pi / 2 : 0; d.startsOpen = open; d.lockable = lockable; d.breakable = breakable; d.seeThrough = seeThrough;
-            float s = flip ? -1 : 1;
+            float s = flip ? -1 : 1; if (p.vertical) { d.position = new Vec3(p.center.x, p.center.y + p.size.y / 2 - 0.07f, p.center.z); d.half = new Vec3(p.size.x / 2, 0.05f, p.size.z / 2); d.yaw = 0; w = p.size.x; thinX = false; }      // a hatch lies flat and slides away under the floor
             d.travel = kind == DeviceKind.Pane || kind == DeviceKind.VentCover ? Vec3.Zero : kind == DeviceKind.Door ? (thinX ? new Vec3(0, 0, (w - 0.1f) * s) : new Vec3((w - 0.1f) * s, 0, 0)) : new Vec3(0, p.size.y - 0.12f, 0);
             p.device = d.id;
             foreach (int r in new[] { p.a, p.b }) foreach (Hole h in level.rooms[r].holes) if (h.box.Center == p.center) h.device = d.id;
