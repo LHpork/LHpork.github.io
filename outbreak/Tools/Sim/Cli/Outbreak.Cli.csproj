@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <Optimize>true</Optimize>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <AssemblyName>outbreak-cli</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Simulation/Outbreak.Simulation.csproj" /></ItemGroup>
+</Project>

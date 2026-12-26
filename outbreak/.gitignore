@@ -1,0 +1,24 @@
+# Unity
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+*.csproj.user
+/*.csproj
+/*.sln
+/*.slnx
+*.apk
+*.aab
+*.keystore
+# Tools
+Tools/**/bin/
+Tools/**/obj/
+Tools/**/node_modules/
+Tools/.cache/
+__pycache__/
+# Never commit secrets
+*.ulf
+.env
