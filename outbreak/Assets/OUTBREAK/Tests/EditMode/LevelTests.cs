@@ -79,6 +79,12 @@ namespace Outbreak.Tests
             foreach (Spot s in Site.spots.Where(s => s.kind == SpotKind.Item || s.kind == SpotKind.Equipment || s.kind == SpotKind.Note)) Assert.IsTrue(w.Free(s.position, 0.02f), s.kind + " " + s.tag + " " + s.position + " in " + Site.rooms[s.room].name);
         }
 
+        /// <summary>The game loads this file instead of working the graph out. After a change to a level: Tools/Sim/bake.sh.</summary>
+        [TestCase("site09")] [TestCase("training")] public void The_baked_graph_is_up_to_date(string id)
+        {
+            string file = Baked.File(id); Assert.IsTrue(File.Exists(file), "Run Tools/Sim/bake.sh"); var m = new MemoryStream(); (id == "site09" ? Graph : NavGraph.Build(Levels.Get(id))).Save(m); Assert.IsTrue(m.ToArray().AsSpan().SequenceEqual(File.ReadAllBytes(file)), "The level has changed. Run Tools/Sim/bake.sh");
+        }
+
         [Test] public void The_graph_survives_being_saved()
         {
             var m = new MemoryStream(); Graph.Save(m); m.Position = 0; NavGraph b = NavGraph.Load(m); Assert.AreEqual(Graph.Count, b.Count); Assert.AreEqual(Graph.edges.Length, b.edges.Length);
