@@ -44,6 +44,8 @@ namespace Outbreak.Simulation
         public static Vec3 operator -(Vec3 a) => new Vec3(-a.x, -a.y, -a.z);
         public static Vec3 operator *(Vec3 a, float k) => new Vec3(a.x * k, a.y * k, a.z * k);
         public static Vec3 operator *(float k, Vec3 a) => new Vec3(a.x * k, a.y * k, a.z * k);
+        /// <summary>Component by component.</summary>
+        public Vec3 Mul(Vec3 b) => new Vec3(x * b.x, y * b.y, z * b.z);
         public static Vec3 operator /(Vec3 a, float k) => new Vec3(a.x / k, a.y / k, a.z / k);
         public static bool operator ==(Vec3 a, Vec3 b) => a.x == b.x && a.y == b.y && a.z == b.z;
         public static bool operator !=(Vec3 a, Vec3 b) => !(a == b);

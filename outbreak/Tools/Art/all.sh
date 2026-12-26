@@ -1,0 +1,20 @@
+#!/bin/bash
+# Makes every picture and mesh of the game from nothing and puts them where Unity finds them.
+#   all.sh <work dir> [part ...]    parts: plans textures sheets rooms bake things bodies install (all of them if none is named)
+# Needs python3 with numpy scipy pillow numba scikit-image xatlas embreex pyfqmr (pip install -r requirements.txt) and the dotnet 8 SDK.
+set -e; cd "$(dirname "$0")"; W=$(realpath -m "$1"); shift; mkdir -p "$W"; R=../../Assets/OUTBREAK/Resources; PARTS=${*:-plans textures sheets rooms bake things bodies install}; LEVELS="site09 lobby training"
+want() { [[ " $PARTS " == *" $1 "* ]]; }
+if want plans; then (cd ../Sim/Cli && dotnet build --nologo -v q >/dev/null && for l in $LEVELS; do dotnet run --no-build -- export $l "$W/$l.json"; done); fi
+if want textures; then python3 textures.py "$W/tex" "$W/cache"; fi
+if want sheets; then python3 decals.py "$W/tex" $(for l in $LEVELS; do echo "$W/$l.json"; done); python3 sheets.py "$W/tex"; fi
+if want rooms; then for l in $LEVELS; do python3 facility.py build "$W/$l.json" "$W/tex" "$W/$l"; done; fi
+if want bake; then python3 bake.py "$W/site09" "$W/tex" "$W/site09/out" 18 2 2; for l in lobby training; do python3 bake.py "$W/$l" "$W/tex" "$W/$l/out" 20 1 2; done; fi
+if want things; then rm -rf "$W/things"; python3 things.py $(for l in $LEVELS; do echo "$W/$l.json"; done) "$W/tex" "$W/things"; python3 wear.py "$W/tex" "$W/things"; fi
+if want bodies; then for b in subject stalker howler brute spore; do python3 bodies.py "$W/bodies" $b & [ "$(jobs -r | wc -l)" -ge 2 ] && wait -n; done; wait; fi
+if want install; then
+  put() { mkdir -p "$(dirname "$2")"; cmp -s "$1" "$2" || cp "$1" "$2"; }
+  for l in $LEVELS; do for f in "$W/$l/out/rooms/"*.obmesh; do put "$f" "$R/Levels/$l/$(basename "$f" .obmesh).bytes"; done; put "$W/$l/out/probes.bytes" "$R/Levels/$l/probes.bytes"; put "$W/$l/out/info.json" "$R/Levels/$l/info.json"; for f in "$W/$l/out/"*.png; do put "$f" "$R/Levels/$l/$(basename "$f")"; done; done
+  for f in "$W/things/"*.obmesh; do put "$f" "$R/Things/$(basename "$f" .obmesh).bytes"; done
+  for f in "$W/bodies/"*.obfig; do put "$f" "$R/Bodies/$(basename "$f" .obfig).bytes"; done; for f in "$W/bodies/"*.png; do put "$f" "$R/Bodies/$(basename "$f")"; done
+  for f in env_albedo.jpg env_surface.jpg decals.png letters.png letters.txt puffs.png; do put "$W/tex/$f" "$R/Look/$f"; done; put "$W/tex/decals.json" "$R/Look/decals.json"; du -sh "$R"
+fi

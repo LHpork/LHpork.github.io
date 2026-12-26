@@ -1,0 +1,10 @@
+numpy
+scipy
+pillow
+numba
+scikit-image
+xatlas
+embreex
+pyfqmr
+# only for scene.py and view.py, which make preview pictures:
+bpy

@@ -19,6 +19,7 @@ static class Program
             case "bake": foreach (string id in new[] { "site09", "training" }) { using var f = File.Create(Path.Combine(args[1], id + ".bytes")); NavGraph g = NavGraph.Build(Levels.Get(id)); g.Save(f); Console.WriteLine($"{id}: {g.Count} nodes, {g.edges.Length} edges, {f.Length / 1024} KB"); } return 0;
             case "net": Net.Run(args); return 0;
             case "play": Play.Run(args); return 0;
+            case "film": Film.Run(args); return 0;
             default: Console.WriteLine("outbreak-cli export <level> <file.json>"); return 1;
         }
     }
