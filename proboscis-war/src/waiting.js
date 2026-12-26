@@ -1,9 +1,11 @@
-// The room between two battles: dark, with a sign that says where you are going, and a tank that is on its way there too. The headset
+// The room between two battles: dark, with a picture of where you are going and a bar that says how far you have come. The headset
 // may stop for a moment while a map is being made; in here nobody notices.
 import * as THREE from 'three';
 import { words, HOT, INK, DIM } from './ui.js';
 import { GAME } from './config.js';
-import { drawMap } from './menu.js';
+import { logo } from './menu.js';
+import { scene } from './gallery.js';
+import { STENCIL } from './textures.js';
 
 const W = 1024, H = 720, tips = ['Two hands on a long gun make it kick less.', 'The scoreboard of the war never goes back to zero.', 'A truck can bring half a team to the front, and they can start from it.', 'Anti-tank mines wait for wheels and tracks.', 'A Javelin turns after anything with an engine.', 'Hang your gun on your hip and climb with both hands.', 'A flashlight helps you see. It also helps others see you.', 'Wade, then pull the water back with both hands.', 'Your base mends vehicles that park in it.', 'You can climb towers, trees, nets and trench ladders.', 'Take supplies from a crate and you hit harder for twenty seconds.', 'Every battle ends. The war does not.'];
 export class Waiting {
@@ -14,9 +16,9 @@ export class Waiting {
   /** Where to: a map and a mode, or nothing for the start of the game. */
   open(line, map = null, title = GAME) { this.line = line; this.map = map; this.title = title; this.part = this.shown = 0; this.tip = tips[Math.floor(Math.random() * tips.length)]; this.fresh = true; this.#draw(); }
   #draw() {
-    const g = this.g; g.clearRect(0, 0, W, H); g.textBaseline = 'middle'; if (this.map) { g.save(); g.beginPath(); g.roundRect(162, 36, 700, 330, 26); g.clip(); drawMap(g, 162, 36, 700, 330, this.map); g.restore(); g.strokeStyle = '#6d7440'; g.lineWidth = 8; g.beginPath(); g.roundRect(162, 36, 700, 330, 26); g.stroke(); words(g, this.title, W / 2, 318, 62, HOT); } else { g.font = '10px sans-serif'; words(g, this.title, W / 2, 200, 116, HOT); words(g, 'THE WAR THAT NEVER ENDS', W / 2, 300, 40, INK); }
-    words(g, this.line, W / 2, 430, 48, INK); const x0 = 170, x1 = 854, y = 548, x = x0 + (x1 - x0) * Math.min(1, this.shown); g.strokeStyle = '#33381f'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke(); g.strokeStyle = '#8c9a3e'; g.beginPath(); g.moveTo(x0, y); g.lineTo(x, y); g.stroke();
-    g.save(); g.translate(x, y - 12); g.fillStyle = '#5d6a34'; g.beginPath(); g.roundRect(-46, -34, 92, 24, 8); g.fill(); g.beginPath(); g.roundRect(-24, -56, 48, 24, 9); g.fill(); g.fillRect(20, -49, 52, 8); g.fillStyle = '#23271a'; g.beginPath(); g.roundRect(-50, -18, 100, 22, 11); g.fill(); g.fillStyle = '#7d8566'; for (let i = 0; i < 4; i++) { g.save(); g.translate(-33 + i * 22, -7); g.rotate(this.t * 5); g.beginPath(); g.arc(0, 0, 8, 0, 7); g.fill(); g.fillStyle = '#23271a'; g.fillRect(-1.5, -7, 3, 14); g.fillStyle = '#7d8566'; g.restore(); } g.restore(); words(g, this.tip, W / 2, 640, 30, DIM); this.tex.needsUpdate = true;
+    const g = this.g, left = 62, big = (s, x, y, px, ink) => { g.font = STENCIL(px); g.textAlign = 'left'; g.fillStyle = ink; g.fillText(s.toUpperCase(), x, y); }; g.clearRect(0, 0, W, H); g.textBaseline = 'middle';
+    if (this.map) { scene(g, this.map.id, 0, 0, W, 520, { y: 0.55 }); const f = g.createLinearGradient(0, 120, 0, 520); f.addColorStop(0, 'rgba(11,13,7,0)'); f.addColorStop(1, 'rgba(11,13,7,1)'); g.fillStyle = f; g.fillRect(0, 100, W, 422); for (const [x0, x1] of [[0, 90], [W, W - 90]]) { const e = g.createLinearGradient(x0, 0, x1, 0); e.addColorStop(0, 'rgba(11,13,7,1)'); e.addColorStop(1, 'rgba(11,13,7,0)'); g.fillStyle = e; g.fillRect(Math.min(x0, x1), 0, 90, 522); } big(this.title, left, 415, 122, INK); words(g, this.line, left, 502, 46, HOT, 'left', 0); } else { logo(g, left, 180, W - left * 2, 'THE WAR THAT NEVER ENDS'); words(g, this.line, left, 502, 40, INK, 'left', 0); }
+    const y = 560, w = W - left * 2, k = Math.min(1, this.shown); g.fillStyle = '#23271b'; g.fillRect(left, y, w, 10); g.fillStyle = HOT; g.fillRect(left, y, w * k, 10); g.fillStyle = INK; g.fillRect(left + w * k - 3, y - 7, 6, 24); words(g, this.tip, left, 624, 34, DIM, 'left', 0); this.tex.needsUpdate = true;
   }
   /** Once a frame, instead of the world. pose: where the head is, or null on a screen. */
   frame(dt, pose) {

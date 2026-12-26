@@ -32,5 +32,5 @@ export const PAINTS = list(['standard', 'As it comes', 0, { c: null }], ['jungle
 export const DECALS = list(['none', 'Nothing', 0], ['star', 'Star', 0], ['nose', 'Big nose', 0], ['teeth', 'Shark teeth', 1], ['skull', 'Skull', 2], ['leaf', 'Leaf', 0], ['number', 'Number', 0], ['flames', 'Flames', 4]);
 const has = (l, id, or) => l.some((p) => p.id === id) ? id : or;
 /** { tank: { paint, decal }, ... } for whatever somebody sends us. */
-export const cleanGarage = (g, kinds = ['tank', 'humvee', 'jeep', 'truck', 'apc', 'heli']) => Object.fromEntries(kinds.map((k) => [k, { paint: has(PAINTS, g?.[k]?.paint, 'standard'), decal: has(DECALS, g?.[k]?.decal, 'none') }]));
+export const cleanGarage = (g, kinds = ['tank', 'humvee', 'jeep', 'truck', 'apc', 'heli', 'boat']) => Object.fromEntries(kinds.map((k) => [k, { paint: has(PAINTS, g?.[k]?.paint, 'standard'), decal: has(DECALS, g?.[k]?.decal, 'none') }]));
 export const paintOf = (id) => PAINTS.find((p) => p.id === id) || PAINTS[0];

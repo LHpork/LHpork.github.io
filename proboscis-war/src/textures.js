@@ -45,7 +45,9 @@ export function label(w, h, draw) {
   t.redraw = (...a) => { g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle'; draw(g, w, h, ...a); t.needsUpdate = true; };
   return t;
 }
-export const FONT = (px) => `${px}px "Lilita One", "Arial Rounded MT Bold", sans-serif`;
+/** The two faces of the game: a plain one off road signs for reading, and stencilled letters off a crate for names and headings. */
+export const FONT = (px) => `600 ${px * 1.13}px "Plain", "Arial Narrow", "Roboto Condensed", sans-serif`, STENCIL = (px) => `900 ${px * 1.12}px "Stencil", "Plain", Impact, sans-serif`;
+export const loadFonts = (base) => Promise.all([['Plain', 'plain', '600'], ['Stencil', 'stencil', '900']].map(async ([name, file, weight]) => document.fonts.add(await new FontFace(name, `url(${base}${file}.woff2)`, { weight }).load())));
 /** The worm money coin. */
 export function drawCoin(g, x, y, r) { g.save(); g.translate(x, y); g.fillStyle = '#8a5a12'; g.beginPath(); g.arc(0, r * 0.08, r, 0, 7); g.fill(); g.fillStyle = '#ffc23a'; g.beginPath(); g.arc(0, 0, r * 0.92, 0, 7); g.fill(); g.strokeStyle = '#a3322a'; g.lineCap = 'round'; g.lineWidth = r * 0.34; g.beginPath(); g.moveTo(-r * 0.42, r * 0.34); g.bezierCurveTo(-r * 0.5, -r * 0.5, 0, -r * 0.4, 0, 0); g.bezierCurveTo(0, r * 0.4, r * 0.5, r * 0.4, r * 0.4, -r * 0.36); g.stroke(); g.restore(); }
 /** A worm heart. The best things cost a few of these too. */
@@ -66,8 +68,8 @@ export function drawMic(g, x, y, r, off = false) {
 }
 const ICONS = { c: drawCoin, h: drawHeart, s: drawSpeaker, x: (g, x, y, r) => drawSpeaker(g, x, y, r, true), m: drawMic, n: (g, x, y, r) => drawMic(g, x, y, r, true) };
 /** One line of words with small pictures in it: {c} a coin, {h} a heart, {s} a loudspeaker, {x} one that is muted, {m} a microphone, {n} one that is off. Shrinks to fit into `most`. */
-export function rich(g, s, x, y, px, { ink = '#fff0dc', most = 1e9, align = 'center', edge = 0.16 } = {}) {
-  const bits = String(s).split(/(\{[chsxmn]\})/).filter(Boolean), icon = (b) => b.length === 3 && b[0] === '{' && ICONS[b[1]], wide = (k) => { g.font = FONT(k); return bits.reduce((n, b) => n + (icon(b) ? k * 1.02 : g.measureText(b).width), 0); }; let w = wide(px); if (w > most) { px *= most / w; w = wide(px); }
+export function rich(g, s, x, y, px, { ink = '#fff0dc', most = 1e9, align = 'center', edge = 0.16, font = FONT } = {}) {
+  const bits = String(s).split(/(\{[chsxmn]\})/).filter(Boolean), icon = (b) => b.length === 3 && b[0] === '{' && ICONS[b[1]], wide = (k) => { g.font = font(k); return bits.reduce((n, b) => n + (icon(b) ? k * 1.02 : g.measureText(b).width), 0); }; let w = wide(px); if (w > most) { px *= most / w; w = wide(px); }
   g.save(); g.textAlign = 'left'; g.lineJoin = 'round'; let at = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
   for (const b of bits) { if (icon(b)) { icon(b)(g, at + px * 0.48, y - px * 0.04, px * 0.43); at += px * 1.02; continue; } if (edge) { g.lineWidth = px * edge; g.strokeStyle = 'rgba(26,8,6,.9)'; g.strokeText(b, at, y); } g.fillStyle = ink; g.fillText(b, at, y); at += g.measureText(b).width; }
   g.restore(); return w;

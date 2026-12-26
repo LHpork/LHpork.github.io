@@ -68,7 +68,7 @@ Plain JavaScript modules, no build step. `src/main.js` is the page, `game.js` a 
 | Rules of a battle, without any graphics | `battle` `modes` `war` `warboard` `arsenal` `fleet` `bots` `driver` `nav` |
 | The world | `maps` `terrain` `structures` `flora` `solid` `sky` `surfaces` `textures` `battlefield` |
 | You | `player` `locomotion` `input` `cockpit` |
-| What it looks and sounds like | `monkey` `uniform` `wardrobe` `gunsmith` `garage` `carview` `fx` `lamps` `hud` `menu` `parade` `audio` `samples` |
+| What it looks and sounds like | `monkey` `uniform` `wardrobe` `gunsmith` `garage` `carview` `fx` `lamps` `hud` `menu` `ui` `gallery` `parade` `audio` `samples` |
 | Online | `lobby` `net` `wire` `voice` |
 
 **A new map** is one more entry in `src/maps.js`: its hills, roads, zones, plants, weather and what stands on it. **A new mode** starts in `src/modes.js`, **a new weapon** in `src/arsenal.js`, **a new event** in `EVENTS`. Which maps and modes take turns online is `ROUND` and `TURN` in `src/war.js`. Damage, rate of fire and weight of every gun stand next to each other in `src/arsenal.js`.
@@ -83,6 +83,7 @@ Plain JavaScript modules, no build step. `src/main.js` is the page, `game.js` a 
 
 - The monkey's body and fur, the lobby code and the voice code come from [Sworm](https://github.com/LHpork/Sworm), by the same creator.
 - Ground, building and plant scans are from [Poly Haven](https://polyhaven.com) (CC0). `tools/` shows which ones and how they were packed.
-- [three.js](https://threejs.org) and [PeerJS](https://peerjs.com) (both MIT), and the typeface Lilita One (SIL Open Font License). Their licences lie next to them.
+- [three.js](https://threejs.org) and [PeerJS](https://peerjs.com) (both MIT), and the typefaces Big Shoulders Stencil and Barlow Condensed (SIL Open Font License). Their licences lie next to them.
+- The pictures in the menu and the icon are photographs from the game itself. `node tools/pictures.mjs` takes them again after a map, a gun, a vehicle or a piece of clothing has changed.
 - Shots, explosions, rain, engines and some other sounds were made with [ElevenLabs](https://elevenlabs.io) sound effects and cut together by `tools/sounds.py`. The rest of the sounds, and the music, are made by the code itself.
 - So are vehicles, weapons, uniforms and buildings. The names of guns and vehicles belong to their makers, who have nothing to do with this game.
