@@ -99,6 +99,15 @@ namespace Outbreak.Tests
             Assert.Greater(Mean("LAB_A", n => n.mains), 0.35f); Assert.Less(Mean("T_W", n => n.mains), Mean("LAB_A", n => n.mains)); Assert.Less(Mean("LAB_A", n => n.emergency + n.always), Mean("LAB_A", n => n.mains) * 0.6f);
         }
 
+        /// <summary>The two smaller places have to keep the same rules as the big one.</summary>
+        [TestCase("lobby")] [TestCase("training")] public void Lobby_and_training_are_sound(string id)
+        {
+            LevelDef l = Levels.Get(id); CollisionWorld w = l.BuildWorld(); for (int i = 0; i < l.rooms.Count; i++) for (int j = i + 1; j < l.rooms.Count; j++) { Box a = l.rooms[i].box, b = l.rooms[j].box; const float g = 0.38f; Assert.IsTrue(a.max.x + g < b.min.x || b.max.x + g < a.min.x || a.max.z + g < b.min.z || b.max.z + g < a.min.z || a.max.y + g < b.min.y || b.max.y + g < a.min.y, l.rooms[i].name + " and " + l.rooms[j].name); }
+            foreach (Spot s in l.spots) if (s.kind == SpotKind.Survivor || s.kind == SpotKind.Alpha) Assert.IsTrue(w.Free(s.position, 0.2f), s.kind + " " + s.position); else if (s.kind == SpotKind.Item || s.kind == SpotKind.Equipment) Assert.IsTrue(w.Free(s.position, 0.02f), s.tag + " " + s.position);
+            NavGraph n = NavGraph.Build(l); var f = new PathFinder(n); f.Flood(n.Nearest(l.Spots(SpotKind.Survivor)[0].position), Small, 2000); var bad = new List<string>(); void Need(Vec3 p, string what) { int k = n.Nearest(p, 1.6f, 1, 2.6f); if (k < 0 || float.IsInfinity(f.CostTo(k))) bad.Add(what + " at " + p); }
+            foreach (Spot s in l.spots) if (s.kind != SpotKind.Spectate && l.rooms[s.room].name != "PEN") Need(s.position, s.kind + " " + s.tag); foreach (DeviceDef d in l.devices) if (d.kind != DeviceKind.Pane) Need(d.position, d.kind + " " + d.name); foreach (Room r in l.rooms) if (r.name != "PEN" && r.style != RoomStyle.Duct) Need(r.box.Center.WithY(r.box.min.y + 0.5f), "room " + r.name); Assert.AreEqual(0, bad.Count, string.Join("\n", bad));
+        }
+
         /// <summary>A monkey with a keyboard: swings its arms at random all over the real map and must never get into, or stuck in, anything.</summary>
         [Test] public void Random_players_never_get_into_the_walls_of_the_real_map()
         {

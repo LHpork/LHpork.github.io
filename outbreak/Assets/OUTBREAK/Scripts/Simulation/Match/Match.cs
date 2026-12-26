@@ -120,7 +120,7 @@ namespace Outbreak.Simulation
                     if (state.phaseTime <= 0) { state.phase = MatchPhase.Hunt; OpenChamber(); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase); if (rules.mode == GameMode.Hunt) BeginExtraction(true); }
                     break;
                 case MatchPhase.Hunt: case MatchPhase.Extraction:
-                    if (rules.mode == GameMode.Training) break;
+                    if (rules.mode == GameMode.Training) { StepTraining(dt); break; }
                     float before = state.clock; state.clock = Math.Max(0, state.clock - dt); foreach (int mark in new[] { 180, 60, 30, 10 }) if (before > mark && state.clock <= mark) Say(EventKind.TimeWarning, -1, -1, Vec3.Zero, mark);
                     if (state.phase == MatchPhase.Extraction) StepExtraction(dt);
                     if (state.clock <= 0) { foreach (Actor a in state.actors) if (a.used && a.Survivor && a.InPlay) { a.life = Life.Out; } Finish(); break; }

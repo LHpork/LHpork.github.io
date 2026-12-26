@@ -27,7 +27,7 @@ namespace Outbreak.Simulation
         {
             Now += dt; for (int t = 0; t < transports.Count; t++) { int k = t; transports[t].Poll((id, d, n) => Packet(k, id, d, n)); }
             gone.Clear(); foreach (Peer p in peers.Values) { if (Now - p.channel.LastHeard > (p.seat < 0 ? 4 : Protocol.Silence)) gone.Add(p.key); p.allowance = Math.Min(60, p.allowance + dt * 60); } foreach (int k in gone) Lose(peers[k]);
-            StepLobby(dt); if (Match != null) StepMatch(dt); if (lobbyChanged && (lobbyIn -= dt) <= 0) { lobbyChanged = false; lobbyIn = 0.1f; byte[] m = Protocol.Pack(Msg.Lobby, lobby.Io); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(m); }
+            StepLobby(dt); if (Match != null) StepMatch(dt); else if ((idleIn -= dt) <= 0) { idleIn = Math.Max(0, idleIn + 1 / 20f); IdlePoses(); } if (lobbyChanged && (lobbyIn -= dt) <= 0) { lobbyChanged = false; lobbyIn = 0.1f; byte[] m = Protocol.Pack(Msg.Lobby, lobby.Io); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(m); }
             foreach (Peer p in peers.Values) p.channel.Flush(Now, p.seat >= 0);
         }
 
@@ -71,9 +71,17 @@ namespace Outbreak.Simulation
             int n = 0; foreach (GameEvent e in events) if (e.audience < 0 || e.audience == p.seat) n++; if (n == 0) return; p.channel.Queue(Protocol.Pack(Msg.Events, w => { float t = Match.time; w.Float(ref t); w.Count(ref n); foreach (GameEvent e in events) if (e.audience < 0 || e.audience == p.seat) { GameEvent c = e; c.Io(w); } }));
         }
 
+        readonly Pose[] idle = new Pose[MatchState.Players]; readonly float[] idleAt = new float[MatchState.Players]; float idleIn;
+        /// <summary>Between matches people stand about in the lobby and want to see each other there too. Nothing hangs on it, so it is only passed on.</summary>
+        void IdlePoses()
+        {
+            scratch.Reset(); byte lobbyOnly = 0; scratch.Byte(ref lobbyOnly); uint t = (uint)(Now * 1000); scratch.UInt(ref t); int at = scratch.pos; byte n = 0; scratch.Byte(ref n); foreach (Seat s in lobby.seats) if (s.taken && s.connected && Now - idleAt[s.index] < 1) { byte i = (byte)s.index; scratch.Byte(ref i); idle[i].Io(scratch); n++; }
+            if (n < 2) return; scratch.data[at] = n; foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Loose((byte)Msg.Snapshot, scratch, Now);
+        }
+
         void Poses()
         {
-            scratch.Reset(); uint t = (uint)(Match.time * 1000); scratch.UInt(ref t); int at = scratch.pos; byte n = 0; scratch.Byte(ref n);
+            scratch.Reset(); byte playing = 1; scratch.Byte(ref playing); uint t = (uint)(Match.time * 1000); scratch.UInt(ref t); int at = scratch.pos; byte n = 0; scratch.Byte(ref n);
             foreach (Actor a in Match.Actors) { if (!a.InPlay) continue; byte i = (byte)a.index; scratch.Byte(ref i); a.pose.Io(scratch); n++; } scratch.data[at] = n; foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Loose((byte)Msg.Snapshot, scratch, Now);
         }
 
@@ -105,7 +113,7 @@ namespace Outbreak.Simulation
 
         void Loose(Peer p, byte kind, Wire w, ushort seq)
         {
-            if (kind != (byte)Msg.Pose || p.seat < 0 || Match == null) return; if (p.anyPose && (short)(seq - p.lastPose) <= 0) return; byte warp = 0; w.Byte(ref warp); var pose = new Pose(); pose.Io(w); if (w.Bad) return; p.lastPose = seq; p.anyPose = true; float dt = p.poseTime < 0 ? 0.05f : Now - p.poseTime; p.poseTime = Now; Actor a = Match.Actors[p.seat]; if (a.connected) Match.SetPose(p.seat, pose, warp, dt);
+            if (kind != (byte)Msg.Pose || p.seat < 0) return; if (p.anyPose && (short)(seq - p.lastPose) <= 0) return; byte warp = 0; w.Byte(ref warp); var pose = new Pose(); pose.Io(w); if (w.Bad) return; p.lastPose = seq; p.anyPose = true; float dt = p.poseTime < 0 ? 0.05f : Now - p.poseTime; p.poseTime = Now; if (Match == null) { if (pose.IsFinite && Math.Abs(pose.head.x) < 60 && Math.Abs(pose.head.y) < 30 && Math.Abs(pose.head.z) < 60) { idle[p.seat] = pose; idleAt[p.seat] = Now; } return; } Actor a = Match.Actors[p.seat]; if (a.connected) Match.SetPose(p.seat, pose, warp, dt);
         }
 
         void Message(Peer p, byte[] data)

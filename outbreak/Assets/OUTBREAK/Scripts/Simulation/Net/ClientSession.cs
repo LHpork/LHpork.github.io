@@ -45,10 +45,10 @@ namespace Outbreak.Simulation
             if (Link == LinkState.Connected)
             {
                 silentSince = now; if (outbox.Count > 0) { int n = Math.Min(outbox.Count, 24); channel.Queue(Protocol.Pack(Msg.Command, w => { w.Count(ref n); for (int i = 0; i < n; i++) outbox[i].Io(w); })); outbox.RemoveRange(0, n); }
-                if (State != null && warpKnown && (poseIn -= dt) <= 0) { poseIn = Math.Max(poseIn + Protocol.Tick, 0); scratch.Reset(); scratch.Byte(ref warp); Pose p = pose; p.Io(scratch); channel.Loose((byte)Msg.Pose, scratch, now); }
+                if ((State == null || warpKnown) && (poseIn -= dt) <= 0) { poseIn = Math.Max(poseIn + (State == null ? 1 / 20f : Protocol.Tick), 0); scratch.Reset(); scratch.Byte(ref warp); Pose p = pose; p.Io(scratch); channel.Loose((byte)Msg.Pose, scratch, now); }
                 if ((pingIn -= dt) <= 0) { pingIn = 2; Send(new Command { kind = CommandKind.Ping, target = -1, value = Rtt * 1000 }); }
             }
-            channel.Flush(now); if (State != null) Play(dt); if (lobbyFresh) { lobbyFresh = false; LobbyChanged?.Invoke(); }
+            channel.Flush(now); Play(dt); if (lobbyFresh) { lobbyFresh = false; LobbyChanged?.Invoke(); }
         }
         float pingIn;
 
@@ -73,12 +73,12 @@ namespace Outbreak.Simulation
         {
             Wire w = Wire.Reader(data); byte k = 0; w.Byte(ref k); switch ((Msg)k)
             {
-                case Msg.Welcome: int s = -1; w.Small(ref s); var l = new LobbyState(); l.Io(w); if (w.Bad || s < 0 || s >= l.seats.Length) return; Seat = s; Lobby = l; Code = l.code != "" ? l.code : Code; silentSince = now; if (l.phase != LobbyPhase.Playing && State != null) { State = null; MatchEnded?.Invoke(); } Become(LinkState.Connected); lobbyFresh = true; break;
+                case Msg.Welcome: int s = -1; w.Small(ref s); var l = new LobbyState(); l.Io(w); if (w.Bad || s < 0 || s >= l.seats.Length) return; Seat = s; Lobby = l; Code = l.code != "" ? l.code : Code; silentSince = now; if (l.phase != LobbyPhase.Playing && State != null) { State = null; Restart(0); MatchEnded?.Invoke(); } Become(LinkState.Connected); lobbyFresh = true; break;
                 case Msg.Refused: byte b = 0; w.Byte(ref b); Reason = (Refusal)b; if (Reason == Refusal.Closing) closing = true; Become(LinkState.Refused); break;
                 case Msg.Lobby: var next = new LobbyState(); next.Io(w); if (w.Bad) return; Lobby = next; lobbyFresh = true; break;
                 case Msg.Start: var rules = new MatchRules(); rules.Io(w); uint seed = 0; w.UInt(ref seed); float t = 0; w.Float(ref t); if (w.Bad) return; if (State != null && State.seed == seed && State.level == rules.level) { Restart(t); Here(seed); break; } Begin(rules, seed, t); Here(seed); MatchStarted?.Invoke(); break;
                 case Msg.Events: float at = 0; w.Float(ref at); int n = 0; w.Count(ref n); for (int i = 0; i < n && i < 400; i++) { var e = new GameEvent(); e.Io(w); if (w.Bad) return; if (e.actor == Seat || e.target == Seat || State == null) Happened?.Invoke(e); else later.Enqueue((at, e)); } break;
-                case Msg.Back: if (State != null) { while (later.Count > 0) Release(); State = null; MatchEnded?.Invoke(); } break;
+                case Msg.Back: if (State != null) { while (later.Count > 0) Release(); State = null; Restart(0); MatchEnded?.Invoke(); } break;
             }
         }
         /// <summary>The host said that it is leaving. Then nobody has to wait and see whether it comes back.</summary>
@@ -96,8 +96,9 @@ namespace Outbreak.Simulation
 
         void Loose(byte kind, Wire w, ushort seq)
         {
-            if (State == null) return; if (kind == (byte)Msg.Records)
+            if (kind == (byte)Msg.Records)
             {
+                if (State == null) return;
                 while (w.Left > 0 && !w.Bad)
                 {
                     byte a = 0, b = 0; w.Byte(ref a); w.Byte(ref b); int i = a | b << 8, n = 0; w.Count(ref n); if (w.Bad || n < 0 || n > w.Left || i >= order.Length) return; int at = w.pos; w.pos += n; if (orderSet[i] && (short)(seq - order[i]) <= 0) continue;
@@ -106,7 +107,7 @@ namespace Outbreak.Simulation
             }
             else if (kind == (byte)Msg.Snapshot)
             {
-                uint ms = 0; byte n = 0; w.UInt(ref ms); w.Byte(ref n); float t = ms * 0.001f; if (w.Bad || t <= newest) return; if (newest >= 0) { float gap = Math.Abs((now - heardAt) - (t - newest)); wobble += (Math.Min(gap, 0.3f) - wobble) * 0.06f; } newest = t; heardAt = now;
+                byte playing = 0; w.Byte(ref playing); if (playing != 0 != (State != null)) return; uint ms = 0; byte n = 0; w.UInt(ref ms); w.Byte(ref n); float t = ms * 0.001f; if (w.Bad || t <= newest) return; if (newest >= 0) { float gap = Math.Abs((now - heardAt) - (t - newest)); wobble += (Math.Min(gap, 0.3f) - wobble) * 0.06f; } newest = t; heardAt = now;
                 for (int k = 0; k < n; k++) { byte i = 0; w.Byte(ref i); var p = new Pose(); p.Io(w); if (w.Bad || i >= tracks.Length) return; tracks[i].Add(t, p); seen[i] = t; last[i] = p; }
             }
         }
@@ -124,12 +125,14 @@ namespace Outbreak.Simulation
         void Play(float dt)
         {
             if (newest < 0) return; float want = newest + (now - heardAt) - (0.055f + Math.Min(0.2f, wobble * 3)), off = want - PlayTime; PlayTime = Math.Abs(off) > 0.6f ? want : PlayTime + dt * Mathx.Clamp(1 + off * 1.5f, 0.85f, 1.15f);
-            foreach (Actor a in State.actors) if (a.index != Seat) a.pose = PoseOf(a.index); while (State != null && later.Count > 0 && later.Peek().at <= PlayTime + 0.01f) Release(); if (State == null) return;
+            if (State == null) return; foreach (Actor a in State.actors) if (a.index != Seat) a.pose = PoseOf(a.index); while (State != null && later.Count > 0 && later.Peek().at <= PlayTime + 0.01f) Release(); if (State == null) return;
             // counted down here between two reports, so that dials do not jump; if the host is silent, its time stands still
             if (now - heardAt > 0.6f) return;
             State.phaseTime = Math.Max(0, State.phaseTime - dt); if (State.phase == MatchPhase.Hunt || State.phase == MatchPhase.Extraction) { State.clock = Math.Max(0, State.clock - dt); State.callTimer = Math.Max(0, State.callTimer - dt); }
         }
 
+        /// <summary>In the lobby: whether anything has been heard lately about where this seat stands.</summary>
+        public bool Here(int seat) => seen[seat] > 0 && newest - seen[seat] < 1.5f;
         /// <summary>Where somebody is at the moment that is shown. If nothing newer has come, the body goes on for a blink and then stops.</summary>
         public Pose PoseOf(int actor)
         {

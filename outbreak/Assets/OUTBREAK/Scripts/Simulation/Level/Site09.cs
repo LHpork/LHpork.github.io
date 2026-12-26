@@ -333,7 +333,7 @@ namespace Outbreak.Simulation
             b.Light(LightKind.Lamp, "LIFT", 0, 4.3f, -41.6f, LevelBuilder.Amber, 40, 9, Circuit.Always); b.Light(LightKind.Lamp, "CAPSULE", -23.6f, 3.4f, -28, LevelBuilder.Amber, 26, 8, Circuit.Always); b.Prop("CAPSULE", "bench", -26.4f, -28, 90); b.Prop("LIFT", "crate", -2.6f, -44, 10);
         }
 
-        static readonly Vec3 LeverSize = new Vec3(0.14f, 0.22f, 0.1f), ValveSize = new Vec3(0.24f, 0.24f, 0.08f), ButtonSize = new Vec3(0.09f, 0.09f, 0.05f), CrankSize = new Vec3(0.22f, 0.22f, 0.12f), PadSize = new Vec3(0.17f, 0.22f, 0.05f), ReaderSize = new Vec3(0.09f, 0.15f, 0.05f), SocketSize = new Vec3(0.17f, 0.17f, 0.17f), ScreenSize = new Vec3(0.42f, 0.28f, 0.05f);
+        internal static readonly Vec3 LeverSize = new Vec3(0.14f, 0.22f, 0.1f), ValveSize = new Vec3(0.24f, 0.24f, 0.08f), ButtonSize = new Vec3(0.09f, 0.09f, 0.05f), CrankSize = new Vec3(0.22f, 0.22f, 0.12f), PadSize = new Vec3(0.17f, 0.22f, 0.05f), ReaderSize = new Vec3(0.09f, 0.15f, 0.05f), SocketSize = new Vec3(0.17f, 0.17f, 0.17f), ScreenSize = new Vec3(0.42f, 0.28f, 0.05f);
 
         /// <summary>Everything one can pull, turn, press or plug something into.</summary>
         static void Machines(LevelBuilder b)

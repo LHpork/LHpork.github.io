@@ -81,6 +81,11 @@ namespace Outbreak.Tests
             p.all[4].Client.Kick(0); p.Run(1); Assert.AreEqual(SessionStatus.Online, p.all[0].Status, "Only the host can do that"); GameSession nowhere = p.Add(GameSession.Join(p.net.Open(), "mem:77", "", new Identity())); p.Run(10); StringAssert.Contains("Could not reach", nowhere.Ended);
         }
 
+        [Test] public void In_the_lobby_people_see_each_other_move()
+        {
+            var p = new Party(3); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.at[1] = new Vec3(3, 1, -2); p.Run(1); int one = p.all[1].Client.Seat; foreach (int k in new[] { 0, 2 }) { Assert.IsTrue(p.all[k].Client.Here(one)); Assert.Less(Vec3.Distance(p.all[k].Client.PoseOf(one).head, new Vec3(3, 1, -2)), 0.5f); } p.Kill(1); p.Run(2.6f); Assert.IsFalse(p.all[2].Client.Here(one));
+        }
+
         [Test] public void The_lobby_votes_and_counts_down()
         {
             var p = new Party(4, isPublic: true); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.all[1].Client.Vote(2); p.all[2].Client.Vote(2); p.all[3].Client.Vote(1); foreach (GameSession s in p.all.Skip(1)) s.Client.SetReady(true); p.Run(2); Assert.AreEqual(LobbyPhase.Gathering, p.all[1].Client.Lobby.phase); p.all[0].Client.SetReady(true); p.Run(1); Assert.AreEqual(LobbyPhase.Countdown, p.all[1].Client.Lobby.phase); p.all[2].Client.SetReady(false); p.Run(1); Assert.AreEqual(LobbyPhase.Gathering, p.all[1].Client.Lobby.phase); p.Start(); Assert.AreEqual(GameMode.Blackout, p.all[3].Client.Rules.mode);
