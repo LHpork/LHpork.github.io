@@ -46,12 +46,12 @@ export class Monkey {
   /**
    * World-space head and hand poses in; everything between is solved here. fingers: per hand [thumb, index, the rest], 0 open to 1 closed.
    * holds: per hand null, or { id, p, q, fore, slide }: where the weapon really is, whether this is the hand at its far end, and how far that end has slid back; or { id: 'worm', p, r, axis }.
-   * world: what empty hands can lean on. eye: where you are looking from, so that others can look you in the face. elbow: which way it bends.
+   * world: what empty hands can lean on. eye: where you are looking from, so that others can look you in the face. yaw: which way the chest faces, if somebody else has worked that out. elbow: which way it bends.
    */
-  update(headPos, headQuat, handPos, handQuat, fingers, dt, { holds = NONE, world = null, eye = null, elbow = ELBOW } = {}) {
+  update(headPos, headQuat, handPos, handQuat, fingers, dt, { holds = NONE, world = null, eye = null, elbow = ELBOW, yaw = null } = {}) {
     this.head.position.copy(headPos); this.head.quaternion.copy(headQuat); this.clock += dt; if (this.tag) { this.tag.position.copy(headPos).y += 0.33; this.sign.position.copy(this.tag.position); }
     v.set(0, 0, -1).applyQuaternion(headQuat); if (Math.hypot(v.x, v.z) < 0.25) v.set(0, v.y > 0 ? -1 : 1, 0).applyQuaternion(headQuat);
-    const want = Math.atan2(-v.x, -v.z); if (this.yaw === null) this.yaw = want; let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 9);
+    const want = yaw ?? Math.atan2(-v.x, -v.z); if (this.yaw === null || yaw !== null) this.yaw = want; let dy = want - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); this.yaw += dy * Math.min(1, dt * 9);
     this.last ??= headPos.clone(); w.copy(this.last).sub(headPos).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 8); this.last.copy(headPos); this.jolt = (this.jolt || V()).copy(w).sub(this.speed).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 40); this.speed.copy(w); this.sway.lerp(w, Math.min(1, dt * 6));
     for (const i of [0, 1]) this.arms[i].hand.position.copy(handPos[i]); if (!REST.ready) return; const B = this.bones.boneMatrices; this.bones.moved = true;
     this.#trunk(B, headPos, headQuat, dt, eye); for (const i of [0, 1]) this.#arm(B, i, handPos[i], handQuat[i], fingers[i], dt, holds[i], world, elbow);

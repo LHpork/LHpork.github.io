@@ -5,7 +5,7 @@ import { Monkey } from './monkey.js';
 import { geometry } from './ape.js';
 import { BONES } from './limbs.js';
 import { hatGeometry, vestGeometry } from './wardrobe.js';
-import { Gun } from './gunsmith.js';
+import { Gun, gunShape, worn, thingShape, gunMaterial } from './gunsmith.js';
 import { solidMaterial, PLAIN } from './surfaces.js';
 import { spec } from './arsenal.js';
 import { controlsOf, holdOn } from './cockpit.js';
@@ -92,15 +92,17 @@ export class SoldierView {
     this.tags.end(); this.crowd.forEach((l, t) => l.forEach((C, r) => { C.count = min(34, n[t][r]); C.visible = C.count > 0; C.instanceMatrix.needsUpdate = true; }));
   }
   /** A player's body, as their headset sent it. */
-  copy(s, P) { const R = s.pose; P.head.copy(R.head); P.headQuat.copy(R.headQuat); P.gunHand = R.gunHand; P.steady = R.steady; (P.grabs ??= [-1, -1])[0] = R.grabs[0]; P.grabs[1] = R.grabs[1]; for (const i of [0, 1]) { P.hands[i].copy(R.hands[i]); P.quats[i].copy(R.quats[i]); for (const k of [0, 1, 2]) P.fingers[i][k] = R.fingers[i][k]; } P.gun.on = R.gun.on; P.gun.p.copy(R.gun.p); P.gun.q.copy(R.gun.q); P.thing = R.thing || null; grasp(s, P); }
+  copy(s, P) { const R = s.pose; P.head.copy(R.head); P.headQuat.copy(R.headQuat); P.gunHand = R.gunHand; P.steady = R.steady; (P.grabs ??= [-1, -1])[0] = R.grabs[0]; P.grabs[1] = R.grabs[1]; for (const i of [0, 1]) { P.hands[i].copy(R.hands[i]); P.quats[i].copy(R.quats[i]); for (const k of [0, 1, 2]) P.fingers[i][k] = R.fingers[i][k]; } P.gun.on = R.gun.on; P.gun.p.copy(R.gun.p); P.gun.q.copy(R.gun.q); P.thing = R.thing || null; P.thingHand = R.thingHand; grasp(s, P); }
   show(s, P, dt, eye, battle, talking) {
-    let A = P.avatar; if (!A) { A = this.pool.find((x) => !x.s); if (!A) { A = { monkey: new Monkey({}, { team: 0 }), gun: new Gun('m4'), s: null }; this.pool.push(A); this.group.add(A.monkey.group, A.gun.group); for (const o of [A.monkey.skin, A.monkey.vest, A.monkey.hat, A.gun.body]) o.castShadow = true; } A.s = s; A.P = P; P.avatar = A; A.monkey.group.visible = true; A.fresh = true; }
+    let A = P.avatar; if (!A) { A = this.pool.find((x) => !x.s); if (!A) { A = { monkey: new Monkey({}, { team: 0 }), gun: new Gun('m4'), spare: new THREE.Mesh(undefined, gunMaterial()), thing: new THREE.Mesh(undefined, gunMaterial()), s: null }; A.spare.visible = A.thing.visible = false; this.pool.push(A); this.group.add(A.monkey.group, A.gun.group, A.spare, A.thing); for (const o of [A.monkey.skin, A.monkey.vest, A.monkey.hat, A.gun.body]) o.castShadow = true; } A.s = s; A.P = P; P.avatar = A; A.monkey.group.visible = true; A.fresh = true; }
     const M = A.monkey, look = s.look || (s.own ??= someLook(s.id * 7 + battle.id)), key = JSON.stringify(look); if (A.key !== key) { A.key = key; M.setLook(look); } M.setTeam(s.team); M.detail(P.far < 4.5 ? 0 : P.far < 13 ? 1 : 2); M.fur.visible = P.far < 20; M.face.visible = M.look.face !== 'none' && P.far < 22; if (A.fresh) { A.fresh = false; M.yaw = null; M.last = null; for (const x of M.arms) x.kind = 'none'; }
-    if (talking) M.speak(talking(s.id)); M.update(P.head, P.headQuat, P.hands, P.quats, P.fingers, dt, { holds: P.holds, world: P.far < 8 ? battle.world : null, eye }); const G = A.gun; G.group.visible = P.gun.on || s.alive && !s.seat; if (!P.gun.on && G.group.visible) { G.set(s.weapon); a.set(0, 0, -1).applyQuaternion(P.headQuat); P.side = P.side === undefined ? Math.atan2(-a.x, -a.z) : P.side + Math.atan2(sin(Math.atan2(-a.x, -a.z) - P.side), cos(Math.atan2(-a.x, -a.z) - P.side)) * min(1, dt * 6); G.hang(P.head, P.side, P.gunHand === 0 ? -1 : 1); G.update(dt); } if (P.gun.on) { G.set(s.weapon); G.group.position.copy(P.gun.p); G.group.quaternion.copy(P.gun.q); if (s.shot) { s.shot = false; G.fired(); s.kick = 1; } G.update(dt); }
+    if (talking) M.speak(talking(s.id)); M.update(P.head, P.headQuat, P.hands, P.quats, P.fingers, dt, { holds: P.holds, world: P.far < 8 ? battle.world : null, eye }); const G = A.gun; G.group.visible = P.gun.on || s.alive && !s.seat; if (!P.gun.on && G.group.visible) { G.set(s.weapon); G.hang(P.head, M.yaw, P.gunHand === 0 ? -1 : 1); G.update(dt); } if (P.gun.on) { G.set(s.weapon); G.group.position.copy(P.gun.p); G.group.quaternion.copy(P.gun.q); if (s.shot) { s.shot = false; G.fired(); s.kick = 1; } G.update(dt); }
+    // the gun that is not in use hangs where it belongs, and whatever is in the other hand is to be seen as well
+    const L = s.loadout, other = L && (s.weapon === L.primary ? L.pistol : L.primary), S = A.spare, T = A.thing; S.visible = !!other && s.alive && !s.seat && P.far < 22; if (S.visible) { S.geometry = gunShape(other).whole; worn(other, S, P.head, M.yaw, P.gunHand === 0 ? -1 : 1); } T.visible = !!P.thing && s.alive; if (T.visible) { const h = P.thingHand ?? 1 - P.gunHand; T.geometry = thingShape(P.thing); T.quaternion.copy(P.quats[h]); T.position.set(0, 0, -0.05).applyQuaternion(P.quats[h]).add(P.hands[h]); }
   }
   /** Where the muzzle of a soldier's gun is just now, for flashes. Null if it is not drawn whole. */
   mouth(s, out) { const A = this.poses.get(s.id)?.avatar; return A?.gun.group.visible ? A.gun.mouth(out) : null; }
-  release(A) { if (A.P) A.P.avatar = null; A.s = A.P = null; A.monkey.group.visible = false; A.gun.group.visible = false; }
+  release(A) { if (A.P) A.P.avatar = null; A.s = A.P = null; A.monkey.group.visible = A.gun.group.visible = A.spare.visible = A.thing.visible = false; }
   clear() { for (const A of this.pool) this.release(A); this.poses.clear(); for (const l of this.crowd) for (const C of l) C.count = 0; this.tags.names.clear(); this.tags.begin(); this.tags.end(); }
   dispose() { this.clear(); for (const A of this.pool) A.monkey.dispose(); this.group.removeFromParent(); }
 }

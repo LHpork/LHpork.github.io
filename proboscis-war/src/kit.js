@@ -63,7 +63,7 @@ export class Kit {
     const tris = THREE.ShapeUtils.triangulateShape(outline.map(([z, y]) => new THREE.Vector2(z, y)), []);
     for (const [ring, s] of [[L, -1], [R, 1]]) { const f = this.count, N = V(s, 0, 0); ring.forEach((p) => this.vert(p, N, p.z * tile, p.y * tile, t)); for (const [i, j, k] of tris) { const A = outline[i], B = outline[j], C = outline[k], area = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); if ((area > 0) === (s < 0)) this.idx.push(f + i, f + j, f + k); else this.idx.push(f + i, f + k, f + j); } }
     const area = outline.reduce((s, p, i) => { const r = outline[(i + 1) % m]; return s + p[0] * r[1] - r[0] * p[1]; }, 0);
-    for (let i = 0; i < m; i++) { const j = (i + 1) % m, dz = outline[j][0] - outline[i][0], dy = outline[j][1] - outline[i][1]; if (area > 0) this.quad(R[i], L[i], L[j], R[j], { layer, color, tile }); else this.quad(L[i], R[i], R[j], L[j], { layer, color, tile }); void dz; void dy; }
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m, dz = outline[j][0] - outline[i][0], dy = outline[j][1] - outline[i][1]; if (area > 0) this.quad(L[i], R[i], R[j], L[j], { layer, color, tile }); else this.quad(R[i], L[i], L[j], R[j], { layer, color, tile }); void dz; void dy; }
     if (solid && this.world) { const zs = outline.map((p) => p[0]), ys = outline.map((p) => p[1]), z0 = Math.min(...zs), z1 = Math.max(...zs), y0 = Math.min(...ys), y1 = Math.max(...ys); this.solidBox(x, (y0 + y1) / 2, (z0 + z1) / 2, width, y1 - y0, z1 - z0); } return this;
   }
   /** Any solid with flat sides from its points: rocks, wedges, roofs. */

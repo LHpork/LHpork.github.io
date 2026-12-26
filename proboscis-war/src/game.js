@@ -69,7 +69,7 @@ export class Game {
 
   /** Once a frame. live: do our hands belong to the battle, or to a menu? */
   update(dt, t, source, input, view, live) {
-    const B = this.battle; if (!B) return; this.link?.glide(dt); B.tick(dt); this.army.tick(dt); const s = B.me; if (s) { s.pose = this.player.pose; this.player.update(dt, source, input, live); if (this.player.crashed) this.player.crashed = 0; } else if (B.get(this.slot)) { B.me = B.get(this.slot); }
+    const B = this.battle; if (!B) return; this.link?.glide(dt); B.tick(dt); this.link?.board?.(); this.army.tick(dt); const s = B.me; if (s) { s.pose = this.player.pose; this.player.update(dt, source, input, live); if (this.player.crashed) this.player.crashed = 0; } else if (B.get(this.slot)) { B.me = B.get(this.slot); }
     if (this.host) { if (B.over && B.over <= 0.011 && this.phase === 'battle') { const r = { left: BREAK, o: after(this.orders), winner: B.winner }; this.resting(r); this.link?.pass({ t: 'rest', ...r }); } if (this.rest && (this.rest.left -= dt) <= 0) { const { o } = this.rest; this.link?.pass({ t: 'next', o }); this.next(o); } } else if (this.rest) this.rest.left = Math.max(0, this.rest.left - dt);
     if (B.quiet && !this.rest && !B.over && (this.alone -= dt) < 0) { const hint = this.link?.hint?.(); this.alone = 28; if (hint) this.hud.toast(hint, { t: 7, ink: '#ffe08a' }); }
   }

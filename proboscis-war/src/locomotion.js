@@ -30,7 +30,7 @@ export class Locomotion {
     this.rig = new Vector3(); this.yaw = 0; this.vel = new Vector3(); this.head = new Vector3();
     this.headLocal = new Vector3(0, 1.6, 0); this.prevHead = this.headLocal.clone(); this.goalHead = this.headLocal.clone();
     this.hands = [new Hand(), new Hand()];
-    this.trail = []; this.grounded = false; this.onEvent = () => {}; this.gravity = 1; this.walk = null; this.pace = 1; this.swim = new Vector3(); this.ahead = new Vector3(0, 0, -1); this.wet = 0; this.mayGrab = () => true;
+    this.trail = []; this.grounded = false; this.onEvent = () => {}; this.gravity = 1; this.walk = null; this.pace = 1; this.swim = new Vector3(); this.ahead = new Vector3(0, 0, -1); this.wet = 0; this.mayGrab = () => true; this.through = () => null; this.down = new Vector3(0, -1, 0);
   }
   toWorld(local, out) { return out.copy(local).applyAxisAngle(UP, this.yaw).add(this.rig); }
   #headWorld(out) { return this.toWorld(this.headLocal, out); }
@@ -77,7 +77,7 @@ export class Locomotion {
 
   #step(dt) {
     const { world, vel, rig } = this, T = TUNING, start = v4.copy(rig);
-    vel.y -= T.gravity * this.gravity * dt;
+    vel.addScaledVector(this.down, T.gravity * this.gravity * dt);       // straight down, or down through the floor of what carries us
     vel.multiplyScalar(1 - T.airDrag * dt);
     this.#swim(dt); if (this.walk) this.#stroll(dt);
     if (vel.length() > T.terminal) vel.setLength(T.terminal);
@@ -91,7 +91,8 @@ export class Locomotion {
       if (h.grip && !h.holding && !h.blockGrip) this.#tryGrab(h);
       if (h.holding && !h.grip) { h.holding = false; this.onEvent('release', h); }
       if (h.holding) { h.fix.copy(h.anchor).sub(h.target); held++; contacts++; continue; }
-      const surface = world.sweep(h.pos, h.target, T.handRadius, v2);
+      world.ignore = h.past = this.through(h);              // a hand on its way to a seat goes past the side of the car, and does not push us off it
+      const surface = world.sweep(h.pos, h.target, T.handRadius, v2); world.ignore = null;
       if (!surface) continue;
       h.touching = true; contacts++;
       if (surface.mat.slick) {  // world edge: you can shove off it but never climb it
@@ -126,9 +127,10 @@ export class Locomotion {
         h.pos.copy(h.anchor);
         if (h.target.distanceTo(h.anchor) > T.unstick) { h.holding = false; h.blockGrip = true; this.onEvent('release', h); this.#placeHand(h); }
       } else {
-        v2.copy(h.pos);
+        v2.copy(h.pos); world.ignore = h.past;
         world.sweep(v2, h.target, T.handRadius, h.pos);
         if (h.target.distanceTo(h.pos) > T.unstick || world.pushOut(h.pos, T.handRadius) && world.dist(h.pos.x, h.pos.y, h.pos.z) < T.handRadius * 0.7) { this.#placeHand(h); h.touching = false; }   // out of reach, or pinched in a crack
+        world.ignore = null;
       }
     }
 

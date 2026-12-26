@@ -122,12 +122,13 @@ const THINGS = {
   mine: (b) => { b.turn([0, -0.024, 0], UP, [[0.09, 0], [0.105, 0.01], [0.105, 0.03], [0.092, 0.042], [0.05, 0.044], [0.05, 0.05], [0, 0.05]], { ...OLIVE, sides: 20 }); b.tube([0, 0.024, 0], [0, 0.032, 0], 0.03, 0.028, { ...STEEL, sides: 12 }); b.box(0, 0.034, 0, 0.034, 0.006, 0.01, BLACK); b.tube([0.1, -0.004, 0.02], [0.1, -0.004, -0.02], 0.003, 0.003, { ...GREY, sides: 6 }); },
 };
 /** Where a gun hangs that is not in the hand: at the hip, seen from the eyes. */
-export const SIDE = new THREE.Vector3(0.27, -0.5, 0.03);
 const HIGH = new THREE.Vector3(0, 1, 0), tip = new THREE.Quaternion(), lie = new THREE.Euler(0, 0, 0, 'YXZ');
 const ready = new Map(), V = (p) => new THREE.Vector3(...p);
-/** { body, moving, cell, muzzle, at (where the cell sits), sight, slide, ... } */
+/** Where a gun is worn: a pistol in its holster at the right side, muzzle down; the big one across the chest, muzzle low on the left. o: what to place; side: 1 for the right-handed, -1 for the left-handed. */
+export function worn(id, o, head, facing, side) { const W = WEAPONS[id], pistol = W.kind === 'pistol'; o.quaternion.setFromAxisAngle(HIGH, facing); if (pistol) { o.position.set(0.235 * side, -0.46, 0.02); o.quaternion.multiply(tip.setFromEuler(lie.set(-1.45, 0, 0))); } else { const big = W.kind === 'launcher' && id !== 'm79'; o.position.set((big ? 0.1 : 0.13) * side, -0.31, -0.2); o.quaternion.multiply(tip.setFromEuler(lie.set(big ? -0.8 : -0.62, side * PI / 2, 0))); } o.position.applyAxisAngle(HIGH, facing).add(head); }
+/** { body, moving, cell, muzzle, at (where the cell sits), rack (where a hand pulls the bolt or the slide), sight, slide, ... } */
 export function gunShape(id) {
-  let s = ready.get(id); if (s) return s; const b = new Kit(), m = new Kit(), c = new Kit(), o = GUNS[id](b, m, c), all = new Kit(); all.add(b); all.add(m); all.in(...o.cell, 0, () => all.add(c), o.tilt || 0); s = { ...o, body: b.geometry(), moving: m.geometry(), cell: c.geometry(), whole: all.geometry(), muzzle: V(o.muzzle), at: V(o.cell), tilt: o.tilt || 0 }; ready.set(id, s); return s;
+  let s = ready.get(id); if (s) return s; const b = new Kit(), m = new Kit(), c = new Kit(), o = GUNS[id](b, m, c), all = new Kit(); all.add(b); all.add(m); all.in(...o.cell, 0, () => all.add(c), o.tilt || 0); s = { ...o, body: b.geometry(), moving: m.geometry(), cell: c.geometry(), whole: all.geometry(), muzzle: V(o.muzzle), at: V(o.cell), tilt: o.tilt || 0 }; const box = s.moving.index.count ? new THREE.Box3().setFromBufferAttribute(s.moving.attributes.position) : null; s.rack = box ? box.getCenter(new THREE.Vector3()) : s.at.clone(); ready.set(id, s); return s;
 }
 export function thingShape(id) { let s = ready.get(id); if (!s) { const b = new Kit(); THINGS[id](b); ready.set(id, s = b.geometry()); } return s; }
 let coat = null;
@@ -141,8 +142,8 @@ export class Gun {
   /** pump: 0 to 1, how far the hand has pulled it back. */
   update(dt, { pump = 0 } = {}) { this.kick = Math.max(0, this.kick - dt * 9); const s = this.shape; this.moving.position.z = s.slide * Math.max(pump, s.pump || this.spec.bolt ? 0 : this.kick); }
   fired() { this.kick = 1; }
-  /** Hangs it at the side of whoever does not hold it: muzzle down, a long one slanting forward along the leg. head, facing: of the body; side: 1 is right. */
-  hang(head, facing, side) { const long = this.spec.kind !== 'pistol', g = this.group; g.position.set(SIDE.x * side, SIDE.y - (long ? 0.02 : 0), SIDE.z + (long ? 0.05 : 0)).applyAxisAngle(HIGH, facing).add(head); g.quaternion.setFromAxisAngle(HIGH, facing).multiply(tip.setFromEuler(lie.set(long ? -0.86 : -1.35, long ? -0.12 * side : 0, long ? 0.1 * side : 0))); }
+  /** Hangs it on whoever does not hold it: see worn(). */
+  hang(head, facing, side) { worn(this.id, this.group, head, facing, side); }
   /** Where the bullet leaves it, in the world. */
   mouth(out) { return out.copy(this.shape.muzzle).applyQuaternion(this.group.quaternion).add(this.group.position); }
 }
