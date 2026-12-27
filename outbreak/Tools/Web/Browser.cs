@@ -1,0 +1,134 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Runtime.InteropServices.JavaScript;
+using System.Text;
+using Outbreak.Simulation;
+
+namespace Outbreak.Web
+{
+    /// <summary>
+    /// The whole game inside a browser: the same Outbreak.Simulation that Unity runs, compiled to WebAssembly. Once a frame the page writes what the
+    /// player did into one piece of memory and finds in another what is to be drawn, heard and felt. play/src/core.js knows the same layout.
+    /// </summary>
+    public static unsafe partial class Browser
+    {
+        const int Words = 1 << 20, Bytes = 1 << 20; static readonly float* o = (float*)NativeMemory.AllocZeroed(Words * 4), i = (float*)NativeMemory.AllocZeroed(1 << 16); static readonly byte* mailIn = (byte*)NativeMemory.AllocZeroed(Bytes), mailOut = (byte*)NativeMemory.AllocZeroed(Bytes); static int n, mailed;
+        static readonly Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(); static readonly Dictionary<string, int> numbers = new Dictionary<string, int>(); static readonly List<string> names = new List<string>();
+        static Game game; static Stage stage; static WebOnline online; static readonly DeskRig desk = new DeskRig(); static GCHandle puffs; static readonly Dictionary<Panel, int> sent = new Dictionary<Panel, int>(); static readonly double[] phases = new double[MatchState.Players]; static readonly float[] pcm = new float[8192]; static string level = "", failed = ""; const string Folder = "/outbreak";
+
+        static void Main() { }
+
+        // ---- before it starts
+
+        [JSExport] internal static int Address(int which) => (int)(which == 0 ? o : which == 1 ? i : which == 2 ? (float*)mailIn : (float*)mailOut);
+        [JSExport] internal static void Put(string name, byte[] data) => files[name] = data;
+        [JSExport] internal static void Nav(string id, byte[] data) { using (var m = new MemoryStream(data)) MatchWorld.Provide(id, NavGraph.Load(m)); }
+        /// <summary>Works a place out before it is needed. It takes a moment.</summary>
+        [JSExport] internal static void Prepare(string id) => game.Prepare(id);
+        static string Words_(string name) => Encoding.UTF8.GetString(files[name]);
+
+        [JSExport] internal static void Start()
+        {
+            Directory.CreateDirectory(Folder); foreach (string f in new[] { "profile.sav", "settings.sav" }) if (files.Remove(f, out byte[] d)) File.WriteAllBytes(Path.Combine(Folder, f), d);
+            var bones = new Dictionary<Creature, Bone[]>(); string[] bodies = { "subject", "stalker", "howler", "brute", "spore" }; for (int k = 0; k < 5; k++) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
+            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
+        }
+
+        /// <summary>The page has fetched what belongs to a place.</summary>
+        [JSExport] internal static void Entered(string id) { if (id != level) return; stage.Enter(id, ProbeFile.Read(files["probes"]), LevelInfo.Parse(Words_("info"))); files.Remove("probes"); game.loading = false; }
+        [JSExport] internal static string Name(int number) => names[number];
+        static int Number(string name) { if (!numbers.TryGetValue(name, out int k)) { numbers[name] = k = names.Count; names.Add(name); } return k; }
+
+        /// <summary>What the page has to know of a place: its rooms, and the things that will stand in it.</summary>
+        [JSExport] internal static string Place(string id)
+        {
+            LevelDef l = Levels.Get(id); var s = new StringBuilder("{\"rooms\":["); string V(Vec3 v) => FormattableString.Invariant($"[{v.x:R},{v.y:R},{v.z:R}]"); for (int k = 0; k < l.rooms.Count; k++) { Room r = l.rooms[k]; s.Append(k > 0 ? "," : "").Append("{\"name\":\"" + r.name + "\",\"min\":" + V(r.box.min) + ",\"max\":" + V(r.box.max) + "}"); }
+            var things = new SortedSet<string>(StringComparer.Ordinal) { "ventcover", "cabinet", "lever", "valve", "crank", "button", "holdpad", "reader", "socket" }; foreach (DeviceDef d in l.devices) foreach (string k in d.kind switch { DeviceKind.Door => new[] { "door", "torn" }, DeviceKind.Shutter => new[] { "shutter", "torn" }, DeviceKind.BlastDoor => new[] { "blast" }, DeviceKind.Pane => new[] { "pane", "shards" }, DeviceKind.GrowthNode => new[] { "membrane" }, DeviceKind.Platform => new[] { "raft" }, _ => Array.Empty<string>() }) things.Add(ThingShow.Leaf(k, d.half));
+            return s.Append("],\"things\":[\"" + string.Join("\",\"", things) + "\"]}").ToString();
+        }
+
+        [JSExport] internal static void Play(string what) { if (what == "training") game.Train(); else game.Solo((GameMode)Enum.Parse(typeof(GameMode), what, true)); }
+        /// <summary>What a test does without hands: the same calls the terminals make.</summary>
+        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; } }
+        [JSExport] internal static void Restart() => game.body.arms.Restart();
+        [JSExport] internal static void Pause(bool on) => game.Pause(on);
+        [JSExport] internal static string Me() => game.profile.name;
+        [JSExport] internal static string Failed() { string f = failed; failed = ""; return f; }
+        /// <summary>What a test wants to know.</summary>
+        [JSExport] internal static string Now()
+        {
+            MatchState s = game.State; Vec3 h = game.body.pose.head; return FormattableString.Invariant($"{{\"level\":\"{level}\",\"match\":{(game.InMatch ? "true" : "false")},\"phase\":\"{s.phase}\",\"mode\":\"{s.mode}\",\"clock\":{s.clock:F2},\"seat\":{game.Seat},\"team\":\"{(game.InMatch ? s.actors[game.Seat].team.ToString() : "")}\",\"players\":{game.Lobby?.Count ?? 0},\"code\":\"{game.Lobby?.code}\",\"host\":{(game.IsHost ? "true" : "false")},\"shared\":{(game.Shared ? "true" : "false")},\"waiting\":\"{game.Waiting}\",\"notice\":\"{game.Notice}\",\"head\":[{h.x:F2},{h.y:F2},{h.z:F2}],\"room\":\"{game.place.level.RoomAt(h)?.name}\",\"parts\":{stage.parts.Count},\"voices\":{game.sound.voices.Count},\"missing\":\"{string.Join(",", game.sound.Missing)}\",\"speakers\":\"{Speakers()}\"}}");
+        }
+        static string Speakers() { var l = new List<string>(); for (int k = 0; k < MatchState.Players; k++) if (game.Speaker(k).Played > 0) l.Add(k + ":" + game.Speaker(k).Played + "/" + game.Speaker(k).Lost); return string.Join(" ", l); }
+        /// <summary>For pictures: puts the player somewhere.</summary>
+        [JSExport] internal static void Stand(float x, float y, float z, float yaw) { game.body.Put(new Vec3(x, y, z), yaw); desk.yaw = 0; desk.pitch = 0; }
+
+        // ---- the career is written down by the browser
+
+        static long saved; static long Stamp() { long t = 0; foreach (string f in new[] { "profile.sav", "settings.sav" }) { string p = Path.Combine(Folder, f); if (File.Exists(p)) t = t * 31 + File.GetLastWriteTimeUtc(p).Ticks; } return t; }
+        [JSExport] internal static byte[] Saved(string name) { string p = Path.Combine(Folder, name); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
+        [JSExport] internal static bool Changed(bool now) { if (now) game.Save(); long t = Stamp(); if (t == saved) return false; saved = t; return true; }
+
+        // ---- online play: the page connects, the game decides
+
+        [JSExport] internal static string Wishes() => online.Wishes();
+        [JSExport] internal static void Online(bool ready, string status, string account, string tag) => online.Tell(ready, status, account, tag);
+        [JSExport] internal static void Opened(int wish, int line, string code, string error) => online.Opened(wish, line, code, error);
+        [JSExport] internal static void Friends(string list) => online.Known(list);
+        [JSExport] internal static void Said(int wish, string text) => online.Said(wish, text);
+        [JSExport] internal static void Invitation(string from, string code) => online.Call(from, code);
+        /// <summary>A packet for the page to carry.</summary>
+        internal static void Post(int line, int peer, byte[] d, int length) { int size = 12 + (length + 3 & ~3); if (mailed + size > Bytes) return; int* h = (int*)(mailOut + mailed); h[0] = line; h[1] = peer; h[2] = length; Marshal.Copy(d, 0, (IntPtr)(mailOut + mailed + 12), length); mailed += size; }
+
+        // ---- one frame
+
+        static void F(float v) => o[n++] = v; static void F(Vec3 v) { o[n] = v.x; o[n + 1] = v.y; o[n + 2] = v.z; n += 3; } static void F(Vec4 v) { o[n] = v.x; o[n + 1] = v.y; o[n + 2] = v.z; o[n + 3] = v.w; n += 4; } static void F(Quat q) { o[n] = q.x; o[n + 1] = q.y; o[n + 2] = q.z; o[n + 3] = q.w; n += 4; } static void I(int v) => ((int*)o)[n++] = v;
+        static void F(float[] a, int from, int count) { a.AsSpan(from, count).CopyTo(new Span<float>(o + n, count)); n += count; }
+
+        const int DtAt = 0, DeskAt = 1, HeadAt = 2, HandsAt = 9, KeysAt = 23, DeskKeys = 40, MailAt = 60, SpeechAt = 61, MicAt = 62, MicRate = 63, MicData = 64;
+        static Vec3 V(int a) => new Vec3(i[a], i[a + 1], i[a + 2]); static Quat Q(int a) => new Quat(i[a], i[a + 1], i[a + 2], i[a + 3]).Safe(); static bool B(int a) => i[a] > 0.5f;
+        static RigInput Rig(float dt)
+        {
+            if (B(DeskAt)) { int k = DeskKeys; return desk.Step(new DeskInput { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), leftHand = B(k + 6), rightHand = B(k + 7), trigger = B(k + 8), low = B(k + 9), high = B(k + 10), menu = B(k + 11), stick = B(k + 12) }, dt); }
+            var r = new RigInput(); r.body.head = V(HeadAt); r.body.headRot = Q(HeadAt + 3); int h = HandsAt, b = KeysAt; r.body.left = V(h); r.body.leftRot = RigInput.Around(Q(h + 3), 0); r.body.right = V(h + 7); r.body.rightRot = RigInput.Around(Q(h + 10), 1);
+            r.body.leftGrip = B(b); r.leftTrigger = B(b + 1); r.leftLow = B(b + 2); r.leftHigh = B(b + 3); r.leftStick = B(b + 4); r.leftX = i[b + 5]; r.leftY = i[b + 6]; r.body.rightGrip = B(b + 7); r.rightTrigger = B(b + 8); r.rightLow = B(b + 9); r.rightHigh = B(b + 10); r.rightStick = B(b + 11); r.rightX = i[b + 12]; r.rightY = i[b + 13]; r.menu = B(b + 14); return r;
+        }
+
+        static int Sent() { int k = mailed; mailed = 0; return k; }
+        /// <summary>The page is being closed: says goodbye, so that somebody else can take over at once.</summary>
+        [JSExport] internal static int Goodbye() { game.Leave(); return Sent(); }
+        /// <summary>One step of the game. Gives back how many bytes of packets are waiting to be carried.</summary>
+        [JSExport] internal static int Frame()
+        {
+            float dt = i[DtAt]; byte* m = mailIn, end = mailIn + (int)i[MailAt]; while (m < end) { int* h = (int*)m; online.Deliver(h[0], h[1], m + 12, h[2]); m += 12 + (h[2] + 3 & ~3); }
+            int mic = Math.Min((int)i[MicAt], pcm.Length); game.hasMicrophone = i[MicRate] > 0; if (mic > 0) { new Span<float>(i + MicData, mic).CopyTo(pcm); game.Microphone(pcm, mic, (int)i[MicRate]); }
+            try { game.Update(dt, Rig(dt)); } catch (Exception e) { failed = e.ToString(); }
+            Write(dt); return Sent();
+        }
+
+        static void Write(float dt)
+        {
+            PlayerBody body = game.body; ArmLocomotion a = body.arms; Settings s = game.settings; n = 0; F(stage.time); F(stage.fog); F(stage.exposure); F(stage.fogColor); F(stage.Dark); F(stage.Vignette); int lamps = 0; for (int k = 0; k < Stage.Lamps; k++) if (stage.lampAt[k].w > 0) lamps++; F(lamps);
+            int at = 0; for (int k = 0; k < Stage.Lamps; k++) if (stage.lampAt[k].w > 0) { n = 9 + at * 4; F(stage.lampAt[k]); n = 33 + at * 3; F(stage.lampColor[k]); at++; } n = 51; F(a.rig); F(a.yaw); F(body.pose.head); F(body.pose.headRot); /* 62 */ F(game.sound.Echo); F(game.Under(body.pose.head) ? 1 : 0); F(s.quality); F(s.rate); F(s.dynamicResolution ? 1 : 0); F(s.microphone && !game.Alone ? 1 : 0); F(game.InMatch ? 1 : 0); F(online.Wants ? 1 : 0); F(Number(level)); /* 71 */
+            int table = 80, section = 0; n = 100; void Next() { ((int*)o)[table + section++] = n; }
+            Next(); I(stage.power.Length); for (int k = 0; k < stage.power.Length; k++) { F(k < game.sight.seen.Length && game.sight.seen[k] ? 1 : 0); F(stage.power[k]); }
+            Next(); I(stage.parts.Count); for (int k = 0; k < stage.parts.Count; k++) { Part p = stage.parts[k]; I(Number(p.mesh)); I(stage.partRoom[k]); F(p.at); F(p.turn); F(p.scale); F(p.lamp); F(stage.partLight, k * 18, 18); }
+            Next(); int count = n; I(0); foreach (BodyShot b in stage.bodies) { if (!b.shown || b.solid < 0.02f) continue; ((int*)o)[count]++; I((int)b.kind); I(b.own ? 1 : 0); I(b.room); F(b.at); F(b.light, 0, 18); F(b.suit); F(b.trim); F(b.glow); F(b.gloveL); F(b.gloveR); F(b.face); F(b.face2); F(b.pulse); F(b.infected); F(b.pattern); F(b.flash); F(b.solid); F(b.bones, 0, BodyShot.Most * 12); }
+            Next(); I(stage.puffCount); I((int)puffs.AddrOfPinnedObject());
+            Next(); count = n; I(0); foreach (Panel p in game.screens.panels) Slab(p, count);
+            Next(); for (int h = 0; h < 2; h++) { Beam b = game.screens.beams[h]; F(b.on ? 1 : 0); F(b.from); F(b.to); }
+            Quat inv = body.pose.headRot.Inverse; Vec3 ear = body.pose.head; Next(); count = n; I(0); foreach (SoundVoice v in game.sound.voices) { if (v.ended || v.delay > 0) continue; ((int*)o)[count]++; I(v.serial); I(Number(v.clip.name)); F(v.loop ? 1 : 0); F(v.offset); F(v.pitch); F(inv * (v.seems - ear)); F(v.gain); F(v.muffle); F(v.wet); F(v.flat ? 1 : 0); F(v.bus == Bus.Music ? 1 : 0); }
+            Next(); I(body.buzzes.Count); foreach (Buzz b in body.buzzes) { F(b.hand); F(b.strength); F(b.seconds); }
+            Next(); count = n; I(0); int want = Math.Min((int)i[SpeechAt], pcm.Length); for (int k = 0; k < MatchState.Players; k++) { Mouth m = game.mouths[k]; VoicePlayer p = game.Speaker(k); if (k == game.Seat || want <= 0) continue; p.Read(pcm, want, 48000, ref phases[k]); if (m.gain < 0.0005f || !p.Talking) continue; ((int*)o)[count]++; I(k); I(want); F(inv * (m.at - ear)); F(m.gain * 1.6f); F(m.muffle); F(m.flat ? 0 : 0.2f + game.sound.Echo * 0.5f); F(m.flat ? 1 : 0); F(pcm, 0, want); }
+        }
+
+        static void Slab(Panel p, int count)
+        {
+            if (!p.shown || p.bright <= 0.01f || p.ui.Count == 0) return; if (!p.glass) { if (Vec3.Dot(game.body.pose.head - p.at, p.Facing) < 0) return; Room r = game.place.level.RoomAt(p.at + p.Facing * 0.1f); if (r != null && r.id < game.sight.seen.Length && !game.sight.seen[r.id]) return; }
+            int size = p.ui.Count, fresh = !sent.TryGetValue(p, out int v) || v != p.version ? 1 : 0; if (n + 32 + size * 10 > Words - 60000) return; ((int*)o)[count]++; sent[p] = p.version; I(Number("panel " + p.id)); I(p.glass ? 1 : 0); F(p.at); F(p.turn); F(p.bright); I(size); I(fresh); if (fresh == 0) return; fixed (UiPoint* from = p.ui.points) Buffer.MemoryCopy(from, o + n, size * 40L, size * 40L); n += size * 10;
+        }
+    }
+}

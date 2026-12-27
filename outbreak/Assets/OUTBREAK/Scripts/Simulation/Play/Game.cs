@@ -6,7 +6,8 @@ using System.Net.Sockets;
 namespace Outbreak.Simulation
 {
     /// <summary>What the game is made of that does not change: where it may write, its letters, its sounds and the bones of its bodies.</summary>
-    public sealed class GameFiles { public string folder = ""; public Letters letters; public SoundBank bank; public Func<Creature, Bone[]> bones; }
+    public sealed class GameFiles { public string folder = ""; public Letters letters; public SoundBank bank; public Func<Creature, Bone[]> bones; /// <summary>A browser cannot open a line to the local network.</summary>
+        public bool network = true; }
 
     /// <summary>Somebody's voice as it reaches this player: from where, how loud and how dull.</summary>
     public struct Mouth { public Vec3 at; public float gain, muffle; public bool flat; }
@@ -60,7 +61,7 @@ namespace Outbreak.Simulation
         void Drop() { if (session != null) { session.Dispose(); session = null; } if (Shared) { online.Leave(); Shared = false; } hooked = null; }
         void OpenOwn(MatchRules rules, bool isPublic)
         {
-            Drop(); ITransport line = null; try { line = openLine?.Invoke(); } catch (SocketException) { } Reachable = line != null; if (Reachable && line is UdpTransport u) Address = UdpTransport.LocalAddress() + ":" + u.Port; session = GameSession.Open(line, Me_(), rules, isPublic, Protocol.NewCode(), balance); session.Host.unwanted = a => profile.blocked.ContainsKey(a); session.onTookOver = h => h.unwanted = a => profile.blocked.ContainsKey(a); Hook();
+            Drop(); ITransport line = null; try { if (files.network) line = openLine?.Invoke(); } catch (SocketException) { } Reachable = line != null; if (Reachable && line is UdpTransport u) Address = UdpTransport.LocalAddress() + ":" + u.Port; session = GameSession.Open(line, Me_(), rules, isPublic, Protocol.NewCode(), balance); session.Host.unwanted = a => profile.blocked.ContainsKey(a); session.onTookOver = h => h.unwanted = a => profile.blocked.ContainsKey(a); Hook();
         }
         void Hook() { ClientSession c = Client; if (c == null || c == hooked) return; hooked = c; c.Happened += Event; c.Warped += (at, yaw) => { if (c != Client) return; body.Put(at, yaw); arriving = 0; }; c.Spoke += Heard; c.MatchEnded += () => { if (c == Client && !booked && live != null) Book(); }; }
 
@@ -78,24 +79,24 @@ namespace Outbreak.Simulation
         {
             if (seekFor < 0 || pending != null || opening) return; seekFor += dt; if (seekStep == 0) { seekStep = 1; if (online.Ready) { opening = true; online.Quick(seekMode, r => { opening = false; if (seekFor < 0) { r?.line?.Dispose(); return; } if (r != null && !r.Failed) { seekFor = -1; Enter(GameSession.Join(r.line, r.peer, r.code, Me_(), balance)); } }); return; } }
             RoomInfo best = null; if (finder != null) foreach (RoomInfo r in finder.rooms) if (r.isPublic && !r.playing && r.version == Protocol.Version && r.players < MatchState.Players && (seekMode == null || r.mode == seekMode) && r.code != Lobby?.code && (best == null || r.players > best.players)) best = r; if (best != null && seekFor > 0.9f) { seekFor = -1; Join(best); return; }
-            if (seekFor < 3.2f) return; seekFor = -1; if (!IsHost) return; if (Alone) Rules(MatchRules.For(seekMode ?? GameMode.Outbreak)); Share(true); Client.SetReady(true); Tell(Reachable || online.Ready ? "Nobody else is waiting, so your lobby is now open to everyone. Bots take the empty places." : "There is no network. Bots take the other places.");
+            if (seekFor < 3.2f && files.network) return; seekFor = -1; if (!IsHost) return; if (Alone) Rules(MatchRules.For(seekMode ?? GameMode.Outbreak)); Share(true); Client.SetReady(true); Tell(Reachable || online.Ready ? "Nobody else is waiting, so your lobby is now open to everyone. Bots take the empty places." : "There is no network. Bots take the other places.");
         }
         public void Join(RoomInfo r) { if (r.version != Protocol.Version) { Tell(Protocol.Explain(Refusal.Version), true); return; } ITransport line; try { line = callLine(); } catch (SocketException) { Tell("This headset has no network.", true); return; } Enter(GameSession.Join(line, r.address, r.code, Me_(), balance)); }
         /// <summary>By code: first on this network, then through the online service. An address works too.</summary>
         public void Join(string code)
         {
-            code = (code ?? "").Trim().ToUpperInvariant(); if (code.Length < 4 || Waiting != "") return; if (string.Equals(code, Lobby?.code, StringComparison.OrdinalIgnoreCase)) { Tell("That is this lobby."); return; } codeWanted = code; codeFor = 0; try { codeFinder?.Dispose(); codeFinder = openFinder(code); } catch (SocketException) { codeFinder = null; }
+            code = (code ?? "").Trim().ToUpperInvariant(); if (code.Length < 4 || Waiting != "") return; if (string.Equals(code, Lobby?.code, StringComparison.OrdinalIgnoreCase)) { Tell("That is this lobby."); return; } codeWanted = code; codeFor = files.network ? 0 : 9; try { codeFinder?.Dispose(); codeFinder = files.network ? openFinder(code) : null; } catch (SocketException) { codeFinder = null; }
         }
         Finder codeFinder; string codeWanted = ""; float codeFor; public bool LooksForCode => codeWanted != "";
         void SeekCode(float dt)
         {
             if (codeWanted == "") return; codeFor += dt; codeFinder?.Update(dt); RoomInfo r = codeFinder?.ByCode(codeWanted); if (r != null) { string c = codeWanted; codeWanted = ""; codeFinder.Dispose(); codeFinder = null; r.code = c; Join(r); return; } if (codeFor < 2.6f) return; string code = codeWanted; codeWanted = ""; codeFinder?.Dispose(); codeFinder = null;
-            if (!online.Ready) { Tell("There is no lobby with the code " + code + " on this network. " + online.Status, true); return; } opening = true; online.Join(code, x => { opening = false; if (x == null || x.Failed) { Tell(x?.error ?? "There is no lobby with that code.", true); return; } Enter(GameSession.Join(x.line, x.peer, x.code, Me_(), balance)); });
+            if (!online.Ready) { Tell("There is no lobby with the code " + code + (files.network ? " on this network. " : ". ") + online.Status, true); return; } opening = true; online.Join(code, x => { opening = false; if (x == null || x.Failed) { Tell(x?.error ?? "There is no lobby with that code.", true); return; } Enter(GameSession.Join(x.line, x.peer, x.code, Me_(), balance)); });
         }
         void Enter(GameSession s) { pending?.Dispose(); pending = s; }
         void Arrive(float dt)
         {
-            if (pending == null) return; pending.Update(dt, body.pose); if (pending.Status == SessionStatus.Ended) { Tell(pending.Ended, true); pending.Dispose(); pending = null; } else if (pending.Status == SessionStatus.Online) { GameSession s = pending; pending = null; Drop(); session = s; session.onTookOver = h => h.unwanted = a => profile.blocked.ContainsKey(a); Shared = false; Hook(); sound.Flat("ui_go", 0.6f, 1, 0, Bus.Interface); foreach (Seat q in Lobby.seats) if (q.taken && profile.blocked.ContainsKey(q.account)) Tell("Somebody you blocked is in this lobby. You will not hear them."); }
+            if (pending == null) return; pending.Update(dt, body.pose); if (pending.Status == SessionStatus.Ended) { Tell(pending.Ended, true); pending.Dispose(); pending = null; } else if (pending.Status == SessionStatus.Online) { GameSession s = pending; pending = null; Drop(); session = s; session.onTookOver = h => { h.unwanted = a => profile.blocked.ContainsKey(a); if (s.Turns) { Shared = true; tellIn = 0; } }; Shared = false; Hook(); sound.Flat("ui_go", 0.6f, 1, 0, Bus.Interface); foreach (Seat q in Lobby.seats) if (q.taken && profile.blocked.ContainsKey(q.account)) Tell("Somebody you blocked is in this lobby. You will not hear them."); }
         }
         /// <summary>Back into a lobby of one's own.</summary>
         public void Leave() { StopLooking(); OpenOwn(new MatchRules(), false); }
@@ -118,7 +119,7 @@ namespace Outbreak.Simulation
         public void Report(Seat s, string kind)
         {
             string line = $"{utc():yyyy-MM-ddTHH:mm:ssZ}\t{kind}\t{s.account}\t{s.name}\t{Lobby?.code}\t{(live != null ? live.seed.ToString("x") : "lobby")}"; if (files.folder != "") try { File.AppendAllText(PathOf("reports.txt"), line + "\n"); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-            Mute(s, true); online.Report(s.account, s.name, kind, line, ok => Tell(ok ? "Report sent. You will not hear them any more." : "Report written down on this headset, and they are muted. " + (online.Ready ? "It could not be sent just now." : "This build has nobody to send it to."), false));
+            Mute(s, true); online.Report(s.account, s.name, kind, line, ok => Tell(ok ? "Report sent. You will not hear them any more." : "Report written down on this headset, and they are muted. " + (online.Keeps ? "It could not be sent just now." : "This build has nobody to send it to."), false));
         }
 
         // ---- speech. It is passed on and forgotten.
@@ -143,6 +144,8 @@ namespace Outbreak.Simulation
         // ---- from place to place
 
         MatchWorld World(string level) { if (!worlds.TryGetValue(level, out MatchWorld w)) worlds[level] = w = new MatchWorld(Levels.Get(level)); return w; }
+        /// <summary>Works a place out ahead of time, while the dark is still up.</summary>
+        public void Prepare(string level) => World(level);
         void Go(string level, MatchState s)
         {
             bool far = place == null || place.level.id != level; place = World(level); State = s; place.Follow(s, true); sound.Enter(place); particles.Enter(place); cast.Enter(place); if (far) { sight = new Sight(place.level, place.Shut); } int seat = Math.Max(0, Seat); var spots = place.level.Spots(SpotKind.Survivor); Spot at = spots[seat % spots.Count]; body.Enter(place, at.position, at.yaw); screens.Enter(); if (far) Moved?.Invoke(level);
@@ -156,7 +159,7 @@ namespace Outbreak.Simulation
         }
         void Book()
         {
-            booked = true; if (Me == null || !Me.used) return; finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); }
+            booked = true; if (Me == null || !Me.used) return; finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready && online.Keeps) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); }
         }
 
         /// <summary>What happens in the very first moment arrives before the place has been entered.</summary>
@@ -171,7 +174,7 @@ namespace Outbreak.Simulation
         int counted = -1;
         public void Update(float dt, in RigInput rig)
         {
-            dt = Mathx.Clamp(dt, 0, 0.1f); time += dt; NoticeLeft = Math.Max(0, NoticeLeft - dt); online.Update(dt); Arrive(dt); if (!InMatch) { Seek(dt); SeekCode(dt); if (finder == null && (findIn -= dt) <= 0) { findIn = 5; try { finder = openFinder(""); } catch (SocketException) { } } finder?.Update(dt); } else if (finder != null) { finder.Dispose(); finder = null; }
+            dt = Mathx.Clamp(dt, 0, 0.1f); time += dt; NoticeLeft = Math.Max(0, NoticeLeft - dt); online.Update(dt); Arrive(dt); if (!InMatch) { Seek(dt); SeekCode(dt); if (finder == null && files.network && (findIn -= dt) <= 0) { findIn = 5; try { finder = openFinder(""); } catch (SocketException) { } } finder?.Update(dt); } else if (finder != null) { finder.Dispose(); finder = null; }
             if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
             sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);

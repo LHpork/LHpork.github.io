@@ -53,7 +53,7 @@ namespace Outbreak.Simulation
 
         public void Point(PlayerBody body, in RigInput rig, float dt)
         {
-            if (rig.menu && !menuWas) { menu = !menu; settingsTab = 0; menuTab = 0; g.sound.Flat(menu ? "ui_open" : "ui_slide", 0.6f, 1, 0, Bus.Interface); } menuWas = rig.menu;
+            bool asks = rig.menu || rig.High(1 - body.Main); if (asks && !menuWas) { menu = !menu; settingsTab = 0; menuTab = 0; g.sound.Flat(menu ? "ui_open" : "ui_slide", 0.6f, 1, 0, Bus.Interface); } menuWas = asks;
             for (int h = 0; h < 2; h++)
             {
                 Vec3 hand = body.arms.hands[h].target, way = body.pose.HandRot(h).Forward, tip = hand + way * 0.07f; Panel best = null; float near = 99; foreach (Panel p in panels) { if (p == wrist && h != body.Main) { p.ui.pointers[h].on = false; continue; } if (!p.shown || !p.touchable) { p.Point(h, tip, hand, way, false); continue; } float far = Vec3.SqrDistance(p.at, hand); if (far > 60) { p.Lose(h); continue; } float d = p.Point(h, tip, hand, way, rig.Trigger(h)); if (d < near) { near = d; best = p; } }

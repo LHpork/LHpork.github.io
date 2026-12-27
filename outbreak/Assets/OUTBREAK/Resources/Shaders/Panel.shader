@@ -21,7 +21,7 @@ Shader "Outbreak/Panel"
             half4 Frag(Mid i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float mode = i.shape.w, r = i.shape.z, k; float2 s = i.shape.xy;
-                float field = SAMPLE_TEXTURE2D(_ObLetters, sampler_ObLetters, i.uv).r;
+                float field = SAMPLE_TEXTURE2D(_ObLetters, sampler_ObLetters, float2(i.uv.x, 1 - i.uv.y)).r;      // the sheet is counted from its top
                 if (mode < .5) { float2 size = fwidth(i.uv) * 1024; k = saturate((field - .5) * 12 / max(max(size.x, size.y), 1e-4) + .5); }      // the field reaches 6 texels to each side
                 else if (mode < 3.5) { float2 d = abs(i.uv) - s + r; float e = length(max(d, 0)) + min(max(d.x, d.y), 0) - r; if (mode >= 2) { float half_ = (mode - 2) * 50; e = abs(e + half_) - half_; } k = saturate(.5 - e / max(fwidth(i.uv.x) + fwidth(i.uv.y), 1e-4) * 1.4); }
                 else { float d = length(i.uv), px = max(fwidth(d), 1e-4); k = saturate(.5 + (s.x - d) / px); if (s.y > 0) k *= saturate(.5 + (d - s.y) / px); float turn = atan2(i.uv.x, -i.uv.y) / 6.2831853; turn = turn < 0 ? turn + 1 : turn; if (r < .999 && turn > r) k = 0; }

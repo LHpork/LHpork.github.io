@@ -13,7 +13,7 @@ namespace Outbreak.Simulation
             public bool here; }
         readonly List<ITransport> transports = new List<ITransport>(); readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>(); readonly HashSet<string> banned = new HashSet<string>();
         public readonly LobbyState lobby = new LobbyState(); public Match Match { get; private set; } public Balance balance = new Balance(); public float Now { get; private set; } readonly bool[] spectates = new bool[MatchState.Players];
-        float owed, stateIn, lobbyIn; bool lobbyChanged = true; byte[][] records = new byte[0][]; ushort[] versions = new ushort[0]; readonly Wire scratch = Wire.Writer(4096), one = Wire.Writer(256); readonly List<uint> notes = new List<uint>(); readonly List<int> gone = new List<int>(); Rng rng = new Rng((uint)Environment.TickCount);
+        float owed, stateIn, lobbyIn; bool lobbyChanged = true; byte[][] records = new byte[0][]; ushort[] versions = new ushort[0]; readonly Wire scratch = Wire.Writer(4096), one = Wire.Writer(256); readonly List<uint> notes = new List<uint>(); readonly List<int> gone = new List<int>(); Rng rng = new Rng((uint)Protocol.NewToken());
         /// <summary>For players without a service that finds them: the lobby starts when everyone is ready, or when the host says so.</summary>
         public float countdownTime = 6; public int minPlayers = 1; public Action<MatchReport> onFinished; /// <summary>Accounts that the host does not want to meet.</summary>
         public Func<string, bool> unwanted; public string roomCode = "";

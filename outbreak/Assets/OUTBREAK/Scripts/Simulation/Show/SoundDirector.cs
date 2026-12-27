@@ -59,7 +59,7 @@ namespace Outbreak.Simulation
             if (!loops.TryGetValue(key, out SoundVoice v) || v.ended)
             {
                 if (loud < 0.004f || !flat && Vec3.Distance(at, ear.head) > range) return null; SoundBank.Clip c = bank.Pick(clip, ref rng); if (c == null) { Missing.Add(clip); return null; }
-                v = new SoundVoice { serial = ++serial, clip = c, bus = bus, flat = flat, loop = true, key = key, fade = 0, offset = offset > 0 ? offset % c.seconds : flat ? 0 : rng.Range(0, c.seconds) }; loops[key] = v; voices.Add(v);
+                v = new SoundVoice { serial = ++serial, clip = c, bus = bus, flat = flat, loop = true, key = key, fade = 0, offset = offset > 0 ? offset % c.seconds : flat ? 0 : rng.Range(0, c.seconds), at = at, range = range }; Trace(v); loops[key] = v; voices.Add(v);
             }
             v.kept = true; v.at = at; v.loud = loud; v.range = range; v.pitch = pitch; return v;
         }

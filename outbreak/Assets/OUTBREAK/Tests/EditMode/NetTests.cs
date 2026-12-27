@@ -10,13 +10,21 @@ namespace Outbreak.Tests
     {
         const float Dt = 1 / 60f;
 
+        /// <summary>A line as a browser has it: it knows no addresses, only names that somebody may have taken.</summary>
+        sealed class Turning : ITurningLine
+        {
+            readonly ITransport t; readonly Dictionary<int, string> names; readonly string mine; int place = -1, taken = -1; public Turning(ITransport t, int port, Dictionary<int, string> names) { this.t = t; this.names = names; mine = "mem:" + port; }
+            string Where => names.TryGetValue(place, out string s) ? s : null; public void Send(int peer, byte[] d, int n) { string a = peer == 1 ? Where : "mem:" + (peer - 2); if (a != null) t.Send(t.PeerAt(a), d, n); } public void Poll(Action<int, byte[], int> packet) => t.Poll((from, d, n) => packet("mem:" + from == Where ? 1 : from + 2, d, n));
+            public void Forget(int peer) { } public string AddressOf(int peer) => "web:" + peer; public int PeerAt(string a) => a != null && a.StartsWith("web:") ? int.Parse(a.Substring(4)) : -1; public void Dispose() => t.Dispose(); public int Follow(int seat) { place = seat; return 1; } public void Take(int seat) => names[taken = seat] = mine; public void Return() => names.Remove(taken);
+        }
+
         /// <summary>Several devices on one bad network. Everyone stands where the host has put them and sways a little.</summary>
         sealed class Party
         {
             public readonly MemoryNet net; public readonly List<GameSession> all = new List<GameSession>(); public readonly Dictionary<GameSession, int> port = new Dictionary<GameSession, int>(); public readonly List<GameEvent>[] heard; public readonly Vec3[] at; readonly bool[] stopped; int ports; public float time;
-            public Party(int n, float latency = 0.05f, float jitter = 0.02f, float loss = 0.03f, MatchRules rules = null, bool isPublic = false)
+            public Party(int n, float latency = 0.05f, float jitter = 0.02f, float loss = 0.03f, MatchRules rules = null, bool isPublic = false, bool turning = false)
             {
-                net = new MemoryNet { latency = latency, jitter = jitter, loss = loss, doubled = 0.01f }; heard = new List<GameEvent>[n]; at = new Vec3[n]; stopped = new bool[n]; for (int i = 0; i < n; i++) { var id = new Identity { name = "P" + i, account = "acc" + i, look = (uint)i }; Add(i == 0 ? GameSession.Open(net.Open(), id, rules ?? new MatchRules { events = false }, isPublic, "ABC234") : GameSession.Join(net.Open(), "mem:0", "abc234", id)); if (i == 0) Run(0.2f); }
+                var names = new Dictionary<int, string> { [-1] = "mem:0" }; net = new MemoryNet { latency = latency, jitter = jitter, loss = loss, doubled = 0.01f }; heard = new List<GameEvent>[n]; at = new Vec3[n]; stopped = new bool[n]; for (int i = 0; i < n; i++) { var id = new Identity { name = "P" + i, account = "acc" + i, look = (uint)i }; Add(i == 0 ? GameSession.Open(net.Open(), id, rules ?? new MatchRules { events = false }, isPublic, "ABC234") : turning ? GameSession.Join(new Turning(net.Open(), i, names), 1, "abc234", id) : GameSession.Join(net.Open(), "mem:0", "abc234", id)); if (i == 0) Run(0.2f); }
             }
             public GameSession Add(GameSession s) { int k = all.Count; all.Add(s); port[s] = ports++; if (k < heard.Length) { heard[k] = new List<GameEvent>(); s.Client.Happened += e => heard[k].Add(e); s.Client.Warped += (p, y) => at[k] = p; } return s; }
             public void Run(float seconds, Action each = null) { for (float t = 0; t < seconds; t += Dt) { net.Step(Dt); time += Dt; for (int i = 0; i < all.Count; i++) if (i >= stopped.Length || !stopped[i]) all[i].Update(Dt, Pose.At((i < at.Length ? at[i] : Vec3.Zero) + new Vec3(Mathx.Sin(time * 2) * 0.2f, 0, 0), time)); each?.Invoke(); } }
@@ -61,17 +69,17 @@ namespace Outbreak.Tests
             var p = new Party(3); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.Start(); p.net.dead.Add(1); p.Run(1.6f); p.net.dead.Remove(1); p.Run(1); Assert.AreEqual(SessionStatus.Online, p.all[1].Status); Assert.IsTrue(p.all[0].Host.Match.Actors[p.all[1].Client.Seat].connected);
         }
 
-        [TestCase(false)] [TestCase(true)] public void The_match_goes_on_when_the_host_is_gone(bool politely)
+        [TestCase(false, false)] [TestCase(true, false)] [TestCase(false, true)] [TestCase(true, true)] public void The_match_goes_on_when_the_host_is_gone(bool politely, bool turning)
         {
-            var p = new Party(5, rules: new MatchRules { events = false }); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.Start(); p.Run(30); Match old = p.all[0].Host.Match; Item mark = old.Spawn(ItemKind.Decoy, old.Actors[1].pose.head); old.state.devices[7].Set(DeviceFlags.Broken, true); old.state.finished = 1; p.Run(1.5f); float clock = old.state.clock; int[] seats = p.all.Select(s => s.Client.Seat).ToArray(); Team[] teams = old.Actors.Select(a => a.team).ToArray(); int starts = 0; foreach (GameSession s in p.all) s.Client.MatchStarted += () => starts++;
+            var p = new Party(5, rules: new MatchRules { events = false }, turning: turning); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.Start(); p.Run(30); Match old = p.all[0].Host.Match; Item mark = old.Spawn(ItemKind.Decoy, old.Actors[1].pose.head); old.state.devices[7].Set(DeviceFlags.Broken, true); old.state.finished = 1; p.Run(1.5f); float clock = old.state.clock; int[] seats = p.all.Select(s => s.Client.Seat).ToArray(); Team[] teams = old.Actors.Select(a => a.team).ToArray(); int starts = 0; foreach (GameSession s in p.all) s.Client.MatchStarted += () => starts++;
             if (politely) { p.all[0].Leave(); p.Run(0.2f); } p.Kill(0); var rest = p.all.Skip(1).ToList(); Assert.IsTrue(p.Until(() => rest.Count(s => s.IsHost) == 1 && rest.All(s => s.Status == SessionStatus.Online), 22), string.Join(" ", rest.Select(s => s.Status + s.Ended))); p.Run(2); GameSession h = rest.First(s => s.IsHost); Match m = h.Host.Match; Assert.IsNotNull(m); Assert.AreEqual(rest.Min(s => s.Client.Seat), h.Client.Seat, "The next seat takes over");
             for (int i = 0; i < 4; i++) { Assert.AreEqual(seats[i + 1], rest[i].Client.Seat); Assert.IsTrue(m.Actors[seats[i + 1]].connected); Assert.AreEqual(m.state.seed, rest[i].Client.State.seed); Assert.IsTrue(rest[i].Client.State.devices[7].Has(DeviceFlags.Broken)); } Assert.IsNotNull(m.brains[seats[0]], "A bot goes on for the one who left"); for (int i = 0; i < 8; i++) if (old.Actors[i].life == Life.Active && m.Actors[i].life == Life.Active) Assert.AreEqual(teams[i], m.Actors[i].team); Assert.That(clock - m.state.clock, Is.InRange(0f, 6f)); Assert.AreEqual(ItemKind.Decoy, m.state.items[mark.index].kind); Assert.That(m.state.finished, Is.InRange(1, 3), "a bot may finish one more in the meantime"); Assert.AreEqual(0, starts);
             m.state.clock = 1; Assert.IsTrue(p.Until(() => rest.All(s => s.Client.State == null), 40), m.state.phase + " " + m.state.phaseTime + " " + h.Host.Match + " " + string.Join(" ", rest.Select(s => s.Status + s.Ended + s.Client.Link + (s.Client.State?.phase))) + " The match has to come to its end and lead back to the lobby"); Assert.IsTrue(p.Until(() => rest.All(s => s.Client.Lobby.phase == LobbyPhase.Gathering), 2)); Assert.IsTrue(p.Until(() => rest[3].Client.Lobby.Count == 4, 70), "In the end the seat becomes free");
         }
 
-        [Test] public void Who_was_only_cut_off_goes_back_instead_of_playing_alone()
+        [TestCase(false)] [TestCase(true)] public void Who_was_only_cut_off_goes_back_instead_of_playing_alone(bool turning)
         {
-            var p = new Party(4, rules: new MatchRules { events = false }); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.Start(); p.Run(3); p.net.dead.Add(1); p.Run(11); Assert.IsTrue(p.all[1].IsHost, "It believes that the host is gone, and it is next"); p.net.dead.Remove(1); Assert.IsTrue(p.Until(() => !p.all[1].IsHost && p.all[1].Status == SessionStatus.Online, 14)); p.Run(1); Assert.IsTrue(p.all[0].IsHost); Assert.IsTrue(p.all[0].Host.Match.Actors[p.all[1].Client.Seat].connected); Assert.AreEqual(4, p.all[0].Host.Humans);
+            var p = new Party(4, rules: new MatchRules { events = false }, turning: turning); p.Until(() => p.all.All(s => s.Status == SessionStatus.Online), 5); p.Start(); p.Run(3); p.net.dead.Add(1); p.Run(11); Assert.IsTrue(p.all[1].IsHost, "It believes that the host is gone, and it is next"); p.net.dead.Remove(1); Assert.IsTrue(p.Until(() => !p.all[1].IsHost && p.all[1].Status == SessionStatus.Online, 14)); p.Run(1); Assert.IsTrue(p.all[0].IsHost); Assert.IsTrue(p.all[0].Host.Match.Actors[p.all[1].Client.Seat].connected); Assert.AreEqual(4, p.all[0].Host.Humans);
         }
 
         [Test] public void Clear_words_for_everyone_who_cannot_come_in()

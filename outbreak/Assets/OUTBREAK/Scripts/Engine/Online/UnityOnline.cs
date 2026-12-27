@@ -29,7 +29,7 @@ namespace Outbreak
     public sealed class UnityOnline : IOnline
     {
         const string RelayKey = "relay", ModeKey = "mode", VersionKey = "version", Encryption = "dtls"; public const int Guests = MatchState.Players - 1;
-        public bool Ready { get; private set; } public string Status { get; private set; } = "Signing in…"; public string Account => Ready ? AuthenticationService.Instance.PlayerId : ""; public event Action<string, string> Invited; readonly List<Friend> friends = new List<Friend>(); public IReadOnlyList<Friend> Friends => friends;
+        public bool Ready { get; private set; } public string Status { get; private set; } = "Signing in…"; public string Account => Ready ? AuthenticationService.Instance.PlayerId : ""; public bool Keeps => true; public string Tag => Ready ? AuthenticationService.Instance.PlayerName ?? "" : ""; public event Action<string, string> Invited; readonly List<Friend> friends = new List<Friend>(); public IReadOnlyList<Friend> Friends => friends;
         Lobby lobby; bool friendsReady, closed; float again = -1; string code = "";
 
         public UnityOnline() { _ = SignIn(); }
@@ -37,7 +37,7 @@ namespace Outbreak
         {
             try
             {
-                Status = "Signing in…"; if (UnityServices.State == ServicesInitializationState.Uninitialized) await UnityServices.InitializeAsync(); if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync(); if (closed) return; Ready = true; Status = "Online"; again = -1;
+                Status = "Signing in…"; if (UnityServices.State == ServicesInitializationState.Uninitialized) await UnityServices.InitializeAsync(); if (!AuthenticationService.Instance.IsSignedIn) await AuthenticationService.Instance.SignInAnonymouslyAsync(); if (closed) return; Ready = true; Status = "Online"; again = -1; await Quietly(AuthenticationService.Instance.GetPlayerNameAsync());
             }
             catch (Exception e) { Status = "Online play is not reachable: " + Words(e); again = 20; return; }
             try { FriendsService.Instance.MessageReceived += Message; FriendsService.Instance.RelationshipAdded += _ => Renew(); FriendsService.Instance.RelationshipDeleted += _ => Renew(); FriendsService.Instance.PresenceUpdated += _ => Renew(); await FriendsService.Instance.InitializeAsync(); friendsReady = true; await FriendsService.Instance.SetPresenceAvailabilityAsync(Availability.Online); Renew(); } catch (Exception e) { Debug.LogWarning("Friends are not available: " + e.Message); }

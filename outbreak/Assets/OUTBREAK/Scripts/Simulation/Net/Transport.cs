@@ -18,6 +18,20 @@ namespace Outbreak.Simulation
         int PeerAt(string address);
     }
 
+    /// <summary>
+    /// A line that leads to one place only, but can be turned to another one when the host is gone. Nobody has to say where: everybody works it out
+    /// from the code of the lobby and the seat of whoever is next.
+    /// </summary>
+    public interface ITurningLine : ITransport
+    {
+        /// <summary>From now on this line leads to whoever sits there. Gives the peer to talk to.</summary>
+        int Follow(int seat);
+        /// <summary>This device sits there itself: others will arrive on this line. The old host stays reachable for a while, in case it was only this device that was cut off.</summary>
+        void Take(int seat);
+        /// <summary>It was, and it goes back.</summary>
+        void Return();
+    }
+
     /// <summary>A network inside one process: for the host's own player, for solo play, and for tests that need a bad connection on demand.</summary>
     public sealed class MemoryNet
     {

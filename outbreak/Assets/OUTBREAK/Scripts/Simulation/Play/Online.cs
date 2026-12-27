@@ -16,7 +16,9 @@ namespace Outbreak.Simulation
     public interface IOnline : IDisposable
     {
         /// <summary>Signed in and usable. Otherwise Status says why not, in words for the player.</summary>
-        bool Ready { get; } string Status { get; } string Account { get; }
+        bool Ready { get; } string Status { get; } string Account { get; } /// <summary>What a friend types in to find this player.</summary>
+        string Tag { get; } /// <summary>It keeps a list of the best and takes reports, which needs accounts.</summary>
+        bool Keeps { get; }
         void Update(float dt);
         /// <summary>Opens a line that others can reach. The code is what they type in.</summary>
         void Host(bool isPublic, GameMode mode, string name, Action<OnlineRoom> done);
@@ -36,7 +38,7 @@ namespace Outbreak.Simulation
     public sealed class NoOnline : IOnline
     {
         readonly string why; public NoOnline(string why = "Online play is not set up in this build. Lobbies on your own network work without it.") { this.why = why; }
-        public bool Ready => false; public string Status => why; public string Account => ""; public IReadOnlyList<Friend> Friends { get; } = new Friend[0]; public void Update(float dt) { } public void Host(bool p, GameMode m, string n, Action<OnlineRoom> done) => done(new OnlineRoom { error = why }); public void Join(string c, Action<OnlineRoom> done) => done(new OnlineRoom { error = why }); public void Quick(GameMode? m, Action<OnlineRoom> done) => done(null); public void Describe(int n, GameMode m, bool p, bool q) { } public void Leave() { } public void AddFriend(string n, Action<string> done) => done(why); public void Accept(Friend f) { } public void Remove(Friend f) { } public void Invite(Friend f, string c) { } public event Action<string, string> Invited { add { } remove { } }
+        public bool Ready => false; public string Status => why; public string Account => ""; public string Tag => ""; public bool Keeps => false; public IReadOnlyList<Friend> Friends { get; } = new Friend[0]; public void Update(float dt) { } public void Host(bool p, GameMode m, string n, Action<OnlineRoom> done) => done(new OnlineRoom { error = why }); public void Join(string c, Action<OnlineRoom> done) => done(new OnlineRoom { error = why }); public void Quick(GameMode? m, Action<OnlineRoom> done) => done(null); public void Describe(int n, GameMode m, bool p, bool q) { } public void Leave() { } public void AddFriend(string n, Action<string> done) => done(why); public void Accept(Friend f) { } public void Remove(Friend f) { } public void Invite(Friend f, string c) { } public event Action<string, string> Invited { add { } remove { } }
         public void Report(string a, string n, string c, string x, Action<bool> done) => done(false); public void Save(string k, byte[] d) { } public void Load(string k, Action<byte[]> done) => done(null); public void Score(string b, int v) { } public void Board(string b, Action<List<(string, int)>> done) => done(null); public void Dispose() { }
     }
 }

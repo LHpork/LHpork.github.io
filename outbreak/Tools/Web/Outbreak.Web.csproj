@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The same sources Unity compiles, turned into WebAssembly for a browser. build.sh puts the result into play/. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RuntimeIdentifier>browser-wasm</RuntimeIdentifier>
+    <OutputType>Exe</OutputType>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>outbreak</AssemblyName>
+    <RootNamespace>Outbreak.Web</RootNamespace>
+    <WasmMainJSPath>main.mjs</WasmMainJSPath>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <InvariantTimezone>true</InvariantTimezone>
+    <EventSourceSupport>false</EventSourceSupport>
+    <UseSystemResourceKeys>true</UseSystemResourceKeys>
+    <SelfContained>true</SelfContained>
+    <PublishTrimmed>true</PublishTrimmed>
+    <TrimMode>full</TrimMode>
+    <WasmEnableWebcil>true</WasmEnableWebcil>
+    <WasmEmitSymbolMap>false</WasmEmitSymbolMap>
+    <WasmDebugLevel>0</WasmDebugLevel>
+    <DebugType>none</DebugType>
+    <Optimize>true</Optimize>
+    <NoWarn>CA1416;CS8632;SYSLIB1045</NoWarn>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <RunAOTCompilation>true</RunAOTCompilation>
+    <!-- Keep the plain code beside the fast one: some constructors are still interpreted. -->
+    <WasmStripILAfterAOT>false</WasmStripILAfterAOT>
+    <EmccMaximumHeapSize>1073741824</EmccMaximumHeapSize>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" />
+    <Compile Include="../../Assets/OUTBREAK/Scripts/Simulation/**/*.cs" />
+  </ItemGroup>
+</Project>
