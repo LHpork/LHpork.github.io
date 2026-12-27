@@ -52,7 +52,7 @@ namespace Outbreak.Web
 
         [JSExport] internal static void Play(string what) { if (what == "training") game.Train(); else game.Solo((GameMode)Enum.Parse(typeof(GameMode), what, true)); }
         /// <summary>What a test does without hands: the same calls the terminals make.</summary>
-        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; } }
+        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; case "friend": game.online.AddFriend(w[1], t => game.Tell(t)); break; case "accept": foreach (Friend f in new List<Friend>(game.online.Friends)) if (f.asks) game.online.Accept(f); break; case "invite": game.Share(false, c => { if (c != null) game.online.Invite(game.online.Friends[0], c); }); break; } }
         [JSExport] internal static void Restart() => game.body.arms.Restart();
         [JSExport] internal static void Pause(bool on) => game.Pause(on);
         [JSExport] internal static string Me() => game.profile.name;
