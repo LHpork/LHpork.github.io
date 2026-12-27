@@ -124,7 +124,8 @@ namespace Outbreak.Simulation
     /// <summary>A surface in the world with something on it. The engine draws its points; what is on it is decided by whoever owns it.</summary>
     public sealed class Panel
     {
-        public string id; public Vec3 at; public Quat turn = Quat.Identity; public float width, height; public bool shown = true, touchable = true, glass; public Action<Ui> draw; public readonly Ui ui; public float every; float due; public int version; readonly float[] deep = { 9, 9 }; readonly bool[] was = new bool[2]; public float reach = 5; public float bright = 1;
+        public string id; public Vec3 at; public Quat turn = Quat.Identity; public float width, height; public bool shown = true, touchable = true, glass; /// <summary>It can be seen even when everything else is dark.</summary>
+        public bool over; public Action<Ui> draw; public readonly Ui ui; public float every; float due; public int version; readonly float[] deep = { 9, 9 }; readonly bool[] was = new bool[2]; public float reach = 5; public float bright = 1;
         /// <param name="unit">Metres for one unit of the drawing.</param>
         public Panel(string id, Letters l, float width, float height, float unit = 0.001f) { this.id = id; ui = new Ui(l) { unit = unit }; this.width = width; this.height = height; }
         /// <summary>facing: the side it is read from.</summary>

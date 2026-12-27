@@ -1,7 +1,7 @@
 // Passes what the game wants to be seen on to the graphics card: rooms, things, bodies, smoke and screens, in the same order as the Unity side
 // (Assets/OUTBREAK/Scripts/Engine/Rendering/Picture.cs). Nothing here decides what is to be seen.
 import { build, programs } from './look.js';
-import { get, shape, each, picture, mesh, drop } from './files.js';
+import { get, shape, each, picture, unpack, mesh, drop } from './files.js';
 const BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], ALWAYS = -2;
 
 export class Picture {
@@ -21,9 +21,15 @@ export class Picture {
       each(BODIES, 5, async (n, i) => { const [b, A, B] = await Promise.all([get(`Bodies/${n}.bytes`), this.#flat(`Bodies/${n}_a.png`, true), this.#flat(`Bodies/${n}_b.png`, true)]); this.bodies[i] = { ...mesh(gl, b, true), A, B }; })]);
   }
   #finish(kind, t, o) { const gl = this.gl; if (o.mips === true) gl.generateMipmap(kind); gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, o.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(kind, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const w = o.wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(kind, gl.TEXTURE_WRAP_S, w); gl.texParameteri(kind, gl.TEXTURE_WRAP_T, w); if (o.mips && this.aniso) gl.texParameterf(kind, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, o.sharp || 4); gl.bindTexture(kind, null); return t; }
-  async #flat(path, mips) { const im = await picture(path), gl = this.gl, t = gl.createTexture(), K = gl.TEXTURE_2D; gl.bindTexture(K, t); gl.texStorage2D(K, mips ? 1 + Math.floor(Math.log2(Math.max(im.width, im.height))) : 1, gl.RGBA8, im.width, im.height); gl.texSubImage2D(K, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); return this.#finish(K, t, { mips }); }
+  async #flat(path, mips) { return this.#plain(await picture(path), mips); }
+  #plain(im, mips) { const gl = this.gl, t = gl.createTexture(), K = gl.TEXTURE_2D; gl.bindTexture(K, t); gl.texStorage2D(K, mips ? 1 + Math.floor(Math.log2(Math.max(im.width, im.height))) : 1, gl.RGBA8, im.width, im.height); gl.texSubImage2D(K, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); return this.#finish(K, t, { mips }); }
   /** A row of tiles becomes the layers of one texture. */
-  async #row(path, layers, size, o) { const im = await picture(path), gl = this.gl, t = gl.createTexture(), K = gl.TEXTURE_2D_ARRAY; gl.bindTexture(K, t); gl.texStorage3D(K, o.mips ? 1 + Math.log2(size) : 1, gl.RGBA8, size, size, layers); for (let k = 0; k < layers; k++) { gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, k * size); gl.texSubImage3D(K, 0, 0, 0, k, size, size, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); } gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); im.close(); return this.#finish(K, t, o); }
+  async #row(path, layers, size, o) { return this.#layers(await picture(path), layers, size, o); }
+  async #layers(im, layers, size, o, rest) {
+    const gl = this.gl, t = gl.createTexture(), K = gl.TEXTURE_2D_ARRAY, bit = rest ? 256 : size; gl.bindTexture(K, t); gl.texStorage3D(K, o.mips ? 1 + Math.log2(size) : 1, gl.RGBA8, size, size, layers);
+    for (let k = 0; k < layers; k++) for (let y = 0; y < size; y += bit) { gl.bindTexture(K, t); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, k * size); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y); gl.texSubImage3D(K, 0, 0, y, k, size, bit, 1, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.pixelStorei(gl.UNPACK_SKIP_PIXELS, 0); gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0); if (rest) await rest(); }
+    im.close(); gl.bindTexture(K, t); return this.#finish(K, t, o);
+  }
   #sheets(name, layers, size) { return this.#row(`Look/${name}.jpg`, layers, size, { mips: true, wrap: true, sharp: 8 }); }
 
   #loose(stride, layout) { const gl = this.gl, vao = gl.createVertexArray(), points = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, points); for (const [i, n, type, normal, at] of layout) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, type, normal, stride, at); } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.quads); gl.bindVertexArray(null); return { vao, points, size: 0, count: 0 }; }
@@ -36,12 +42,16 @@ export class Picture {
 
   // ---- a place
 
-  async enter(id, place, info) {
-    const gl = this.gl, at = `Levels/${id}/`, rooms = place.rooms.map((r, i) => ({ ...r, eye: info.rooms[i].eye })), pages = info.pages || 1, light = [null, null, null]; await Promise.all([
-      this.#row(at + 'light.png', pages * 2, 2048, {}).then((t) => { light[0] = t; }), this.#flat(at + 'reflect_mains.png', false).then((t) => { light[1] = t; }), this.#flat(at + 'reflect_emergency.png', false).then((t) => { light[2] = t; }),
-      each(rooms, 10, async (r) => { const [a, b] = await Promise.all([shape(at + r.name), shape(at + r.name + '_d')]); r.solid = a && mesh(gl, a); r.marks = b && mesh(gl, b); })]);
-    for (const r of this.rooms) { drop(gl, r.solid); drop(gl, r.marks); } for (const t of [this.light, this.mains, this.emergency]) if (t) gl.deleteTexture(t); [this.light, this.mains, this.emergency] = light; this.pages = pages; this.rooms = rooms; this.level = id; for (const s of this.slabs.values()) s.count = 0; await each(place.things, 8, (n) => this.thing(n, true));
+  /** Puts a place onto the graphics card, without showing it. how.slow: a little at a time, so that the picture does not stand still meanwhile. It may be hurried while it runs. */
+  async build(id, plan, files, how) {
+    const gl = this.gl, info = JSON.parse(new TextDecoder().decode(files.info)), pages = info.pages || 1, all = pages * 2 + plan.rooms.length; let since = performance.now(), done = 0; const rest = () => how.slow && performance.now() - since > 5 ? new Promise((r) => setTimeout(() => { since = performance.now(); r(); }, 4)) : null, b = { id, pages, probes: files.probes, info: files.info, rooms: [], light: [] };
+    b.light.push(await this.#layers(await unpack(files.light), pages * 2, 2048, {}, rest)); done = pages * 2; how.tell?.(done / all); for (const f of [files.mains, files.emergency]) { b.light.push(this.#plain(await unpack(f), false)); await rest(); }
+    for (let k = 0; k < plan.rooms.length; k++) { const [solid, marks] = files.rooms[k]; b.rooms.push({ ...plan.rooms[k], eye: info.rooms[k].eye, solid: solid && mesh(gl, solid), marks: marks && mesh(gl, marks) }); how.tell?.(++done / all); await rest(); }
+    await each(plan.things, 8, (n) => this.thing(n, true)); return b;
   }
+  /** Shows a place that has been built. */
+  enter(b) { [this.light, this.mains, this.emergency] = b.light; this.pages = b.pages; this.rooms = b.rooms; this.level = b.id; }
+  forget(b) { const gl = this.gl; for (const r of b.rooms) { drop(gl, r.solid); drop(gl, r.marks); } for (const t of b.light) gl.deleteTexture(t); }
   thing(name, wait) {
     let t = this.things.get(name); if (!t) { t = { mesh: null, marks: null }; this.things.set(name, t); t.coming = Promise.all([shape('Things/' + name), shape(`Things/${name}_d`)]).then(([a, b]) => { t.mesh = a && mesh(this.gl, a); t.marks = b && mesh(this.gl, b); t.coming = null; if (!t.mesh && !t.marks) console.warn('There is no mesh for ' + name); }); } return wait ? t.coming : t;
   }
@@ -64,7 +74,7 @@ export class Picture {
   /** eyes: [{ project, view }], the matrices as a browser has them. both: into the two layers of one picture at once. */
   draw(eyes, both, cheap) {
     const gl = this.gl, core = this.core, f = core.f, i = core.i, o = core.out; this.counted.calls = this.counted.triangles = 0; this.set = this.prepare(both, cheap); for (const p of Object.values(this.set)) p.ready(true); this.fresh(eyes.length); this.planes = eyes.map((e, k) => this.#look(e, k)); const passes = both ? [0] : eyes.map((_, k) => k); this.both = both; this.smokeIn = false;
-    for (const k of passes) { this.serial = (this.serial || 0) + 1; this.now = null; if (!both) { this.#look(eyes[k], 0); eyes[k].begin?.(); } gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (this.rooms.length && f[o + 6] < .999) this.#all(core, f, i, o); this.#veil(f, o); }
+    for (const k of passes) { this.serial = (this.serial || 0) + 1; this.now = null; if (!both) { this.#look(eyes[k], 0); eyes[k].begin?.(); } gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (this.rooms.length && f[o + 6] < .999) this.#all(core, f, i, o); this.#veil(f, o); this.#over(f, i); }
     gl.bindVertexArray(null);
   }
   #look(e, k) {      // view and projection, turned round because the game's space is left handed
@@ -95,12 +105,16 @@ export class Picture {
   /** The drawings on the screens that have changed. Has to be done once for every step of the game, whether or not it is drawn. */
   fresh() { if (this.taken === this.core.steps) return; this.taken = this.core.steps; const { f, i, u8 } = this.core; let a = this.core.part(4), n = i[a++]; this.shown = []; for (; n > 0; n--) { const name = i[a], count = i[a + 10], fresh = i[a + 11]; let s = this.slabs.get(name); if (!s) this.slabs.set(name, s = this.#slab()); if (fresh) { this.#fill(s, u8.subarray((a + 12) * 4, (a + 12 + count * 10) * 4)); s.count = count; } this.shown.push([a, s]); a += 12 + (fresh ? count * 10 : 0); } }
   #panels(core, f, i) {
-    const gl = this.gl; let u; this.shown.sort((p, q) => this.#far(q[0], f) - this.#far(p[0], f)); for (const [a, s] of this.shown) { if (!s.count) continue; u = this.#use('panel'); gl.uniformMatrix4fv(u.uModel, false, this.#frame(a + 2, a + 5, -1)); gl.uniform1f(u.uBright, f[a + 9]); this.#draw(s, s.count / 4 * 6); }
+    const gl = this.gl; let u; this.shown.sort((p, q) => this.#far(q[0], f) - this.#far(p[0], f)); for (const [a, s] of this.shown) { if (!s.count || i[a + 1] === 2) continue; u = this.#use('panel'); gl.uniformMatrix4fv(u.uModel, false, this.#frame(a + 2, a + 5, -1)); gl.uniform1f(u.uBright, f[a + 9]); this.#draw(s, s.count / 4 * 6); }
     // The two rays: ribbons that always turn their flat side to the eye.
     const at = core.part(5), v = new Float32Array(this.beamData), c = new Uint32Array(this.beamData), E = this.eye; let any = false; for (let h = 0; h < 2; h++) {
       const q = at + h * 7, on = f[q] > .5; any ||= on; const A = [f[q + 1], f[q + 2], f[q + 3]], B = [f[q + 4], f[q + 5], f[q + 6]], unit = (x) => { const l = Math.hypot(...x) || 1; return x.map((y) => y / l); }, cross = (x, y) => [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], wide = unit(cross(unit(B.map((x, k) => x - A[k])), unit(A.map((x, k) => x - E[k])))).map((x) => x * (on ? .0014 : 0));
       for (let k = 0; k < 4; k++) { const p = (h * 4 + k) * 10, e = k >= 2 ? B : A, s = k === 1 || k === 2 ? 1 : -1; v[p] = e[0] + wide[0] * s; v[p + 1] = e[1] + wide[1] * s; v[p + 2] = e[2] + wide[2] * s; v[p + 3] = s; v[p + 4] = k >= 2 ? 100 : -100; v[p + 5] = 1; v[p + 6] = 100; v[p + 7] = 0; v[p + 8] = 1; c[p + 9] = (k >= 2 ? 0xBF6FE6F4 : 0x0D6FE6F4) >>> 0; }
     } if (!any) return; this.#fill(this.beams, new Uint8Array(this.beamData)); u = this.#use('panel'); this.m.fill(0); this.m[0] = this.m[5] = this.m[10] = this.m[15] = 1; gl.uniformMatrix4fv(u.uModel, false, this.m); gl.uniform1f(u.uBright, 1); this.#draw(this.beams, 12);
+  }
+  /** What can be read even in the dark. */
+  #over(f, i) {
+    const gl = this.gl; for (const [a, s] of this.shown) { if (!s.count || i[a + 1] !== 2) continue; const u = this.#use('panel'); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, this.letters); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.uniformMatrix4fv(u.uModel, false, this.#frame(a + 2, a + 5, -1)); gl.uniform1f(u.uBright, f[a + 9]); this.#draw(s, s.count / 4 * 6); gl.enable(gl.DEPTH_TEST); }
   }
   #veil(f, o) { const gl = this.gl, dark = f[o + 6], edge = f[o + 7]; if (dark <= .004 && edge <= .01) return; const u = this.#use('veil'); gl.disable(gl.CULL_FACE); gl.disable(gl.DEPTH_TEST); gl.depthMask(false); gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.uniform1f(u.uDark, dark); gl.uniform1f(u.uEdge, edge > .01 ? Math.cos((62 - 36 * edge) * Math.PI / 180) : -2); this.#draw(this.bowl); gl.enable(gl.DEPTH_TEST); }
 }

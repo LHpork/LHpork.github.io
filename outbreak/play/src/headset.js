@@ -2,7 +2,7 @@
 import { IN } from './core.js';
 const SHARP = [.85, 1, 1.2], EDGES = [1, .67, .34], SAMPLES = 4;
 /** The inverse of where the player's room stands in the game, as a matrix a browser uses. */
-const home = (x, y, z, yaw, m) => { const c = Math.cos(yaw), s = Math.sin(yaw); m.set([c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, -(c * x + s * z), -y, -(s * x - c * z), 1]); return m; };
+const home = (x, y, z, yaw, m) => { const c = Math.cos(yaw), s = Math.sin(yaw); m.set([c, 0, s, 0, 0, 1, 0, 0, -s, 0, c, 0, -(c * x - s * z), -y, -(s * x + c * z), 1]); return m; };
 export const times = (a, b, o = new Float32Array(16)) => { for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) o[c * 4 + r] = a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3]; return o; };
 
 export class Headset {

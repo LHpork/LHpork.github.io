@@ -12,8 +12,16 @@ export async function shape(path) { have ??= fetch(new URL('../have.json', impor
 /** Runs through a list, a few at a time. */
 export async function each(list, some, f) { let k = 0; await Promise.all(Array.from({ length: Math.min(some, list.length) }, async () => { while (k < list.length) { const i = k++; await f(list[i], i); } })); }
 
+/** Every file of a place, still packed. tell(part) hears how much of it is there. plan: what Browser.Place says of it. */
+export async function place(id, plan, tell) {
+  const at = `Levels/${id}/`, out = { rooms: plan.rooms.map(() => [null, null]) }, need = async (name, how) => { const d = await get(at + name, how); if (!d) throw new Error(at + name + ' is missing'); return d; }, jobs = [
+    async () => { out.probes = await need('probes.bytes'); }, async () => { out.info = await need('info.json'); }, async () => { out.light = await need('light.png', 'blob'); }, async () => { out.mains = await need('reflect_mains.png', 'blob'); }, async () => { out.emergency = await need('reflect_emergency.png', 'blob'); },
+    ...plan.rooms.flatMap((r, i) => ['', '_d'].map((end, k) => async () => { out.rooms[i][k] = await shape(at + r.name + end); }))]; let done = 0; await each(jobs, 10, async (job) => { await job(); tell?.(++done / jobs.length); }); return out;
+}
+
 /** A picture as numbers: nothing about its colours is changed, and its lowest row comes first, as Unity has it. */
-export async function picture(path) { const b = await get(path, 'blob'); if (!b) throw new Error(path + ' is missing'); return createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
+export async function picture(path) { const b = await get(path, 'blob'); if (!b) throw new Error(path + ' is missing'); return unpack(b); }
+export function unpack(b) { return createImageBitmap(b, { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' }); }
 
 /** A mesh or a body as the art tools write it (Tools/Art/kit.py, figure.py). The numbers go to the graphics card as they are. */
 export function mesh(gl, b, figure) {

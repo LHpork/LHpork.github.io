@@ -20,7 +20,7 @@ namespace Outbreak
         static readonly int Suit = Id("_Suit"), Trim = Id("_Trim"), Glow = Id("_Glow"), GloveL = Id("_GloveL"), GloveR = Id("_GloveR"), Face = Id("_Face"), Face2 = Id("_Face2"), Bone = Id("_Bone"), Pulse = Id("_Pulse"), Infected = Id("_Infected"), Pattern = Id("_Pattern"), Flash = Id("_Flash"), Solid = Id("_Solid"), BodyA = Id("_A"), BodyB = Id("_B"), Mask = Id("_Mask");
         static int Id(string s) => Shader.PropertyToID(s);
 
-        readonly Game game; readonly Stage stage; readonly Headset headset; RoomView[] rooms = Array.Empty<RoomView>(); LevelDef level; Texture2DArray light; Texture2D reflectMains, reflectEmergency; readonly Material facility, facilityMarks, thing, thingMarks, glass, puff, panel; readonly Material[] solid = new Material[5], fading = new Material[5]; readonly Mesh pane;
+        readonly Game game; readonly Stage stage; readonly Headset headset; RoomView[] rooms = Array.Empty<RoomView>(); LevelDef level; Texture2DArray light; Texture2D reflectMains, reflectEmergency; readonly Material facility, facilityMarks, thing, thingMarks, glass, puff, panel, panelOver; readonly Material[] solid = new Material[5], fading = new Material[5]; readonly Mesh pane;
         readonly Dictionary<string, (Mesh mesh, Mesh marks)> things = new Dictionary<string, (Mesh, Mesh)>(); readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); readonly Vector4[] cube = new Vector4[6], lampAt = new Vector4[Stage.Lamps], lampColor = new Vector4[Stage.Lamps], bones = new Vector4[BodyShot.Most * 3];
         readonly Mesh smoke; readonly Dictionary<Panel, Slab> slabs = new Dictionary<Panel, Slab>(); readonly Mesh beams; readonly UiPoint[] beam = new UiPoint[8]; static readonly VertexAttributeDescriptor[] puffLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 1) },
             panelLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4) };
@@ -28,7 +28,7 @@ namespace Outbreak
 
         public Picture(Game g, Stage s, Headset h)
         {
-            game = g; stage = s; headset = h; facility = Files.Material("Facility"); facilityMarks = Files.Material("FacilityDecal"); thing = Files.Material("Thing"); thingMarks = Files.Material("ThingDecal"); glass = Files.Material("Glass"); puff = Files.Material("Puff"); panel = Files.Material("Panel"); pane = Shapes.Pane();
+            game = g; stage = s; headset = h; facility = Files.Material("Facility"); facilityMarks = Files.Material("FacilityDecal"); thing = Files.Material("Thing"); thingMarks = Files.Material("ThingDecal"); glass = Files.Material("Glass"); puff = Files.Material("Puff"); panel = Files.Material("Panel"); panelOver = new Material(panel) { renderQueue = (int)RenderQueue.Overlay + 100 }; panelOver.SetFloat("_Test", (float)CompareFunction.Always); pane = Shapes.Pane();
             for (int i = 0; i < 5; i++) { Files.Body b = Files.Figure((Creature)i); solid[i] = Files.Material("Figure"); solid[i].SetTexture(BodyA, b.a); solid[i].SetTexture(BodyB, b.b); solid[i].SetFloat(Mask, i == 0 ? 1 : 0); fading[i] = new Material(solid[i]) { hideFlags = HideFlags.HideAndDontSave }; fading[i].EnableKeyword("OB_FADES"); }
             Shader.SetGlobalTexture(Albedo, Files.Picture<Texture2DArray>("Look/env_albedo")); Shader.SetGlobalTexture(Surface, Files.Picture<Texture2DArray>("Look/env_surface")); Shader.SetGlobalTexture(Decals, Files.Picture<Texture2D>("Look/decals")); Shader.SetGlobalTexture(Puffs, Files.Picture<Texture2D>("Look/puffs")); Shader.SetGlobalTexture(LettersAt, Files.Picture<Texture2D>("Look/letters"));
             smoke = Dynamic("smoke", stage.puffs.Length, puffLayout); smoke.SetIndexBufferParams(stage.puffs.Length / 4 * 6, IndexFormat.UInt16); smoke.SetIndexBufferData(Shapes.Quads(stage.puffs.Length / 4), 0, 0, stage.puffs.Length / 4 * 6, Quiet);
@@ -70,10 +70,10 @@ namespace Outbreak
 
         public void Draw()
         {
-            if (level == null || game.place == null || game.place.level != level) return;
+            if (level == null || game.place == null || game.place.level != level) { if (game.loading) Panels(true); return; }
             Shader.SetGlobalFloat(Clock, stage.time); Shader.SetGlobalFloat(Fog, stage.fog); Shader.SetGlobalFloat(Exposure, stage.exposure); Shader.SetGlobalVector(FogColor, stage.fogColor.U4()); int lamps = 0;
             for (int i = 0; i < Stage.Lamps; i++) if (stage.lampAt[i].w > 0) { lampAt[lamps] = stage.lampAt[i].U4(); lampColor[lamps++] = stage.lampColor[i].U4(); } Shader.SetGlobalInteger(LampCount, lamps); Shader.SetGlobalVectorArray(LampAt, lampAt); Shader.SetGlobalVectorArray(LampColor, lampColor);
-            Rooms(); Things(); Bodies(); Smoke(); Panels();
+            Rooms(); Things(); Bodies(); Smoke(); Panels(false);
         }
 
         void Rooms()
@@ -116,19 +116,21 @@ namespace Outbreak
             int n = stage.puffCount; if (n == 0) return; smoke.SetVertexBufferData(stage.puffs, 0, 0, n * 4, 0, Quiet); smoke.SetSubMesh(0, new SubMeshDescriptor(0, n * 6) { bounds = Everywhere, vertexCount = n * 4 }, Quiet); Graphics.RenderMesh(With(puff, null, Everywhere), smoke, 0, Matrix4x4.identity);
         }
 
-        void Panels()
+        /// <param name="dark">Nothing else is there yet: only what can be seen in the dark.</param>
+        void Panels(bool dark)
         {
             foreach (Panel p in game.screens.panels)
             {
-                if (!p.shown || p.bright <= 0.01f || p.ui.Count == 0) continue; if (!p.glass && Vec3.Dot(game.body.pose.head - p.at, p.Facing) < 0) continue; if (!slabs.TryGetValue(p, out Slab s)) { slabs[p] = s = new Slab { mesh = Dynamic(p.id, 4096, panelLayout) }; Room r = level.RoomAt(p.at + p.Facing * 0.1f); s.room = r != null ? r.id : -1; }
+                if (!p.shown || p.bright <= 0.01f || p.ui.Count == 0 || dark && !p.over) continue; if (!p.glass && Vec3.Dot(game.body.pose.head - p.at, p.Facing) < 0) continue; if (!slabs.TryGetValue(p, out Slab s)) { slabs[p] = s = new Slab { mesh = Dynamic(p.id, 4096, panelLayout) }; Room r = p.glass ? null : level.RoomAt(p.at + p.Facing * 0.1f); s.room = r != null ? r.id : -1; }
                 if (!p.glass && s.room >= 0 && !game.sight.seen[s.room]) continue; int n = p.ui.Count;
                 if (s.version != p.version)
                 {
                     s.version = p.version; if (s.mesh.vertexCount < n) s.mesh.SetVertexBufferParams(Mathf.NextPowerOfTwo(n), panelLayout); int q = n / 4 * 6; if (s.order.Length < q) { s.order = Shapes.Quads(Mathf.Min(16384, Mathf.NextPowerOfTwo(n / 4))); s.mesh.SetIndexBufferParams(s.order.Length, IndexFormat.UInt16); s.mesh.SetIndexBufferData(s.order, 0, 0, s.order.Length, Quiet); }
                     s.mesh.SetVertexBufferData(p.ui.points, 0, 0, n, 0, Quiet); s.mesh.SetSubMesh(0, new SubMeshDescriptor(0, q) { vertexCount = n, bounds = new Bounds(Vector3.zero, new Vector3(p.width * p.ui.unit, p.height * p.ui.unit, 0.05f)) }, Quiet);
                 }
-                Matrix4x4 m = Matrix4x4.TRS(p.at.U(), p.turn.U(), Vector3.one); s.look.SetFloat(Bright, p.bright); Graphics.RenderMesh(With(panel, s.look, Around(new Bounds(Vector3.zero, new Vector3(p.width * p.ui.unit, p.height * p.ui.unit, 0.05f)), m)), s.mesh, 0, m);
+                Matrix4x4 m = Matrix4x4.TRS(p.at.U(), p.turn.U(), Vector3.one); s.look.SetFloat(Bright, p.bright); Graphics.RenderMesh(With(p.over ? panelOver : panel, s.look, Around(new Bounds(Vector3.zero, new Vector3(p.width * p.ui.unit, p.height * p.ui.unit, 0.05f)), m)), s.mesh, 0, m);
             }
+            if (dark) return;
             // The two rays: ribbons that always turn their flat side to the eye.
             Vec3 eye = game.body.pose.head; bool any = false; for (int h = 0; h < 2; h++)
             {

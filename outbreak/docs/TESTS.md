@@ -6,7 +6,7 @@ As of 27 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 123 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 124 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
 | Every draw of tasks can be finished | tested over many seeds |
 | Eight players over real sockets, a killed host replaced by the next player, a lost connection picked up again, bad networks (delay, loss, doubled packets) | `Tools/Sim/net-test.sh` and the tests in `NetTests` |
 | All scripts against the real Unity 6000.3.28f1 and package assemblies, for the headset and for the editor | `Tools/Unity/check.py`: everything compiles |
@@ -14,7 +14,8 @@ As of 27 December 2026.
 | Browser: start page, lobby, training, a whole match to the results and back | Chromium. No errors; memory stayed at 95 MB for the game and 37 MB for the page |
 | Browser, over the internet's PeerJS server: joining by code, quick play into a public lobby, friend request, acceptance, online state, invitation, voice in both directions, a broken connection, **the host crashing in the middle of a match and the next player taking over**, coming in late at the new host | two to four separate browsers on one computer, with a synthetic microphone |
 | Browser: name, friend code, friends and career are still there after reloading | Chromium |
-| Browser VR: entering, pushing off with the hands, both eyes drawn at once and one after the other, leaving | Meta's *Immersive Web Emulation Runtime* imitating a Quest 3, plus a stand-in for the layers it lacks |
+| Browser: starting a match goes dark for about 0.3 seconds. On a line of 40 Mbit/s, started straight after the page had opened, one waits in the lit lobby until the facility has arrived; with a line that is cut on the way too | Chromium with a slowed line |
+| Browser VR: entering, pushing off with the hands, both eyes drawn at once and one after the other, the eyes are where the game says the head is (lobby and match, turned too), starting a match, leaving | Meta's *Immersive Web Emulation Runtime* imitating a Quest 3, plus a stand-in for the layers it lacks |
 
 ## Not tested
 

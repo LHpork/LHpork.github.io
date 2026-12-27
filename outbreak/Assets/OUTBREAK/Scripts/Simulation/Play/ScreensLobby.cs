@@ -62,7 +62,7 @@ namespace Outbreak.Simulation
         void Training(Ui u)
         {
             Frame(u, "TRAINING", P.trained ? "Done. You can come back at any time." : "Five minutes. Nobody is watching.", "hand"); string[] steps = { "Push yourself along with your hands", "Climb, hang and leap", "Carry a cell and start a generator", "Send a creature the wrong way", "Bring somebody back, with your hands", "Then see it from the other side" }; for (int i = 0; i < steps.Length; i++) { u.Ring(70, 160 + i * 74, 22, 17, 1, Ink.Teal); u.Text((i + 1).ToString(), 70, 142 + i * 74, 30, Ink.White, "bold", 0.5f); u.Text(steps[i], 118, 140 + i * 74, 34, Ink.White); }
-            if (u.Button("go", 860, 160, 580, 200, "START TRAINING", 1, "run", false, g.CanTrain, 52)) g.Train(); u.Text(g.CanTrain ? "You move with your arms here. There is no stick for walking. If you feel unwell, open SETTINGS and raise the vignette, or sit down." : "Training is for one. Leave this lobby first.", 864, 384, 28, Ink.Grey, "body", 0, 570); Foot(u);
+            if (u.Button("go", 860, 160, 580, 200, g.Coming ? "COMING  " + (int)(g.Fetched("training") * 100) + " %" : "START TRAINING", 1, "run", false, g.CanTrain && !g.Coming, 52)) g.Train(); u.Text(g.CanTrain ? "You move with your arms here. There is no stick for walking. If you feel unwell, open SETTINGS and raise the vignette, or sit down." : "Training is for one. Leave this lobby first.", 864, 384, 28, Ink.Grey, "body", 0, 570); Foot(u);
         }
 
         // ---- people

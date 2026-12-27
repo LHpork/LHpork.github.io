@@ -12,7 +12,7 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed partial class Screens
     {
-        enum Page { None, Reveal, Choose, Down, Out, Results, Menu, Link, Invite }
+        enum Page { None, Reveal, Choose, Down, Out, Results, Menu, Link, Invite, Way }
         readonly Game g; readonly Letters letters; public readonly List<Panel> panels = new List<Panel>(); readonly Panel wrist, front, words; readonly Panel[] tags = new Panel[2], names = new Panel[MatchState.Players]; public readonly Beam[] beams = new Beam[2]; readonly bool[] holds = new bool[2]; float time; Page page; float pageFor; bool menu, menuWas; string asked = "", askedCode = ""; float askedLeft;
         Settings S => g.settings; Profile P => g.profile;
 
@@ -64,11 +64,11 @@ namespace Outbreak.Simulation
         float turn; Vec3 anchor; bool placed;
         public void Update(float dt)
         {
-            time += dt; Pose me = g.body.pose; Vec3 head = me.head; float yaw = me.headRot.Yaw; askedLeft = Math.Max(0, askedLeft - dt); revealFor = Math.Max(0, revealFor - dt); Actor a = g.Me; MatchState s = g.State;
+            time += dt; Pose me = g.body.pose; Vec3 head = me.head; float yaw = me.headRot.Yaw; askedLeft = Math.Max(0, askedLeft - dt); dark = g.loading ? dark + dt : 0; if (!g.loading) revealFor = Math.Max(0, revealFor - dt); Actor a = g.Me; MatchState s = g.State;
             // the wrist
             int side = 1 - g.body.Main; Quat q = me.HandRot(side); Vec3 up = q * Vec3.Up, at = me.Hand(side) + up * 0.055f + q * Vec3.Forward * -0.10f; wrist.Face(at, up, q * Vec3.Right * (side == 0 ? -1 : 1)); Vec3 to = (head - at).Normalized; float facing = Vec3.Dot(up, to); wrist.bright = Mathx.Clamp01((facing - 0.25f) / 0.25f); wrist.shown = wrist.bright > 0.02f && Vec3.Distance(at, head) < 0.95f && !(g.body.Spectating);
             // the glass in front
-            Page want = Wanted(a, s); if (want != page) { page = want; pageFor = 0; placed = false; if (want == Page.Results || want == Page.Choose) g.sound.Flat("ui_open", 0.5f, 1, 0, Bus.Interface); } pageFor += dt; front.shown = page != Page.None; if (front.shown) { front.touchable = page != Page.Reveal && page != Page.Down && page != Page.Link; Vec3 dir = Vec3.FromYaw(yaw); float off = Mathx.WrapAngle(turn - yaw); if (!placed || Vec3.Distance(anchor, head) > 0.55f || Math.Abs(off) > 1.1f || page == Page.Down) { if (!placed) { anchor = head; turn = yaw; placed = true; } else { float k = Mathx.Clamp01(dt * (page == Page.Down ? 5 : 3.5f)); anchor = Vec3.Lerp(anchor, head, k); turn += Mathx.WrapAngle(yaw - turn) * k; } } _ = dir; Vec3 f = Vec3.FromYaw(turn); front.Face(Room(front, 0.0008f, anchor, f, 0.92f, 0.10f), (f + Vec3.Down * 0.1f).Normalized * -1, Vec3.Up); }
+            Page want = Wanted(a, s); if (want != page) { page = want; pageFor = 0; placed = false; if (want == Page.Results || want == Page.Choose) g.sound.Flat("ui_open", 0.5f, 1, 0, Bus.Interface); } pageFor += dt; front.shown = page != Page.None; if (front.shown) { front.touchable = page != Page.Reveal && page != Page.Down && page != Page.Link && page != Page.Way; front.over = g.loading; Vec3 dir = Vec3.FromYaw(yaw); float off = Mathx.WrapAngle(turn - yaw); if (!placed || Vec3.Distance(anchor, head) > 0.55f || Math.Abs(off) > 1.1f || page == Page.Down) { if (!placed) { anchor = head; turn = yaw; placed = true; } else { float k = Mathx.Clamp01(dt * (page == Page.Down ? 5 : 3.5f)); anchor = Vec3.Lerp(anchor, head, k); turn += Mathx.WrapAngle(yaw - turn) * k; } } _ = dir; Vec3 f = Vec3.FromYaw(turn); front.Face(Room(front, 0.0008f, anchor, f, 0.92f, 0.10f), (f + Vec3.Down * 0.1f).Normalized * -1, Vec3.Up); }
             // the words
             wordsTurn = !wordsPlaced ? yaw : wordsTurn + Drift(Mathx.WrapAngle(yaw - wordsTurn), 0.45f) * Mathx.Clamp01(dt * 4); wordsPlaced = true; Vec3 w = Vec3.FromYaw(wordsTurn); words.Face(Room(words, 0.0009f, head, w, 1.25f, 0.46f), (w * -1 + Vec3.Up * 0.33f).Normalized, Vec3.Up); words.shown = HasWords();
             for (int h = 0; h < 2; h++) { Focus f = g.body.focus[h]; bool on = f.Any && S.showHints && page == Page.None && !(g.body.atScreen[h]); tags[h].shown = on; if (!on) continue; Vec3 spot = me.Hand(h) + Vec3.Up * 0.11f; tags[h].Face(spot + (head - spot).Normalized * 0.05f, (head - spot).Normalized, Vec3.Up); }
@@ -85,11 +85,11 @@ namespace Outbreak.Simulation
 
         Page Wanted(Actor a, MatchState s)
         {
-            if (g.session.Status == SessionStatus.Reconnecting || g.session.Status == SessionStatus.Migrating) return Page.Link; if (menu) return Page.Menu; if (askedLeft > 0 && !g.InMatch) return Page.Invite; if (!g.InMatch || a == null) return g.InMatch && s.phase == MatchPhase.Results ? Page.Results : Page.None; if (s.phase == MatchPhase.Results) return Page.Results;
+            if (g.session.Status == SessionStatus.Reconnecting || g.session.Status == SessionStatus.Migrating) return Page.Link; if (g.loading) return dark > 0.4f ? Page.Way : Page.None; if (menu) return Page.Menu; if (askedLeft > 0 && !g.InMatch) return Page.Invite; if (!g.InMatch || a == null) return g.InMatch && s.phase == MatchPhase.Results ? Page.Results : Page.None; if (s.phase == MatchPhase.Results) return Page.Results;
             if (!a.used) return Page.Out; if (a.chooses && (a.life == Life.Turning || a.alpha && s.phase == MatchPhase.HeadStart)) return Page.Choose; if (revealFor > 0) return Page.Reveal; if (a.life == Life.Downed) return Page.Down; if (!a.InPlay) return outFor(a) ? Page.Out : Page.None; return Page.None;
         }
         bool outFor(Actor a) => true;
-        float revealFor; bool revealAlpha; float upgradeSaid = -99;
+        float revealFor, dark; bool revealAlpha; float upgradeSaid = -99;
 
         public void Event(in GameEvent e)
         {

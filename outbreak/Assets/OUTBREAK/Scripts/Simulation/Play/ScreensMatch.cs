@@ -55,7 +55,7 @@ namespace Outbreak.Simulation
 
         void Front(Ui u)
         {
-            u.Box(0, 0, u.width, u.height, Ink.Back, 30); MatchState s = g.State; Actor a = g.Me; switch (page) { case Page.Reveal: Reveal(u, s); break; case Page.Choose: Choose(u, s, a); break; case Page.Down: Down(u, s, a); break; case Page.Out: Out(u, s, a); break; case Page.Results: Results(u, s, a); break; case Page.Menu: Menu(u, s); break; case Page.Link: Link(u); break; case Page.Invite: u.Icon("people", 580, 160, 120, Ink.Teal); u.Text(asked + " asks you to join.", 580, 270, 44, Ink.White, "bold", 0.5f); if (u.Button("iy", 150, 400, 420, 130, "JOIN", 1, "check")) { askedLeft = 0; g.Join(askedCode); } if (u.Button("in", 590, 400, 420, 130, "NOT NOW", 0, "cross")) askedLeft = 0; break; }
+            u.Box(0, 0, u.width, u.height, Ink.Back, 30); MatchState s = g.State; Actor a = g.Me; switch (page) { case Page.Reveal: Reveal(u, s); break; case Page.Choose: Choose(u, s, a); break; case Page.Down: Down(u, s, a); break; case Page.Out: Out(u, s, a); break; case Page.Results: Results(u, s, a); break; case Page.Menu: Menu(u, s); break; case Page.Link: Link(u); break; case Page.Way: Way(u); break; case Page.Invite: u.Icon("people", 580, 160, 120, Ink.Teal); u.Text(asked + " asks you to join.", 580, 270, 44, Ink.White, "bold", 0.5f); if (u.Button("iy", 150, 400, 420, 130, "JOIN", 1, "check")) { askedLeft = 0; g.Join(askedCode); } if (u.Button("in", 590, 400, 420, 130, "NOT NOW", 0, "cross")) askedLeft = 0; break; }
             float f = Mathx.Clamp01(pageFor * 5); if (f < 1) for (int i = 0; i < u.Count; i++) u.points[i].color = Ink.Fade(u.points[i].color, f);
         }
         void Reveal(Ui u, MatchState s)
@@ -100,6 +100,12 @@ namespace Outbreak.Simulation
                 case 1: SettingsBody(u, 24, 104, u.width - 48, u.height - 124); break;
                 default: LobbyState l = g.Lobby; int n = 0; for (int i = 0; i < l.seats.Length; i++) { Seat q = l.seats[i]; if (!q.taken || i == g.Seat) continue; if (u.Button("mp" + i, 24, 110 + n * 72, 420, 64, q.name, 0, g.Silenced(q.account) ? "mute" : "person", chosen == i)) { chosen = i; reporting = false; } n++; } if (n == 0) u.Text("The others are bots.", 40, 130, 30, Ink.Grey); if (chosen >= 0 && l.seats[chosen].taken && chosen != g.Seat) Person(u, l.seats[chosen], 480, 104, 656); break;
             }
+        }
+        /// <summary>What is read in the dark while a place is being opened.</summary>
+        void Way(Ui u)
+        {
+            string id = g.place.level.id; float part = g.Fetched(id); u.Edge(0, 0, u.width, u.height, Ink.Teal, 30, 4); u.Ring(580, 230, 90, 72, part < 1 ? part : (time * 0.6f) % 1, Ink.Teal); u.Text(id == "lobby" ? "BACK TO THE HOLDING AREA" : id == "training" ? "OPENING THE TRAINING" : "OPENING THE FACILITY", 580, 370, 60, Ink.White, "title", 0.5f);
+            u.Text(part < 1 ? (int)(part * 100) + " % has arrived. It goes on by itself." : "It goes on in a moment.", 580, 470, 36, Ink.Grey, "body", 0.5f);
         }
         void Link(Ui u) { u.Edge(0, 0, u.width, u.height, Ink.Amber, 30, 4); u.Ring(580, 230, 90, 72, (time * 0.6f) % 1, Ink.Amber); u.Text(g.session.Status == SessionStatus.Migrating ? "THE HOST IS GONE" : "CONNECTION LOST", 580, 360, 66, Ink.White, "title", 0.5f); u.Text(g.session.Status == SessionStatus.Migrating ? "Another player takes over. The match goes on in a moment." : "Trying again. Your place is kept.", 580, 460, 36, Ink.Grey, "body", 0.5f); }
 

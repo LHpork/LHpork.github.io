@@ -75,6 +75,18 @@ public class GameTests
     }
 
     /// <summary>One person among bots is the first infected now and then, not every time, and never waits longer than the board says.</summary>
+    /// <summary>In a browser the facility has to be fetched first. Until it is there one stands in the light, and is told so.</summary>
+    [Test] public void Nothing_Begins_Before_The_Place_Has_Arrived()
+    {
+        using var h = new Headset(dir) { dt = 1 / 30f }; h.Run(0.3f); var wrong = new List<string>(); h.g.fetched["site09"] = 0.43f; h.g.fetched["training"] = 0.2f; h.Before("term_play"); h.Press("term_play", "s0"); h.Run(8); Assert.IsFalse(h.g.InMatch); Assert.IsTrue(h.g.Coming); Assert.AreEqual(LobbyPhase.Gathering, h.g.Lobby.phase); Assert.AreEqual(0, h.g.Dark, 0.01f, "one can see"); Assert.That(h.Reads("term_play"), Does.Contain("43 %")); Assert.That(h.Reads("wall"), Does.Contain("43 %")); Layout.Check(h.Panel("term_play"), "coming", wrong); Layout.Check(h.Panel("wall"), "coming", wrong);
+        h.Press("term_play", "stop"); h.g.fetched["site09"] = 1; h.Run(5); Assert.IsFalse(h.g.InMatch, "it was called off"); h.g.fetched["site09"] = 0.9f; h.Press("term_play", "s0"); h.Run(1); h.g.fetched["site09"] = 1; Assert.IsTrue(h.Until(() => h.g.InMatch, 6), "it begins by itself"); Assert.AreEqual("site09", h.g.State.level); h.g.Leave(); h.Run(0.5f);
+        h.g.fetched["site09"] = 0.5f; h.g.ToggleReady(); h.Run(8); Assert.IsFalse(h.g.InMatch); Assert.IsFalse(h.g.Mine.ready); h.g.fetched["site09"] = 1; h.Run(0.3f); Assert.IsTrue(h.g.Mine.ready, "the red button counts once it is there"); h.g.ToggleReady(); h.Run(0.3f); Assert.IsFalse(h.g.Mine.ready);
+        h.Before("term_training"); h.Press("term_training", "go"); h.Run(1); Assert.That(h.Reads("term_training"), Does.Contain("20 %")); Layout.Check(h.Panel("term_training"), "coming", wrong); h.g.fetched["training"] = 1; Assert.IsTrue(h.Until(() => h.g.InMatch, 6)); Assert.AreEqual("training", h.g.State.level);
+        // Whoever comes into a match that already runs may have to wait in the dark, but not without a word.
+        h.g.Leave(); h.g.loading = true; h.g.fetched["lobby"] = 0.3f; h.Run(0.2f); Assert.IsFalse(h.Panel("front").shown, "not for a moment only"); h.Run(0.6f); Assert.AreEqual(1, h.g.Dark); Assert.IsTrue(h.Panel("front").shown && h.Panel("front").over); Assert.That(h.Reads("front"), Does.Contain("30 %")); Layout.Check(h.Panel("front"), "way", wrong); h.g.fetched.Clear(); foreach (string id in new[] { "site09", "training" }) { h.g.fetched[id] = 1; h.g.Solo(id == "site09" ? GameMode.Outbreak : GameMode.Training); Assert.IsTrue(h.Until(() => h.g.InMatch, 6)); h.Run(0.6f); Layout.Check(h.Panel("front"), "way " + id, wrong); h.g.Leave(); h.Run(0.3f); }
+        h.g.loading = false; h.Run(0.8f); Assert.IsFalse(h.Panel("front").shown); Assert.AreEqual(0, h.g.Dark, 0.01f); Assert.That(h.missing, Is.Empty); Assert.That(wrong, Is.Empty, string.Join("\n", wrong.Take(20)));
+    }
+
     [Test] public void Alone_Among_Bots_Everybody_Takes_A_Turn()
     {
         var q = new AlphaQueue(); var me = new List<string> { "me" }; int mine = 0, since = 0; for (uint k = 0; k < 400; k++) { List<string> l = AlphaQueue.Line(me, 7, 1); Assert.AreEqual(4, l.Count); int promised = q.LongestWait("me", l); Assert.LessOrEqual(promised, 3); if (q.Pick(l, 1, k)[0] == "me") { mine++; since = 0; } else Assert.Less(++since, 7); } Assert.That(mine, Is.InRange(85, 115)); Assert.AreEqual(8, AlphaQueue.Line(Enumerable.Range(0, 8).Select(i => "p" + i).ToList(), 0, 1).Count);

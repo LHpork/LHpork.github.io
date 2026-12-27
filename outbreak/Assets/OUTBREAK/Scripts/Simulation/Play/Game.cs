@@ -55,7 +55,7 @@ namespace Outbreak.Simulation
         /// <summary>What went wrong or right just now, for the screens to say.</summary>
         public string Notice { get; private set; } = ""; public float NoticeLeft { get; private set; } public bool NoticeBad { get; private set; } public void Tell(string text, bool bad = false) { Notice = text; NoticeLeft = Math.Max(5, text.Length * 0.07f); NoticeBad = bad; if (bad) sound?.Flat("ui_no", 0.6f, 1, 0, Bus.Interface); }
         /// <summary>What the player is waiting for: "" = nothing.</summary>
-        public string Waiting => pending != null ? "Connecting…" : opening ? "Opening the lobby…" : seekFor >= 0 ? "Looking for a lobby…" : "";
+        public string Waiting => pending != null ? "Connecting…" : opening ? "Opening the lobby…" : seekFor >= 0 ? "Looking for a lobby…" : Coming ? (coming == "training" ? "Bringing the training here… " : "Bringing the facility here… ") + (int)(Fetched(coming) * 100) + " %" : "";
         GameSession pending; bool opening; float seekFor = -1; GameMode? seekMode; int seekStep; Finder finder; float findIn; public IReadOnlyList<RoomInfo> Rooms => finder != null ? (IReadOnlyList<RoomInfo>)finder.rooms : new RoomInfo[0]; public string Address { get; private set; } = "";
         public bool IsHost => session != null && session.IsHost; public bool Alone => Lobby == null || Lobby.Count <= 1; public bool Reachable { get; private set; } /// <summary>A line through the online service is open: friends far away can come in.</summary>
         public bool Shared { get; private set; } readonly List<IDisposable> old = new List<IDisposable>();
@@ -76,7 +76,7 @@ namespace Outbreak.Simulation
             }
             catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
-        void Hook() { ClientSession c = Client; if (c == null || c == hooked) return; hooked = c; c.Happened += Event; c.Warped += (at, yaw) => { if (c != Client) return; body.Put(at, yaw); arriving = 0; }; c.Spoke += Heard; c.MatchEnded += () => { if (c == Client && !booked && live != null) Book(); }; }
+        void Hook() { ClientSession c = Client; if (c == null || c == hooked) return; hooked = c; coming = ""; c.Happened += Event; c.Warped += (at, yaw) => { if (c != Client) return; body.Put(at, yaw); arriving = 0; }; c.Spoke += Heard; c.MatchEnded += () => { if (c == Client && !booked && live != null) Book(); }; }
 
         /// <summary>Lets friends in from everywhere: opens a line through the online service. then: with the code, or null if it did not work.</summary>
         public void Share(bool isPublic, Action<string> then = null)
@@ -86,8 +86,8 @@ namespace Outbreak.Simulation
         public void Close() { if (!IsHost) return; session.Host.Open(false); if (Shared) { online.Leave(); Shared = false; } }
 
         /// <summary>Walks into the best open lobby there is. If there is none, this one is opened, so that the next who looks finds it.</summary>
-        public void QuickPlay(GameMode? mode) { if (Waiting != "" || InMatch) return; seekFor = 0; seekMode = mode; seekStep = 0; }
-        public void StopLooking() { seekFor = -1; if (pending != null) { pending.Dispose(); pending = null; } }
+        public void QuickPlay(GameMode? mode) { coming = ""; if (Waiting != "" || InMatch) return; seekFor = 0; seekMode = mode; seekStep = 0; }
+        public void StopLooking() { coming = ""; seekFor = -1; if (pending != null) { pending.Dispose(); pending = null; } }
         void Seek(float dt)
         {
             if (seekFor < 0 || pending != null || opening) return; seekFor += dt; if (seekStep == 0) { seekStep = 1; if (online.Ready) { opening = true; online.Quick(seekMode, r => { opening = false; if (seekFor < 0) { r?.line?.Dispose(); return; } if (r != null && !r.Failed) { seekFor = -1; Enter(GameSession.Join(r.line, r.peer, r.code, Me_(), balance)); } }); return; } }
@@ -98,7 +98,7 @@ namespace Outbreak.Simulation
         /// <summary>By code: first on this network, then through the online service. An address works too.</summary>
         public void Join(string code)
         {
-            code = (code ?? "").Trim().ToUpperInvariant(); if (code.Length < 4 || Waiting != "") return; if (string.Equals(code, Lobby?.code, StringComparison.OrdinalIgnoreCase)) { Tell("That is this lobby."); return; } codeWanted = code; codeFor = files.network ? 0 : 9; try { codeFinder?.Dispose(); codeFinder = files.network ? openFinder(code) : null; } catch (SocketException) { codeFinder = null; }
+            coming = ""; code = (code ?? "").Trim().ToUpperInvariant(); if (code.Length < 4 || Waiting != "") return; if (string.Equals(code, Lobby?.code, StringComparison.OrdinalIgnoreCase)) { Tell("That is this lobby."); return; } codeWanted = code; codeFor = files.network ? 0 : 9; try { codeFinder?.Dispose(); codeFinder = files.network ? openFinder(code) : null; } catch (SocketException) { codeFinder = null; }
         }
         Finder codeFinder; string codeWanted = ""; float codeFor; public bool LooksForCode => codeWanted != "";
         void SeekCode(float dt)
@@ -114,13 +114,20 @@ namespace Outbreak.Simulation
         /// <summary>Back into a lobby of one's own.</summary>
         public void Leave() { StopLooking(); OpenOwn(new MatchRules(), false); }
 
-        public void ToggleReady() { Seat s = Mine; if (s == null || InMatch) return; Client.SetReady(!s.ready); sound.Flat(s.ready ? "ui_slide" : "ui_ok", 0.7f, 1, 0, Bus.Interface); } public Seat Mine => Lobby != null && Seat >= 0 ? Lobby.seats[Seat] : null;
+        /// <summary>How much of a place has arrived on this device, from 0 to 1. A browser has to fetch it first; everywhere else it is there.</summary>
+        public float Fetched(string level) => fetched.TryGetValue(level, out float part) ? part : 1; public readonly Dictionary<string, float> fetched = new Dictionary<string, float>();
+        /// <summary>Somebody wants to begin, but the place has not arrived yet. They wait where there is light, and it begins by itself.</summary>
+        public bool Coming => coming != ""; string coming = ""; bool comingAll;
+        bool Holds(string level, bool all) { if (Fetched(level) >= 1) return false; coming = level; comingAll = all; return true; }
+        void Come() { if (coming == "") return; if (InMatch || Lobby == null) { coming = ""; return; } if (Fetched(coming) < 1) return; coming = ""; if (comingAll) Begin(); else if (Mine != null && !Mine.ready) ToggleReady(); }
+
+        public void ToggleReady() { Seat s = Mine; if (s == null || InMatch) return; if (Coming) { coming = ""; sound.Flat("ui_slide", 0.7f, 1, 0, Bus.Interface); return; } if (!s.ready && Holds(Lobby.rules.level, false)) { sound.Flat("ui_ok", 0.7f, 1, 0, Bus.Interface); return; } Client.SetReady(!s.ready); sound.Flat(s.ready ? "ui_slide" : "ui_ok", 0.7f, 1, 0, Bus.Interface); } public Seat Mine => Lobby != null && Seat >= 0 ? Lobby.seats[Seat] : null;
         /// <summary>The host may begin at once; bots take the places that are empty.</summary>
-        public void Begin() { if (IsHost && !InMatch) Client.StartNow(); }
-        public void Solo(GameMode mode) { if (!IsHost || InMatch) return; Rules(MatchRules.For(mode)); session.Host.Open(false); Begin(); }
+        public void Begin() => Begin(Lobby?.rules.level); void Begin(string level) { if (IsHost && !InMatch && !Holds(level, true)) Client.StartNow(); }
+        public void Solo(GameMode mode) { if (!IsHost || InMatch) return; MatchRules r = MatchRules.For(mode); Rules(r); session.Host.Open(false); Begin(r.level); }
         public void Rules(MatchRules r) { if (IsHost && !InMatch) { r.Clean(); Client.SetRules(r); } }
         MatchRules before; public bool CanTrain => IsHost && Alone && !InMatch;
-        public void Train() { if (!CanTrain) { Tell("Training is for one. Leave this lobby first.", true); return; } before = Lobby.rules.mode == GameMode.Training ? new MatchRules() : Lobby.rules; session.Host.Open(false); Rules(MatchRules.For(GameMode.Training)); Begin(); }
+        public void Train() { if (!CanTrain) { Tell("Training is for one. Leave this lobby first.", true); return; } before = Lobby.rules.mode == GameMode.Training ? new MatchRules() : Lobby.rules; session.Host.Open(false); MatchRules r = MatchRules.For(GameMode.Training); Rules(r); Begin(r.level); }
 
         // ---- others
 
@@ -188,7 +195,7 @@ namespace Outbreak.Simulation
         public void Update(float dt, in RigInput rig)
         {
             dt = Mathx.Clamp(dt, 0, 0.1f); time += dt; NoticeLeft = Math.Max(0, NoticeLeft - dt); online.Update(dt); Arrive(dt); if (!InMatch) { Seek(dt); SeekCode(dt); if (finder == null && files.network && (findIn -= dt) <= 0) { findIn = 5; try { finder = openFinder(""); } catch (SocketException) { } } finder?.Update(dt); } else if (finder != null) { finder.Dispose(); finder = null; }
-            if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
+            if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); Come(); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
             sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
             particles.flashes = settings.reducedFlashes ? 0.25f : 1; particles.Update(me.head, live, dt); screens.Update(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
@@ -198,7 +205,7 @@ namespace Outbreak.Simulation
         /// <summary>The holding area lives a little too: the lamp on the button, and the lock that opens when it begins.</summary>
         void Rest(float dt)
         {
-            LobbyState l = Lobby; if (l == null) return; int gate = Index("gate"), ready = Index("ready"); bool counting = l.phase == LobbyPhase.Countdown; DeviceNow g = idle.devices[gate]; g.value = Mathx.MoveTowards(g.value, counting ? 1 : 0, dt * 0.35f); DeviceNow r = idle.devices[ready]; r.value = Mathx.MoveTowards(r.value, 0, dt * 3); Seat me = Mine; r.Set(DeviceFlags.Lit, me != null && me.ready);
+            LobbyState l = Lobby; if (l == null) return; int gate = Index("gate"), ready = Index("ready"); bool counting = l.phase == LobbyPhase.Countdown; DeviceNow g = idle.devices[gate]; g.value = Mathx.MoveTowards(g.value, counting ? 1 : 0, dt * 0.35f); DeviceNow r = idle.devices[ready]; r.value = Mathx.MoveTowards(r.value, 0, dt * 3); Seat me = Mine; r.Set(DeviceFlags.Lit, Coming || me != null && me.ready);
             int n = counting ? (int)Math.Ceiling(l.countdown) : -1; if (n != counted) { if (counting && n > 0) sound.Flat("ui_count", 0.7f, n == 1 ? 1.25f : 1, 0, Bus.Interface); else if (counted >= 0 && !counting && l.phase == LobbyPhase.Gathering) sound.Flat("ui_no", 0.5f, 1, 0, Bus.Interface); counted = n; } if (counting) l.countdown = Math.Max(0, l.countdown - dt);
         }
         static int Index(string name) { LevelDef l = Levels.Get("lobby"); for (int i = 0; i < l.devices.Count; i++) if (l.devices[i].name == name) return i; return 0; }

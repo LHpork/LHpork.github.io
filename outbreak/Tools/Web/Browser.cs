@@ -28,13 +28,15 @@ namespace Outbreak.Web
         [JSExport] internal static void Nav(string id, byte[] data) { using (var m = new MemoryStream(data)) MatchWorld.Provide(id, NavGraph.Load(m)); }
         /// <summary>Works a place out before it is needed. It takes a moment.</summary>
         [JSExport] internal static void Prepare(string id) => game.Prepare(id);
+        /// <summary>How much of a place has arrived, from 0 to 1. No match begins before all of it has.</summary>
+        [JSExport] internal static void Fetched(string id, double part) => game.fetched[id] = (float)part;
         static string Words_(string name) => Encoding.UTF8.GetString(files[name]);
 
         [JSExport] internal static void Start()
         {
             Directory.CreateDirectory(Folder); foreach (string f in new[] { "profile.sav", "settings.sav" }) if (files.Remove(f, out byte[] d)) File.WriteAllBytes(Path.Combine(Folder, f), d);
             var bones = new Dictionary<Creature, Bone[]>(); string[] bodies = { "subject", "stalker", "howler", "brute", "spore" }; for (int k = 0; k < 5; k++) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
-            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
+            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; game.fetched["site09"] = game.fetched["training"] = 0; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
         }
 
         /// <summary>The page has fetched what belongs to a place.</summary>
@@ -128,7 +130,7 @@ namespace Outbreak.Web
         static void Slab(Panel p, int count)
         {
             if (!p.shown || p.bright <= 0.01f || p.ui.Count == 0) return; if (!p.glass) { if (Vec3.Dot(game.body.pose.head - p.at, p.Facing) < 0) return; Room r = game.place.level.RoomAt(p.at + p.Facing * 0.1f); if (r != null && r.id < game.sight.seen.Length && !game.sight.seen[r.id]) return; }
-            int size = p.ui.Count, fresh = !sent.TryGetValue(p, out int v) || v != p.version ? 1 : 0; if (n + 32 + size * 10 > Words - 60000) return; ((int*)o)[count]++; sent[p] = p.version; I(Number("panel " + p.id)); I(p.glass ? 1 : 0); F(p.at); F(p.turn); F(p.bright); I(size); I(fresh); if (fresh == 0) return; fixed (UiPoint* from = p.ui.points) Buffer.MemoryCopy(from, o + n, size * 40L, size * 40L); n += size * 10;
+            int size = p.ui.Count, fresh = !sent.TryGetValue(p, out int v) || v != p.version ? 1 : 0; if (n + 32 + size * 10 > Words - 60000) return; ((int*)o)[count]++; sent[p] = p.version; I(Number("panel " + p.id)); I(p.over ? 2 : p.glass ? 1 : 0); F(p.at); F(p.turn); F(p.bright); I(size); I(fresh); if (fresh == 0) return; fixed (UiPoint* from = p.ui.points) Buffer.MemoryCopy(from, o + n, size * 40L, size * 40L); n += size * 10;
         }
     }
 }
