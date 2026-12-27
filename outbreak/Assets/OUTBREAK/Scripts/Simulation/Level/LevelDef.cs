@@ -6,7 +6,7 @@ namespace Outbreak.Simulation
     public enum Zone : byte { Security, Labs, Containment, Tunnels, Reactor, Extraction, Lobby, Training }
 
     /// <summary>How a room is dressed. The art tools build walls, trims, pipes and dirt from this.</summary>
-    public enum RoomStyle : byte { Intake, Office, Corridor, Lab, Cold, Overgrown, Containment, Cell, Tunnel, Duct, Reactor, Industrial, Freight, Gym }
+    public enum RoomStyle : byte { Intake, Office, Corridor, Lab, Cold, Overgrown, Containment, Cell, Tunnel, Duct, Reactor, Industrial, Freight, Gym, Ward, Relay, Garden, Quarters, Core }
 
     public enum LightKind : byte { Tube, Spot, Lamp, Emergency, Beacon, Bio, Screen, Sky }
     /// <summary>What feeds a light: the mains of its zone, the emergency batteries (only while the mains are off), or nothing that can fail.</summary>
@@ -29,7 +29,9 @@ namespace Outbreak.Simulation
         // things lying about, to throw
         Bottle, Can, Wrench, Mug, Box,
         // collectibles
-        Note
+        Note,
+        // only for one player: a recording, a jar, a drawing, somebody's belongings, what things are made of, and what the story turns on
+        Recorder, Specimen, Design, Keepsake, MatParts, MatBio, MatMeds, MatMetal, MatChem, MatCells, Serum, Module, Charge, Flower
     }
 
     [Serializable]

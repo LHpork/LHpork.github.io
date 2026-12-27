@@ -49,7 +49,7 @@ namespace Outbreak.Simulation
         /// <summary>Everybody takes their place. alphas: the slots of the first infected.</summary>
         public void Begin(IList<int> alphas)
         {
-            state.phase = MatchPhase.HeadStart; state.clock = rules.length; state.phaseTime = rules.mode == GameMode.Training ? 0 : balance.headStart; state.goal = (byte)rules.tasks; state.finished = 0; time = 0;
+            state.phase = MatchPhase.HeadStart; state.clock = rules.length; state.phaseTime = rules.mode >= GameMode.Training ? 0 : balance.headStart; state.goal = (byte)rules.tasks; state.finished = 0; time = 0;
             Prepare(); place.Follow(state, true);
             List<Spot> wake = level.Spots(SpotKind.Survivor), cell = level.Spots(SpotKind.Alpha); rng.Shuffle(wake); int s = 0, c = 0;
             foreach (Actor a in state.actors)
@@ -58,10 +58,10 @@ namespace Outbreak.Simulation
                 a.team = alpha ? Team.Infected : Team.Survivor; a.alpha = alpha; a.life = Life.Active; a.health = balance.health; a.infection = 0; a.creature = Creature.None; a.chooses = alpha; a.downs = 0; a.timer = 0;
                 Warp(a, spot.position.WithY(level.rooms[spot.room].box.min.y + Math.Max(0.85f, spot.position.y - level.rooms[spot.room].box.min.y)), spot.yaw);
                 if (alpha) { a.creature = DefaultCreature(a); a.chooses = true; }
-                Say(EventKind.RoleReveal, a.index, -1, a.pose.head, alpha ? 1 : 0, 0, a.index);
+                if (solo == null) Say(EventKind.RoleReveal, a.index, -1, a.pose.head, alpha ? 1 : 0, 0, a.index);
                 if (a.bot) GiveBrain(a);
             }
-            report.survivors = state.Count(a => a.Survivor); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase);
+            solo?.Begin(); report.survivors = state.Count(a => a.Survivor); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase);
         }
 
         public void Warp(Actor a, Vec3 to, float yaw)
@@ -70,7 +70,7 @@ namespace Outbreak.Simulation
         }
 
         public void Say(EventKind k, int actor = -1, int target = -1, Vec3 at = default, float value = 0, int extra = 0, int audience = -1)
-            => events.Add(new GameEvent { kind = k, actor = actor, target = target, position = at, value = value, extra = extra, audience = audience });
+        { var e = new GameEvent { kind = k, actor = actor, target = target, position = at, value = value, extra = extra, audience = audience }; events.Add(e); solo?.Saw(e); }
 
         /// <summary>Goes on from a copy of the state: the host is gone and this device has taken over. What only the host knew is made up anew.</summary>
         public void Adopt(MatchState from, float at, Pose[] poses)
@@ -118,10 +118,10 @@ namespace Outbreak.Simulation
             switch (state.phase)
             {
                 case MatchPhase.HeadStart:
-                    if (state.phaseTime <= 0) { state.phase = MatchPhase.Hunt; OpenChamber(); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase); if (rules.mode == GameMode.Hunt) BeginExtraction(true); }
+                    if (state.phaseTime <= 0) { state.phase = MatchPhase.Hunt; if (solo == null) OpenChamber(); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase); if (rules.mode == GameMode.Hunt) BeginExtraction(true); }
                     break;
                 case MatchPhase.Hunt: case MatchPhase.Extraction:
-                    if (rules.mode == GameMode.Training) { StepTraining(dt); break; }
+                    if (rules.mode == GameMode.Training) { StepTraining(dt); break; } if (solo != null) { solo.Step(dt); break; }
                     float before = state.clock; state.clock = Math.Max(0, state.clock - dt); foreach (int mark in new[] { 180, 60, 30, 10 }) if (before > mark && state.clock <= mark) Say(EventKind.TimeWarning, -1, -1, Vec3.Zero, mark);
                     if (state.phase == MatchPhase.Extraction) StepExtraction(dt);
                     if (state.clock <= 0) { foreach (Actor a in state.actors) if (a.used && a.Survivor && a.InPlay) { a.life = Life.Out; } Finish(); break; }
@@ -132,6 +132,8 @@ namespace Outbreak.Simulation
         }
         bool lastSaid;
 
+        /// <summary>It is over for somebody who plays alone.</summary>
+        public void FinishSolo() => Finish();
         void Finish()
         {
             if (state.phase == MatchPhase.Results) return; report.length = rules.length - state.clock; report.escaped = state.Count(a => a.life == Life.Escaped); report.outbreak = report.escaped == 0;
@@ -148,7 +150,7 @@ namespace Outbreak.Simulation
             float speed = a.pose.velocity.Length; a.still = speed < 0.4f ? a.still + dt : 0;
             // Everybody makes as much noise as the way they move deserves. Worked out here, so that nobody can leave it out.
             a.breath -= dt; float loud = 0; if (a.Up && speed > 1.1f && !a.pose.Has(32)) loud = Mathx.Clamp01((speed - 0.9f) / 4.2f) * StepLoudness(a);
-            if (a.Up && a.pose.Has(32)) loud = Mathx.Clamp01((speed - 0.8f) / 3) * 0.7f; if (a.Survivor && a.Has(Upgrade.LongLimbs)) loud *= 1; if (a.Infected && a.Has(Upgrade.LongLimbs)) loud *= 1.3f; if (a.creature == Creature.Brute) loud *= 1.6f; if (a.creature == Creature.Stalker) loud *= 0.6f;
+            if (a.Up && a.pose.Has(32)) loud = Mathx.Clamp01((speed - 0.8f) / 3) * 0.7f; if (a.Survivor && a.Has(Upgrade.LongLimbs)) loud *= 1; if (a.Infected && a.Has(Upgrade.LongLimbs)) loud *= 1.3f; if (a.creature == Creature.Brute) loud *= 1.6f; if (a.creature == Creature.Stalker) loud *= 0.6f; if (solo != null && a == solo.me) loud *= solo.Quiet;
             a.noise = Mathx.MoveTowards(a.noise, Math.Min(1, Math.Max(loud, a.sinceNoise < 0.6f ? lastLoud[a.index] : 0)), dt * 3);
             if (loud > 0.08f && a.breath <= 0) { a.breath = 0.34f; MakeNoise(a.pose.head, loud * balance.noiseStep, a.index, false); }
             if (a.life == Life.Active && a.Survivor && a.health < 45 && (a.coughs -= dt) < 0) { a.coughs = rng.Range(2.4f, 4); MakeNoise(a.pose.head, balance.noiseWounded, a.index); Say(EventKind.Noise, a.index, -1, a.pose.head, 1); }
@@ -179,6 +181,7 @@ namespace Outbreak.Simulation
 
         void StepDowned(Actor a, float dt)
         {
+            if (solo != null && a == solo.me) return;
             int helpers = 0; float rate = 0, feed = 1; int first = -1;
             foreach (Actor h in state.actors)
             {
@@ -188,7 +191,7 @@ namespace Outbreak.Simulation
             }
             a.rescuer = first; if (rate > 0) { a.rescue += rate * dt / balance.rescueTime; if (a.rescue >= 1) { Rescue(a, state.actors[first], balance.rescuedHealth); return; } } else a.rescue = Math.Max(0, a.rescue - dt * 0.12f);
             bool hope = false; foreach (Actor s in state.actors) if (s.Up && s.Survivor && s != a) hope = true; if (!hope) feed *= 2.5f;
-            if (rate <= 0) a.timer -= dt * feed * (0.6f + 0.4f * rules.infectionSpeed); else a.timer -= dt * 0.15f; if (a.timer <= 0) Turn(a);
+            if (rate <= 0) a.timer -= dt * feed * (0.6f + 0.4f * rules.infectionSpeed); else a.timer -= dt * 0.15f; if (a.timer <= 0 && solo == null) Turn(a);
         }
         readonly int[] helping = new int[MatchState.Actors], helpHands = new int[MatchState.Actors]; readonly float[] helpedAt = new float[MatchState.Actors];
 
@@ -201,7 +204,7 @@ namespace Outbreak.Simulation
         /// <summary>Somebody is struck.</summary>
         public bool Hurt(Actor a, Actor by, float damage, Vec3 push, bool down = true)
         {
-            if (!a.Up || !a.Survivor || a.immune > 0 || state.phase == MatchPhase.HeadStart) return false; if (by != null && by.slow > 0 && by.flashed > 0) damage *= 0.5f;
+            if (!a.Up || !a.Survivor || a.immune > 0 || state.phase == MatchPhase.HeadStart) return false; if (solo != null) { if (a == solo.me) { if (solo.Shielded) return false; damage *= solo.Guard; } else if (!solo.Exposed(a)) return false; } if (by != null && by.slow > 0 && by.flashed > 0) damage *= 0.5f;
             a.health -= damage; a.rested = 0; a.immune = balance.strikeImmunity; if (by != null) { by.hits++; Earn(by, balance.pointsHit); a.downedBy = by.index; }
             Say(EventKind.Hurt, a.index, by?.index ?? -1, a.pose.Chest, damage); if (push.SqrLength > 0.1f) Say(EventKind.Knocked, a.index, by?.index ?? -1, push, damage, 0, a.index); brains[a.index]?.Knocked(push);
             MakeNoise(a.pose.head, balance.noiseVoice * 0.7f, a.index); if (a.health <= 0) { a.health = 0; Down(a, by?.index ?? -1); } return true;
@@ -209,7 +212,7 @@ namespace Outbreak.Simulation
 
         void Down(Actor a, int by)
         {
-            if (!a.Up || !a.Survivor) return; if (by >= 0) { Actor b = state.actors[by]; b.downsMade++; Earn(b, balance.pointsDown); a.downedBy = by; } DropAll(a); a.downs++; report.downs++; a.act = Act.None;
+            if (!a.Up || !a.Survivor) return; if (by >= 0) { Actor b = state.actors[by]; b.downsMade++; Earn(b, balance.pointsDown); a.downedBy = by; } DropAll(a); a.downs++; report.downs++; a.act = Act.None; if (solo != null) { solo.Fell(a, by); return; }
             if (!rules.rescues || a.downs > balance.maxDowns) { Say(EventKind.Downed, a.index, by, a.pose.head); Turn(a); return; }
             a.life = Life.Downed; a.timer = balance.bleed; a.rescue = 0; Say(EventKind.Downed, a.index, by, a.pose.head); MakeNoise(a.pose.head, balance.noiseVoice, a.index);
         }

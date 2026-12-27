@@ -54,6 +54,9 @@ namespace Outbreak.Simulation
             new CreatureSpec { kind = Creature.Howler, name = "HOWLER", line = "Hears what others miss. Its scream takes the strength out of your hands.", weakness = "Deaf after it screams. Hates loud devices.", strikeDamage = 30, strikeEvery = 1f, hearing = 1.6f, stagger = 1.2f, sight = 0.7f, cool = new[] { 16f, 10f, 0 }, windup = new[] { 0.95f, 0.35f, 0 }, ability = new[] { "SCREAM", "PULSE", "" } },
             new CreatureSpec { kind = Creature.Brute, name = "BRUTE", line = "Doors are a suggestion.", weakness = "Loud, wide, and slow to turn.", strikeDamage = 50, strikeEvery = 1.25f, strikeReach = 0.42f, hearing = 0.85f, stagger = 0.4f, cool = new[] { 6f, 13f, 18f }, windup = new[] { 0.75f, 0.85f, 0.5f }, ability = new[] { "SLAM", "CHARGE", "JAM DOOR" } },
             new CreatureSpec { kind = Creature.Spore, name = "SPORE", line = "Where it has been, nobody is safe.", weakness = "Slow. Fire burns what it grows.", strikeDamage = 28, strikeEvery = 1f, cool = new[] { 11f, 15f, 16f }, windup = new[] { 0.6f, 0.4f, 0.8f }, ability = new[] { "SPORE CLOUD", "TAINT GROUND", "GROWTH" } },
+            // met only by somebody who plays alone
+            new CreatureSpec { kind = Creature.Warden, name = "THE WARDEN", line = "Still on duty.", weakness = "Keeps to its rounds. Can not bear light.", strikeDamage = 45, strikeEvery = 1.1f, strikeReach = 0.42f, hearing = 1.15f, stagger = 0.5f, cool = new[] { 7f, 9f, 0 }, windup = new[] { 0.8f, 0.75f, 0 }, ability = new[] { "SLAM", "POUNCE", "" } },
+            new CreatureSpec { kind = Creature.Origin, name = "THE ORIGIN", line = "It has your hands.", weakness = "The cold.", strikeDamage = 40, strikeEvery = 1.4f, strikeReach = 0.6f, stagger = 0, cool = new[] { 5f, 0, 0 }, windup = new[] { 1.1f, 0, 0 }, ability = new[] { "REACH", "", "" } },
         };
 
         public static string UpgradeName(Upgrade u) => u switch { Upgrade.LongLimbs => "LONG LIMBS", Upgrade.OpenEars => "OPEN EARS", Upgrade.ThickHide => "THICK HIDE", Upgrade.Coiled => "COILED", Upgrade.WideThroat => "WIDE THROAT", Upgrade.Siege => "SIEGE", _ => "FERTILE" };
@@ -81,11 +84,15 @@ namespace Outbreak.Simulation
 
         public bool Allows(Creature c) => (creatures & 1 << (int)c) != 0;
 
+        /// <summary>For one player, without anybody else and without a network.</summary>
+        public bool Solo => mode >= GameMode.Story;
+
         public static MatchRules For(GameMode m) => m switch
         {
             GameMode.Hunt => new MatchRules { mode = m, length = 360, tasks = 0, alphas = 2 },
             GameMode.Blackout => new MatchRules { mode = m, length = 540, tasks = 2 },
             GameMode.Training => new MatchRules { mode = m, level = "training", length = 3600, tasks = 0, alphas = 0, events = false, fillWithBots = false },
+            GameMode.Story or GameMode.Expedition or GameMode.LastStand => new MatchRules { mode = m, length = 600, tasks = 0, alphas = 0, events = false, fillWithBots = false, rescues = true },
             _ => new MatchRules(),
         };
 
@@ -98,8 +105,8 @@ namespace Outbreak.Simulation
         /// <summary>Whatever a lobby sends, a match must be able to run on it.</summary>
         public void Clean()
         {
-            length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && mode != GameMode.Training) tasks = 1;
-            alphas = Mathx.Clamp(alphas, mode == GameMode.Training ? 0 : 1, 3); rounds = Mathx.Clamp(rounds, 1, 5); infectionSpeed = Mathx.Clamp(infectionSpeed, 0.25f, 3); botSkill = Mathx.Clamp(botSkill, 0, 2); fill = Mathx.Clamp(fill, 2, MatchState.Players); if ((creatures & 0b11110) == 0) creatures = 0b11110;
+            bool alone = mode >= GameMode.Training; if (mode > GameMode.LastStand) mode = GameMode.Outbreak; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone) tasks = 1;
+            alphas = Mathx.Clamp(alphas, alone ? 0 : 1, 3); rounds = Mathx.Clamp(rounds, 1, 5); infectionSpeed = Mathx.Clamp(infectionSpeed, 0.25f, 3); botSkill = Mathx.Clamp(botSkill, 0, 2); fill = Mathx.Clamp(fill, 2, MatchState.Players); if ((creatures & 0b11110) == 0) creatures = 0b11110;
         }
     }
 

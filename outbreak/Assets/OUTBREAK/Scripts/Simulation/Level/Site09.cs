@@ -14,7 +14,7 @@ namespace Outbreak.Simulation
         {
             var b = new LevelBuilder("site09", "QUARANTINE SITE 09");
             Rooms(b); Openings(b); Security(b); Labs(b); Containment(b); Tunnels(b); Reactor(b); Extraction(b); Machines(b); Secrets(b);
-            return b.Finish();
+            Site09Story.Add(b); return b.Finish();
         }
 
         static void Rooms(LevelBuilder b)

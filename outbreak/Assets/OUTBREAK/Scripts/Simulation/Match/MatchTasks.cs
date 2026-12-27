@@ -24,8 +24,9 @@ namespace Outbreak.Simulation
 
         void Prepare()
         {
+            if (rules.Solo && solo == null) new SoloPlan { mode = rules.mode, level = rules.level }.Attach(this);
             foreach (DeviceDef d in level.devices) { DeviceNow n = state.devices[d.id]; n.value = d.startsOpen ? 1 : 0; n.flags = 0; n.health = Toughness(d.kind); n.holds = ItemKind.None; n.goal = -1; if (d.kind == DeviceKind.GrowthNode) n.value = 0; }
-            if (rules.mode == GameMode.Training) { state.power = 0xFF; PrepareTraining(); return; }
+            if (rules.mode == GameMode.Training) { state.power = 0xFF; PrepareTraining(); return; } if (rules.Solo) { solo?.Prepare(); return; }
             // Which doors stand open and which will not open at all is different every time.
             var closed = new List<int>(); foreach (DeviceDef d in level.devices) if (d.lockable && (d.kind == DeviceKind.Door || d.kind == DeviceKind.Shutter)) { if (rng.Chance(0.3f)) state.devices[d.id].value = 1 - state.devices[d.id].value; closed.Add(d.id); }
             Vec3 home = level.Spots(SpotKind.Survivor)[0].position; state.extraction = rng.Range(0, level.extractions.Count); PickTasks(); rng.Shuffle(closed); int seals = 0;
@@ -114,14 +115,14 @@ namespace Outbreak.Simulation
             a.Hold(hand, -1); it.where = ItemWhere.Socket; it.holder = -1; it.socket = i; it.position = d.position; it.rotation = Quat.FromYaw(d.yaw); it.active = false; n.item = k; if (!chem) n.Set(DeviceFlags.Done, true);
         }
         /// <summary>Whether a socket has a purpose in this match: some generators are only wrecks.</summary>
-        public bool Wanted(int device) { for (int i = 0; i < state.taskCount; i++) if (!state.tasks[i].done && state.tasks[i].open) foreach (int d in DevicesOf(state.tasks[i])) if (d == device) return true; return rules.mode == GameMode.Training; }
+        public bool Wanted(int device) { if (solo != null) return solo.Wants(device); for (int i = 0; i < state.taskCount; i++) if (!state.tasks[i].done && state.tasks[i].open) foreach (int d in DevicesOf(state.tasks[i])) if (d == device) return true; return rules.mode == GameMode.Training; }
 
-        void CardRead(int i) { if (level.devices[i].name == "reader_teal") { int s = Dev("shutter_cells"); if (s >= 0) { state.devices[s].Set(DeviceFlags.Locked, false); state.devices[s].goal = 1; } } }
+        void CardRead(int i) { if (solo == null && level.devices[i].name == "reader_teal") { int s = Dev("shutter_cells"); if (s >= 0) { state.devices[s].Set(DeviceFlags.Locked, false); state.devices[s].goal = 1; } } }
         bool CrankReady(int crank) { foreach (DeviceDef d in level.Group(level.devices[crank].group)) if (d.kind == DeviceKind.Socket) return state.devices[d.id].Has(DeviceFlags.Done); return true; }
 
         void Pulled(Actor a, int i)
         {
-            string name = level.devices[i].name;
+            string name = level.devices[i].name; if (solo != null) { solo.Pulled(name); return; }
             if (name == "lockdown_reset") for (int k = 0; k < state.taskCount; k++) { TaskNow t = state.tasks[k]; if (t.kind != TaskKind.Lockdown || t.done || !t.open) continue; if (BreakerCode() == t.code) { state.devices[i].Set(DeviceFlags.Done, true); a.tasks++; Complete(t, a); foreach (DeviceNow n in state.devices) n.Set(DeviceFlags.Locked, false); } else { Say(EventKind.SocketWrong, a.index, i, level.devices[i].position); AddHazard(HazardKind.Alarm, level.devices[i].position, 1, 8, -1, level.devices[i].room); Say(EventKind.Alarm, -1, level.devices[i].room, level.devices[i].position, 8); } }
             if (state.phase == MatchPhase.Extraction && state.extraction >= 0 && level.extractions[state.extraction].lever == i && !state.called && !state.doorsOpen) { state.called = true; state.exitKnown = true; state.callTimer = rules.mode == GameMode.Hunt ? balance.callWait * 0.7f : balance.callWait; a.tasks++; Say(EventKind.ExtractionCalled, a.index, state.extraction, level.devices[i].position, state.callTimer); MakeNoise(level.devices[i].position, 60, -1); }
             else foreach (ExtractionDef e in level.extractions) if (e.lever == i && !state.called && !state.doorsOpen) Say(EventKind.DeviceDenied, a.index, i, level.devices[i].position);
@@ -130,6 +131,7 @@ namespace Outbreak.Simulation
 
         void Pressed(Actor a, int i)
         {
+            if (solo != null) { solo.Pressed(level.devices[i].name); return; }
             if (level.devices[i].name != "synth_start") return; for (int k = 0; k < state.taskCount; k++)
             {
                 TaskNow t = state.tasks[k]; if (t.kind != TaskKind.Synthesis || t.done || !t.open) continue; bool right = true, full = true; int[] s = { t.d0, t.d1, t.d2 }; for (int p = 0; p < 3; p++) { if (state.devices[s[p]].holds == ItemKind.None) full = false; if (state.devices[s[p]].holds != ChemAt(t.code, p)) right = false; }

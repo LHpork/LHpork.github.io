@@ -6,8 +6,10 @@ namespace Outbreak.Simulation
     public enum MatchPhase : byte { Lobby, HeadStart, Hunt, Extraction, Results }
     public enum Team : byte { None, Survivor, Infected }
     public enum Life : byte { Out, Active, Downed, Turning, Escaped }
-    public enum Creature : byte { None, Stalker, Howler, Brute, Spore }
-    public enum GameMode : byte { Outbreak, Hunt, Blackout, Training }
+    /// <summary>The Warden and the Origin are met only when one plays alone.</summary>
+    public enum Creature : byte { None, Stalker, Howler, Brute, Spore, Warden, Origin }
+    /// <summary>From Story on: for one player, with nobody else and without a network.</summary>
+    public enum GameMode : byte { Outbreak, Hunt, Blackout, Training, Story, Expedition, LastStand }
     /// <summary>What a creature is in the middle of. Everybody sees it: it is the warning before the blow.</summary>
     public enum Act : byte { None, Coil, Pounce, Inhale, Scream, Pulse, RaiseFists, Slam, Brace, Charge, Exhale, Grow, Stunned, Feeding, Jam }
 
@@ -113,7 +115,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w) { w.Unit(ref value); byte f = (byte)flags; w.Byte(ref f); flags = (DeviceFlags)f; byte h = (byte)holds; w.Byte(ref h); holds = (ItemKind)h; w.Byte(ref health); }
     }
 
-    public enum TaskKind : byte { Power, Samples, Access, Repair, Synthesis, Lockdown, Escape }
+    public enum TaskKind : byte { Power, Samples, Access, Repair, Synthesis, Lockdown, Escape, Story }
 
     public sealed class TaskNow
     {
@@ -184,7 +186,7 @@ namespace Outbreak.Simulation
         PounceReady, PounceGo, PounceHit, Pulse, Echo, Inhale, Scream, Screamed, FistsUp, Slam, ChargeReady, ChargeGo, ChargeCrash, SporeBurst, SporePatch, GrowthUp, Stunned, DoorJammed,
         ItemTaken, ItemDropped, ItemThrown, ItemLanded, ItemUsed, ItemSpent, DecoyBeep, FlareLit, FlashBang, DetectorBlip, Injected, Bandaged,
         DeviceUsed, DeviceDenied, DoorHit, DoorBroken, GlassBroken, SocketFilled, SocketWrong, GeneratorOn, TaskDone, TasksDone, TaskOpened, LeverPulled,
-        ExtractionCalled, ExtractionOpen, ExtractionClosed, PowerOut, PowerBack, Lockdown, LockdownOver, GasLeak, GasOver, Flood, FloodOver, ElectricFault, ArcFired, Alarm, AlarmOver, Breach, Radio, NoteFound, Noise, Cough, LastSurvivor, TimeWarning, Knocked, Awarded
+        ExtractionCalled, ExtractionOpen, ExtractionClosed, PowerOut, PowerBack, Lockdown, LockdownOver, GasLeak, GasOver, Flood, FloodOver, ElectricFault, ArcFired, Alarm, AlarmOver, Breach, Radio, NoteFound, Noise, Cough, LastSurvivor, TimeWarning, Knocked, Awarded, Found, Awakened
     }
 
     public struct GameEvent

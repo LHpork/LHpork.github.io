@@ -1,0 +1,33 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Outbreak.Simulation;
+
+/// <summary>Missions, assignments and arenas without a headset: the understudy plays them, and says where it gets stuck.</summary>
+static class Alone
+{
+    public static (Match m, List<string> log) One(SoloPlan plan, bool brave, float limit, Action<Match> watch = null, float hz = 30, float patience = 150)
+    {
+        MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; rules.botSkill = Hardness.Of(plan.difficulty).skill; var m = new Match(rules, null, plan.seed); plan.Attach(m); Actor a = m.Join(0, "YOU", true); a.connected = true; m.Begin(Array.Empty<int>()); var u = new Understudy(m, a); m.brains[0] = u; u.Placed(a.pose.head, a.pose.headRot.Yaw);
+        var log = new List<string>(); string order = ""; int beat = -1; float since = 0; while (!m.Over && m.time < limit)
+        {
+            if (brave) { a.health = Math.Max(a.health, 60); a.infection = 0; a.immune = 1; } m.Step(1 / hz); watch?.Invoke(m); Solo s = m.solo; int b = s is Story st ? st.At : 0; if (b != beat || s.Order != order) { log.Add($"{s.Time,6:0} s  [{b}] {s.Order}  at {m.level.RoomAt(a.pose.head)?.name}"); if (b != beat) { since = m.time; u.Onward(); } beat = b; order = s.Order; }
+            while (s.speeches.Count > 0) { Speech p = s.speeches.Dequeue(); if (plan.seed == 1) log.Add($"          {p.who}: {p.text}"); } while (s.news.Count > 0) { var n = s.news.Dequeue(); if (plan.seed == 1) log.Add("          * " + n.text); } s.cues.Clear(); m.events.Clear(); if (m.time - since > patience && s.Result == Outcome.None) { log.Add($"STUCK at [{beat}] {order}: {u.Mood} at {m.level.RoomAt(a.pose.head)?.name} {a.pose.head} goal {s.Mark} lost {u.body.stuckAt}"); break; }
+        }
+        log.Add($"{(m.solo.Result == Outcome.Won ? "WON" : m.solo.Result.ToString())} after {m.solo.Time:0} s, caught {m.solo.Caught}, chases {m.solo.Noticed}, in danger {m.solo.director.TimeInDanger:0} s, creature sightings {string.Join(",", plan.save.met)}, finds {plan.save.FoundCount}, xp {plan.save.xp} {m.solo.Reason}"); return (m, log);
+    }
+
+    public static void Run(string[] a)
+    {
+        int mission = int.Parse(a[1]); Difficulty d = a.Length > 2 && Enum.TryParse(a[2], true, out Difficulty x) ? x : Difficulty.Normal; int n = a.Length > 3 && int.TryParse(a[3], out int k) ? k : 1; bool brave = a.Contains("brave");
+        for (int i = 0; i < n; i++) { var plan = new SoloPlan { mission = mission, level = MissionInfo.Of(mission).level, difficulty = d, seed = (uint)(i + 1), plus = a.Contains("plus") }; var (m, log) = One(plan, brave, 3000, a.Contains("trace") ? Trace : null); if (i == 0) foreach (string l in log) Console.WriteLine(l); else Console.WriteLine(log[^1] + (log[^2].StartsWith("STUCK") ? "  " + log[^2] : "")); }
+    }
+    /// <summary>Which spots and machines somebody on foot gets to from a spot, all doors open, and which not.</summary>
+    public static void Reach(string level, string from, float height)
+    {
+        LevelDef l = Levels.Get(level); NavGraph g = MatchWorld.Graph(level); var f = new PathFinder(g); Spot s = l.spots.Find(x => x.tag == from); var legs = new PathAgent { height = height, device = _ => 0 }; f.Flood(g.Nearest(s.position, 3, 2, 4), legs, 500); var no = new List<string>(); Console.WriteLine($"{level}: {g.Count} nodes");
+        foreach (Spot p in l.spots) { int n = g.Nearest(p.position, 1.6f, 1, 3.2f); if (p.kind == SpotKind.Spectate) continue; if (n < 0 || float.IsInfinity(f.CostTo(n))) no.Add($"{p.kind} {p.tag} {l.rooms[p.room].name} {p.position}{(n < 0 ? " (no floor)" : "")}"); } foreach (DeviceDef d in l.devices) if (d.kind != DeviceKind.Pane && d.kind != DeviceKind.Platform && d.kind != DeviceKind.GrowthNode && d.travel == Vec3.Zero) { int n = g.Nearest(d.position + d.Facing * 0.5f, 1.3f, 1, 2.6f); if (n < 0 || float.IsInfinity(f.CostTo(n))) no.Add($"DEVICE {d.name} {d.position}{(n < 0 ? " (no floor)" : "")}"); }
+        foreach (Room r in l.rooms) { int all = 0, can = 0; for (int i = 0; i < g.Count; i++) if (g.nodes[i].room == r.id) { all++; if (!float.IsInfinity(f.CostTo(i))) can++; } Console.WriteLine($"  {r.name,-10} {can}/{all}"); } Console.WriteLine(no.Count == 0 ? "everything can be reached" : "OUT OF REACH:\n  " + string.Join("\n  ", no));
+    }
+    static float next; static void Trace(Match m) { if (m.time < next) return; next = m.time + 2; foreach (Actor a in m.Actors) if (a.used && a.Up) Console.WriteLine($"   {m.time,6:0.0} {a.name} {a.creature} {m.level.RoomAt(a.pose.head)?.name} {a.pose.head} {m.brains[a.index]?.Mood} [{(a.item0 < 0 ? "" : m.state.items[a.item0].kind.ToString())}|{(a.item1 < 0 ? "" : m.state.items[a.item1].kind.ToString())}] hp {a.health:0} {m.solo.director.Dread} {m.solo.director.Stress:0.00}"); }
+}

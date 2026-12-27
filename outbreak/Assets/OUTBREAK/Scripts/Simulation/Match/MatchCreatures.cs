@@ -34,13 +34,13 @@ namespace Outbreak.Simulation
             if (!v.Up || !v.Survivor || a.lastStrike < s.strikeEvery || state.phase == MatchPhase.HeadStart || a.act == Act.Charge || a.act == Act.Pounce) return;
             Pose then = v.history.At(Mathx.Clamp(seen, time - 0.35f, time), v.pose); float slack = a.connected ? 0.4f : 0.12f; Vec3 claw = a.pose.Hand(hand);
             if (ToBody(claw, then) > s.strikeReach + slack || Blocked(a.pose.head, then.Chest)) return;
-            a.lastStrike = 0; float damage = s.strikeDamage; if (a.creature == Creature.Stalker && a.hidden > 0.6f) { damage *= 1.5f; report.Use("ambush"); } a.hidden = 0; Vec3 push = (then.head - a.pose.head).Flat.Normalized * (a.creature == Creature.Brute ? 4.2f : 2.4f) + Vec3.Up * 1.2f;
-            Say(EventKind.Strike, a.index, target, claw, damage, hand); if (Hurt(v, a, damage, push) && a.creature == Creature.Spore) { v.infection = Math.Min(1, v.infection + 0.22f * rules.infectionSpeed); v.spores = a.index; }
+            a.lastStrike = 0; float damage = s.strikeDamage; if (a.creature == Creature.Stalker && a.hidden > 0.6f) { damage *= 1.5f; report.Use("ambush"); } a.hidden = 0; Vec3 push = (then.head - a.pose.head).Flat.Normalized * (a.creature == Creature.Brute || a.creature == Creature.Warden ? 4.2f : 2.4f) + Vec3.Up * 1.2f;
+            Say(EventKind.Strike, a.index, target, claw, damage, hand); if (Hurt(v, a, damage, push) && a.creature == Creature.Spore) { v.infection = Math.Min(1, v.infection + 0.22f * Pace(v)); v.spores = a.index; }
         }
 
         bool Ready(Actor a, int slot) => rules.abilities && a.Infected && a.creature != Creature.None && slot >= 0 && slot < 3 && !string.IsNullOrEmpty(Spec(a).ability[slot]) && Spec(a).cool[slot] > 0 && Cooldown(a, slot) <= 0 && state.phase != MatchPhase.HeadStart;
 
-        public static Act WindUpOf(Creature c, int slot) => c switch { Creature.Stalker => Act.Coil, Creature.Howler => slot == 0 ? Act.Inhale : Act.Pulse, Creature.Brute => slot == 0 ? Act.RaiseFists : slot == 1 ? Act.Brace : Act.Jam, _ => slot == 2 ? Act.Grow : Act.Exhale };
+        public static Act WindUpOf(Creature c, int slot) => c switch { Creature.Stalker => Act.Coil, Creature.Howler => slot == 0 ? Act.Inhale : Act.Pulse, Creature.Brute => slot == 0 ? Act.RaiseFists : slot == 1 ? Act.Brace : Act.Jam, Creature.Warden => slot == 0 ? Act.RaiseFists : Act.Coil, Creature.Origin => Act.RaiseFists, _ => slot == 2 ? Act.Grow : Act.Exhale };
         public static int SlotOf(Creature c, Act act) { for (int i = 0; i < 3; i++) if (WindUpOf(c, i) == act) return i; return -1; }
         public float WindUpTime(Actor a, int slot) => Spec(a).windup[slot] + (slot == 0 && a.creature == Creature.Howler && a.Has(Upgrade.WideThroat) ? 0.3f : 0);
 
@@ -49,7 +49,7 @@ namespace Outbreak.Simulation
         {
             if (!on) { if (a.act != Act.None && a.act == WindUpOf(a.creature, winding[a.index])) a.act = Act.None; return; }
             if (!Ready(a, slot) || a.act != Act.None) return; winding[a.index] = slot; a.act = WindUpOf(a.creature, slot); a.actTime = 0; a.actLength = WindUpTime(a, slot); a.actAim = dir;
-            Say(a.creature == Creature.Stalker ? EventKind.PounceReady : a.creature == Creature.Howler ? EventKind.Inhale : a.creature == Creature.Brute ? (slot == 0 ? EventKind.FistsUp : EventKind.ChargeReady) : EventKind.Inhale, a.index, -1, a.pose.head, a.actLength, slot);
+            Say(a.creature == Creature.Warden || a.creature == Creature.Origin ? (slot == 0 ? EventKind.FistsUp : EventKind.PounceReady) : a.creature == Creature.Stalker ? EventKind.PounceReady : a.creature == Creature.Howler ? EventKind.Inhale : a.creature == Creature.Brute ? (slot == 0 ? EventKind.FistsUp : EventKind.ChargeReady) : EventKind.Inhale, a.index, -1, a.pose.head, a.actLength, slot);
             MakeNoise(a.pose.head, a.creature == Creature.Stalker ? 6 : 10, a.index);
         }
         readonly int[] winding = new int[MatchState.Actors];
@@ -60,6 +60,7 @@ namespace Outbreak.Simulation
             CreatureSpec s = Spec(a); Cooldown(a, slot) = s.cool[slot] * (a.creature == Creature.Brute && slot == 1 && a.Has(Upgrade.Siege) ? 1.25f : 1); report.Use(s.ability[slot]); a.act = Act.None; a.actTime = 0; a.struck.Clear(); a.deliberate = false; dir = dir.SqrLength > 0.01f ? dir.Normalized : a.pose.headRot.Forward;
             switch (a.creature)
             {
+                case Creature.Warden: if (slot == 0) { Slam(a, at); break; } goto case Creature.Stalker; case Creature.Origin: Slam(a, at); break;
                 case Creature.Stalker: a.act = Act.Pounce; a.actLength = balance.pounceTime; a.actAim = dir; a.deliberate = a.hidden > 0.6f; a.hidden = 0; Say(EventKind.PounceGo, a.index, -1, a.pose.head, 0, 0); brains[a.index]?.Launch(dir * PounceSpeed(a)); break;
                 case Creature.Howler: if (slot == 0) Scream(a, dir); else Pulse(a); break;
                 case Creature.Brute:
