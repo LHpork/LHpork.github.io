@@ -40,6 +40,14 @@ cd outbreak/Tools/Sim/Cli && dotnet run -c Release -- story 0 normal 5
 
 The browser version keeps all its files on the device (`play/sw.js`) once they have been fetched, so that it starts without a line.
 
+## Wounds, weapons and what follows
+
+- **`Match/Arsenal.cs`** has a line for every weapon, **`MatchCombat.cs`** what a blow does (where it landed, with what, on whom), **`MatchWeapons.cs`** firing, loading, current and hips. All of it runs at the host. A guest asks with a command; what is seen falling has fallen there.
+- **`Match/Breeds.cs`**: the special kinds are one of the bodies with other numbers, size and colour, and a brain that uses it differently.
+- **`Show/BodyWounds.cs`** and **`Show/Remains.cs`** turn wounds into poses, missing limbs, stains, trails and pools. They only read the match and never change it. How much blood there is, is one number in the settings, 0 included.
+- **`Solo/Boss.cs`**: three lives each, each with something in the room that hurts more than a weapon does. They can be outlasted as well. **`Solo/Encounters.cs`**: a creature behind glass, two at once from both ends.
+- **`Play/PlayerWeapons.cs`** is a weapon in a hand of a headset, `DeskPlayer` moves the same hands with keys.
+
 ## Changing the balance
 
 All numbers are in `Assets/OUTBREAK/Resources/Config/Balance.asset` and can be edited in Unity's inspector. To see the effect, let bots play:

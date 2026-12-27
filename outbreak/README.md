@@ -31,12 +31,14 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 - **Single player**, behind its own machine in the lobby: a campaign of ten missions with three endings, CONTAINMENT EXPEDITIONS (drawn anew each time, go deeper or get out), LAST SURVIVOR (waves in five places), abilities, a growth tree, things to make, an archive to fill, four difficulties, New Game Plus. How it works: [docs/DESIGN.md](docs/DESIGN.md#alone).
 - **Three modes with others**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
 - **Four creatures**, each a different way of hunting, with upgrades that always cost something: Stalker (silent, climbs), Howler (hears everything), Brute (breaks doors), Spore (gas and growths).
+- **Fighting back**, with things that have weight: shock baton, flare pistol, bolt launcher, chemical disperser, pipe, fire axe, and one device nobody explains. Swung, fired and loaded by hand; little ammunition; nothing hits through a wall. A creature that is hurt staggers, breaks off, limps, loses a limb or gets furious. Each kind has a weakness of its own, and running or hiding stays as good an answer.
+- **More of them, alone**: Mimic, Lurker, Splitter and Crawling One in later missions, expeditions and arenas, and three large ones that change as they are fought.
 - **Six kinds of tasks** done with the hands: power, samples, access, repair, synthesis, lockdown. Which ones and where changes every match, and a check makes sure that the draw can always be finished.
 - **Bots** for both sides that hear, see, search, remember and lose track, so a match always has eight in it, even alone.
 - **Online** for up to eight: quick play, public and private lobbies, codes, friends, invitations, map vote, voice that carries only as far as it would in the building. Details and limits: [docs/ONLINE.md](docs/ONLINE.md).
 - **A fair draw for the first infected.** It is a queue: whoever has waited longest goes first, chance only decides between equals, and nobody waits for more matches than there are players. Everyone can see the queue, and anyone can decline.
 - **Career**: levels, missions, cosmetics, a collection of documents from the site. Nothing is for sale and nothing bought or unlocked makes anyone stronger.
-- **Comfort**: seated or standing, snap or smooth turning, vignette, movement assistance, left handed, subtitles, text size, three colour vision modes, fewer flashes. The game never turns, shakes or bobs the camera.
+- **Comfort**: seated or standing, snap or smooth turning, vignette, movement assistance, left handed, subtitles, text size, three colour vision modes, fewer flashes, less or no blood, a clear view when hurt. The game never turns, shakes or bobs the camera.
 
 ## Controls
 
@@ -44,7 +46,8 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 |---|---|
 | Push with open hands | move |
 | Grip | hold, climb, pick up, pull up a friend |
-| Trigger | use what you hold, press screens |
+| Trigger | use what you hold, press screens; fire, or switch the baton on |
+| Weapons | let go of one at your hip and it hangs there; empty hand to the waist: a round, then bring it to the weapon; B or Y opens it; close hands: it changes hands |
 | A / X, B | first and second power, or change item |
 | Y or menu | menu |
 | A / X, or the wrist | alone: the ability you carry |
@@ -60,7 +63,8 @@ At a desk you look at a thing and press one key, and the hands do what is needed
 | Space, then W; C | jump and hold on to edges, ladders and pipes, climb; duck or let go |
 | G, X, Q | throw, put down, the other hand |
 | F, 1 to 9 | hang on the belt, take from it (alone) |
-| R; Tab; V | ability (alone); the band with orders and MAKE; push to talk |
+| R; Z | load the weapon; take it from the hip or hang it there |
+| R; Tab; V | with no weapon to load: ability (alone); the band with orders and MAKE; push to talk |
 | Esc; H | pause and settings (speed of the mouse, field of view); all keys |
 | As a creature | left button strikes; right button, Q and R: hold and let go for the powers |
 

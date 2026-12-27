@@ -6,7 +6,10 @@ As of 27 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 186 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 241 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Weapons: each swung, fired and loaded with the hands of a headset and with keys; not through walls; hung at the hip, handed over; every weakness; limbs; death; the large ones through all three lives; matches with weapons for everybody | `CombatTests`, `HandTests`, `KindTests`, `BossTests`, `GoreTests` |
+| A guest shoots over a line that loses packets: the same wounds, ammunition and death for everybody, and nobody sees a creature fall before it has | `NetTests` |
+| Load in a full arena: 1.5 ms of game for each picture, about 60 draw calls and 145,000 triangles | Chromium on a server, not on a headset |
 | Mouse and keyboard | `DeskPlayTests` press the keys: starting a mission with clicks, taking and throwing, every machine with one key, climbing, reading the first paper, walking at 10 to 60 pictures a second. In Chromium with real key and mouse events: the menu, the band, the first paper, the start page and back. Not yet played by a person at a desk. |
 | Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all five arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
 | Every line of the story has a voice, every document and recording can be found, everything the growth tree and the clothes ask for exists | tests |
@@ -30,6 +33,7 @@ As of 27 December 2026.
 - **Unity's online services** (Relay, Lobby, Friends, Cloud Save, Leaderboards, Moderation): written and compiled, never connected.
 - **Players in different homes.** The browser tests ran on one computer. Real networks between the players were only simulated.
 - **Ears.** Loudness and balance were measured, not listened to. That includes the 87 spoken lines of the campaign.
+- **How fighting feels.** Weight, recoil and reach of the weapons are numbers that no human arm has tried yet. The same goes for how frightening it is.
 - **A person playing the campaign.** The scripted player knows every way and needs one to two minutes for a mission. Somebody who looks round, reads and hides will take many times that, but the brief's five to seven hours for one run through ten missions are not reached: two to three is a fair guess. Expeditions, arenas and New Game Plus add to it.
 - Safari and Firefox.
 
