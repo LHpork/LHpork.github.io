@@ -13,9 +13,9 @@ namespace Outbreak.Simulation
         static readonly Hardness[] all =
         {
             new Hardness { name = "STORY", line = "They look less far and give up sooner. For those who want to see how it ends.", skill = 0, recoveries = 4, hunters = 0, sight = 0.72f, hearing = 0.75f, pace = 0.86f, damage = 0.6f, memory = 0.6f, adapts = 0, relief = 50, supplies = 1.5f, infection = 0.6f, xp = 0.8f },
-            new Hardness { name = "NORMAL", line = "As it is meant to be.", skill = 1, recoveries = 2, hunters = 0, sight = 0.95f, hearing = 0.95f, pace = 0.95f, damage = 0.85f, memory = 1, adapts = 1, relief = 32, supplies = 1, infection = 1, xp = 1 },
-            new Hardness { name = "HARD", line = "They search longer, learn your habits faster, and there is less to find.", skill = 2, recoveries = 1, hunters = 1, sight = 1.05f, hearing = 1.1f, pace = 1, damage = 1, memory = 1.5f, adapts = 1.6f, relief = 20, supplies = 0.7f, infection = 1.25f, xp = 1.35f },
-            new Hardness { name = "NIGHTMARE", line = "They work together, forget little, and you get up once at most.", skill = 2, recoveries = 0, hunters = 1, sight = 1.15f, hearing = 1.25f, pace = 1.04f, damage = 1.15f, memory = 2.2f, adapts = 2.4f, relief = 12, supplies = 0.45f, infection = 1.5f, xp = 1.8f },
+            new Hardness { name = "NORMAL", line = "As it is meant to be.", skill = 1, recoveries = 3, hunters = 0, sight = 0.95f, hearing = 0.95f, pace = 0.95f, damage = 0.85f, memory = 1, adapts = 1, relief = 32, supplies = 1, infection = 1, xp = 1 },
+            new Hardness { name = "HARD", line = "They search longer, learn your habits faster, and there is less to find.", skill = 2, recoveries = 2, hunters = 1, sight = 1.05f, hearing = 1.1f, pace = 1, damage = 1, memory = 1.5f, adapts = 1.6f, relief = 20, supplies = 0.7f, infection = 1.25f, xp = 1.35f },
+            new Hardness { name = "NIGHTMARE", line = "They work together, forget little, and you get up once at most.", skill = 2, recoveries = 1, hunters = 1, sight = 1.15f, hearing = 1.25f, pace = 1.04f, damage = 1.15f, memory = 2.2f, adapts = 2.4f, relief = 12, supplies = 0.45f, infection = 1.5f, xp = 1.8f },
         };
         public static Hardness Of(Difficulty d) => all[(int)d & 3];
     }

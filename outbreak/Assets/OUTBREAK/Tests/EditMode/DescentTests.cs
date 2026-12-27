@@ -55,6 +55,15 @@ public class DescentTests
     }
 
     /// <summary>Everything that is written, said or found is there: no line without words, no page without a place.</summary>
+    /// <summary>The Warden and the Origin were once missing from the final count, which ended the game with an error.</summary>
+    [Test] public void Any_Creature_Can_Stand_There_At_The_End()
+    {
+        foreach (Creature c in Enum.GetValues(typeof(Creature)))
+        {
+            var rules = MatchRules.For(GameMode.Outbreak); var m = new Match(rules, null, 3); Actor a = m.Join(0, "YOU", true); a.connected = true; m.Begin(Array.Empty<int>()); a.creature = c;
+            Assert.DoesNotThrow(() => m.FinishSolo(), c.ToString()); if (c != Creature.None) Assert.AreEqual(1, m.report.classes[(int)c], c.ToString());
+        }
+    }
     [Test] public void Every_Line_Is_Spoken()
     {
         var spoken = new HashSet<string>(File.ReadAllLines(Path.Combine(Baked.Resources, "Sound", "bank.txt")).Select(l => l.Split(' ')[0]));

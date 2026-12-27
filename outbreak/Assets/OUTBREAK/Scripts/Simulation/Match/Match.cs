@@ -9,7 +9,7 @@ namespace Outbreak.Simulation
     public sealed class MatchReport
     {
         public float length, firstInfection = -1, extractionAt = -1; public int survivors, escaped, infections, rescues, downs, disconnects; public bool outbreak;
-        public readonly List<(TaskKind kind, float at)> tasks = new List<(TaskKind, float)>(); public readonly int[] classes = new int[5]; public readonly Dictionary<string, int> used = new Dictionary<string, int>(); public readonly List<string> eventsRun = new List<string>();
+        public readonly List<(TaskKind kind, float at)> tasks = new List<(TaskKind, float)>(); public readonly int[] classes = new int[(int)Creature.Origin + 1]; public readonly Dictionary<string, int> used = new Dictionary<string, int>(); public readonly List<string> eventsRun = new List<string>();
         public void Use(string what) { used.TryGetValue(what, out int n); used[what] = n + 1; }
     }
 
