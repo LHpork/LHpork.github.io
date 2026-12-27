@@ -253,11 +253,32 @@ namespace Outbreak.Simulation
             if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); Come(); Attend(dt); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
             sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
-            particles.flashes = settings.reducedFlashes ? 0.25f : 1; remains.amount = settings.gore; particles.Update(me.head, live, dt); remains.Update(live, dt); screens.Update(dt); Ache(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
+            particles.flashes = settings.reducedFlashes ? 0.25f : 1; remains.amount = settings.gore; particles.Update(me.head, live, dt); remains.Update(live, dt); screens.Update(dt); Ache(dt); Teach(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
         }
         /// <summary>How much being hurt shows at the edge of the view, 0 to 1. The middle always stays clear, and whoever does not want it does not get it.</summary>
         public float Pain { get; private set; } float healthWas = 100;
         void Ache(float dt) { Actor a = Me; float h = a != null && a.InPlay && a.Survivor ? a.health : 100; if (settings.calm) { Pain = 0; healthWas = h; return; } float low = h < 35 ? (35 - h) / 35 * (0.24f + 0.08f * (float)Math.Sin(time * 4.2f)) : 0; Pain = Math.Max(low, Pain - dt * 0.8f); if (h < healthWas - 1) Pain = Math.Min(0.8f, Math.Max(Pain, 0.25f + (healthWas - h) / 45)); healthWas = h; }
+        /// <summary>What a weapon is for is said once, when it is first held; and where a baton gets its current, when it runs low.</summary>
+        readonly HashSet<ItemKind> taught = new HashSet<ItemKind>(); bool lowTold; float teachIn;
+        void Teach(float dt)
+        {
+            Actor a = Me; if (!InMatch || a == null || !a.Survivor || (teachIn -= dt) > 0) return; teachIn = 0.5f; for (int h = 0; h < 2; h++)
+            {
+                int i = a.Item(h); if (i < 0) continue; Item it = State.items[i]; if (!Weapon.Is(it.kind)) continue; if (taught.Add(it.kind)) { string t = WeaponLesson(it.kind, desk != null); if (t != "") { screens.Say(t, 7); teachIn = 7; return; } }
+                if (it.kind != ItemKind.Baton || it.charge > 30) { if (it.kind == ItemKind.Baton) lowTold = false; } else if (!lowTold) { lowTold = true; screens.Say("The baton is nearly empty. Hold it to a lit screen or breaker.", 6); teachIn = 6; return; }
+            }
+        }
+        /// <summary>One line about a weapon, for a headset or for a desk.</summary>
+        public static string WeaponLesson(ItemKind k, bool keys) => k switch
+        {
+            ItemKind.Baton => keys ? "Shock baton: click to strike. Lit screens and breakers charge it." : "Shock baton: trigger on, then strike. Lit screens charge it.",
+            ItemKind.FlareGun => keys ? "Flare pistol: one shot, then press R. Fire stays on them." : "Flare pistol: one shot. Bring the next flare up from your waist.",
+            ItemKind.BoltGun => keys ? "Bolt launcher: R loads it. Aim for what glows." : "Bolt launcher: aim for what glows. Bolts are at your waist.",
+            ItemKind.Disperser => keys ? "Disperser: hold to spray, R changes the cartridge." : "Disperser: hold the trigger. Cartridges are at your waist.",
+            ItemKind.Pulser => "No label, no manual. Three charges. Try it when you are cornered.",
+            ItemKind.Pipe => keys ? "A pipe: click to strike. It slows them, and it will break." : "A pipe: swing it with your arm. It slows them.",
+            ItemKind.Axe => keys ? "A fire axe: slow and heavy. Limbs come off." : "A fire axe: swing it wide. Limbs come off.", _ => ""
+        };
         float tellIn; public bool Under(Vec3 p) { foreach (WaterVolume w in place.world.water) if (p.x > w.min.x && p.x < w.max.x && p.z > w.min.z && p.z < w.max.z && p.y < w.level && p.y > w.min.y - 0.5f) return true; return false; }
 
         /// <summary>The holding area lives a little too: the lamp on the button, and the lock that opens when it begins.</summary>

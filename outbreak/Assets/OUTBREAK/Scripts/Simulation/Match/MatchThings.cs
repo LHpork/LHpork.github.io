@@ -117,7 +117,7 @@ namespace Outbreak.Simulation
         void TakeItem(Actor a, int i, int hand)
         {
             if (!a.Survivor || i < 0 || i >= state.items.Length || a.Item(hand) >= 0) return; Item it = state.items[i]; Vec3 h = a.pose.Hand(hand); if (it.where == ItemWhere.Gone || it.kind == ItemKind.None || Vec3.Distance(it.position, h) > (a.connected ? 0.85f : 0.6f)) return;
-            if (it.where == ItemWhere.Held) return; if (it.where == ItemWhere.Socket) { if (it.socket < 0 || state.devices[it.socket].Has(DeviceFlags.Done)) return; state.devices[it.socket].holds = ItemKind.None; state.devices[it.socket].item = -1; it.socket = -1; }
+            if (it.where == ItemWhere.Held) { if (it.holder != a.index || a.Item(1 - hand) != i) return; a.Hold(1 - hand, -1); it.hand = hand; a.Hold(hand, i); Say(EventKind.ItemTaken, a.index, i, it.position); return; } if (it.where == ItemWhere.Socket) { if (it.socket < 0 || state.devices[it.socket].Has(DeviceFlags.Done)) return; state.devices[it.socket].holds = ItemKind.None; state.devices[it.socket].item = -1; it.socket = -1; }
             if (Weapon.IsAmmo(it.kind) && it.where == ItemWhere.World) { solo?.Gathered(it); Pouch(a, it); return; } if (solo != null && solo.Pick(a, it)) return;
             if (it.kind == ItemKind.Note) { Say(EventKind.NoteFound, a.index, i, it.position, it.charge, 0, a.index); return; }
             it.where = ItemWhere.Held; it.holder = a.index; it.hand = hand; it.asleep = false; it.lost = 0; it.beat = Weapon.Is(it.kind) ? 0 : time + 9999; it.mode = 0; a.Hold(hand, i); Say(EventKind.ItemTaken, a.index, i, it.position);

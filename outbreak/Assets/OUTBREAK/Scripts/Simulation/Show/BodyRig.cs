@@ -86,6 +86,7 @@ namespace Outbreak.Simulation
 
             Vec3 Jitter(int k) => tremor <= 0 ? Vec3.Zero : new Vec3((float)Math.Sin(time * 47 + k * 2.1f), (float)Math.Sin(time * 53 + k * 3.7f), (float)Math.Sin(time * 41 + k * 1.3f)) * (tremor * 0.012f);
             Quat body = Reeling(look) * Quat.FromYaw(bodyYaw) * Quat.AxisAngle(Vec3.Right, lean) * Quat.AxisAngle(Vec3.Forward, look.act == Act.Stunned ? (float)Math.Sin(time * 5) * 0.12f : 0); Quat skull = pose.headRot; if (look.act == Act.Stunned && !look.dies) skull = skull * Quat.Euler(0.35f + 0.1f * (float)Math.Sin(time * 4.4f), 0, (float)Math.Sin(time * 5.3f) * 0.3f);
+            patience += ((kind == Creature.Stalker && look.act == Act.None && !down && look.life == Life.Active && look.stun <= 0 && pose.velocity.SqrLength < 0.03f ? 1 : 0) - patience) * Mathx.Damp(patience < 0.5f ? 1.4f : 0.3f, dt); if (patience > 0.02f) skull = skull * Quat.AxisAngle(Vec3.Forward, patience * 0.42f * (float)Math.Sin(time * 0.31f) * Mathx.Clamp01(Math.Abs((float)Math.Sin(time * 0.13f)) * 1.6f));       // it stands and looks, and only the head goes over to one side
             Set(head, pose.head + skull * (Rest(head) - eye) + Jitter(0), skull); int below = head;
             if (neck >= 0) { Hang(neck, below, Quat.Slerp(skull, body, 0.55f)); below = neck; }
             Hang(chest, below, body); scale[chest] = Vec3.One * (1 + (kind == Creature.None ? 0.008f : 0.018f) * air + (look.act == Act.Inhale ? 0.10f * p01 : look.act == Act.Exhale ? -0.04f : 0)); place[chest] += Jitter(1);
@@ -99,6 +100,9 @@ namespace Outbreak.Simulation
             Extras(pose, look, p01, air, dt); Missing(look);
         }
 
+        /// <summary>How long it has stood still, 0..1. Then each finger moves by itself.</summary>
+        float patience;
+        float Drum(int k) { float x = Math.Max(0, (float)Math.Sin(time * (0.7f + 0.13f * (k * 5 % 8)) + k * 2.3f)); return x * x * x * x - 0.12f; }
         static float Phase(in BodyLook l) => l.actLength > 0.01f ? Mathx.Clamp01(l.actTime / l.actLength) : 1;
         float Tremor(in BodyLook l) { if (l.dies) return writhe; float t = l.stun * 0.8f + (l.act == Act.Scream ? 1.2f : l.act == Act.Coil || l.act == Act.Brace ? 0.35f : l.act == Act.Inhale ? 0.25f : l.act == Act.RaiseFists ? 0.3f : 0); if (l.turning >= 0) t += 0.4f + 1.6f * Mathx.Clamp01(l.turning / 5); if (l.life == Life.Downed) t += 0.25f; return t + Math.Max(0, l.fear - 0.6f) * 0.5f; }
         void Set(int i, Vec3 p, Quat q) { place[i] = p; turn[i] = q; }
@@ -126,7 +130,7 @@ namespace Outbreak.Simulation
             ref float curl = ref (s == 0 ? ref curlL : ref curlR); curl += (to - curl) * Mathx.Damp(0.035f, dt); Vec3 z0 = Vec3.Forward;
             for (int k = 0; k < 4; k++)
             {
-                float c = Mathx.Clamp01(curl + (k == 0 ? -0.1f : (k - 2) * 0.05f) + (float)Math.Sin(time * 1.3f + k * 1.7f + s) * 0.02f), a1 = c * 1.25f, a2 = c * 1.55f; Quat q1, q2;
+                float c = Mathx.Clamp01(curl + (k == 0 ? -0.1f : (k - 2) * 0.05f) + (float)Math.Sin(time * 1.3f + k * 1.7f + s) * 0.02f + patience * 0.5f * Drum(k + s * 4)), a1 = c * 1.25f, a2 = c * 1.55f; Quat q1, q2;
                 if (k == 0) { q1 = Quat.AxisAngle(Vec3.Up, g * c * 0.75f) * Quat.AxisAngle(z0, -g * c * 0.55f); q2 = Quat.AxisAngle(Vec3.Up, g * c * 0.7f); } else { q1 = Quat.AxisAngle(z0, -g * a1); q2 = Quat.AxisAngle(z0, -g * a2); }
                 int i = finger[s, k * 2], j = finger[s, k * 2 + 1]; Follow(i, hand[s], q1); Follow(j, i, q2);
             }

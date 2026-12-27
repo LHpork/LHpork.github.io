@@ -28,7 +28,7 @@ namespace Outbreak.Simulation
             {
                 case Creature.Stalker:
                 {   // it does not stop when it should: every joint tries to get away on its own, then it folds up, and twice more something moves
-                    float fit = 1 - Ease(t, 0.9f, 1.9f); fallen = Ease(t, 0.25f, 1.15f); writhe = 1.4f * fit + (t > 2.9f && t < 3.15f || t > 5.0f && t < 5.12f ? 1.2f : 0); p.head = given.head.WithY(Mathx.Lerp(high, low, fallen) + drop * (1 - Ease(t, 0, 0.35f))) + yaw * new Vec3(0.16f * w(23, 0), 0.10f * Math.Abs(w(17, 1)), 0.12f * w(19, 2)) * fit; p.headRot = yaw * Quat.Euler(-0.9f * fit + 0.5f * w(21, 1) * fit + 0.2f, 0.9f * w(13, 0) * fit, 1.25f * (1 - fit) + 1.1f * w(16, 2) * fit);
+                    float fit = 1 - Ease(t, 0.9f, 1.9f); fallen = Ease(t, 0.25f, 1.15f); writhe = 1.4f * fit + (t > 2.9f && t < 3.15f || t > 5.0f && t < 5.12f ? 1.2f : 0); p.head = given.head.WithY(Mathx.Lerp(high, low, fallen) + drop * (1 - Ease(t, 0, 0.35f))) + yaw * new Vec3(0.16f * w(23, 0), 0.10f * Math.Abs(w(17, 1)), 0.12f * w(19, 2)) * fit + fw * (0.55f * fallen); p.headRot = yaw * Quat.Euler(-0.9f * fit + 0.5f * w(21, 1) * fit + 0.2f, 0.9f * w(13, 0) * fit, 1.25f * (1 - fit) + 1.1f * w(16, 2) * fit);
                     float curl = Ease(t, 1.5f, 2.6f); p.left = Vec3.Lerp(Hand(-0.55f + 0.3f * w(20, 1) * fit, 0.1f + 0.35f * w(15, 0) * fit, 0.35f * w(18, 3) * fit), Hand(-0.13f, -0.08f, 0.16f), curl); p.right = Vec3.Lerp(Hand(0.55f + 0.3f * w(22, 2) * fit, 0.1f + 0.35f * w(14, 2) * fit, 0.35f * w(17, 0) * fit), Hand(0.12f, -0.09f, 0.20f), curl); break;
                 }
                 case Creature.Brute: case Creature.Warden:

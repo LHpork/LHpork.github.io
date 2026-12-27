@@ -6,7 +6,7 @@ import { Sound } from './sound.js';
 import { Headset, diary } from './headset.js';
 import { Desk } from './desk.js';
 import { Net } from './net.js';
-const $ = (id) => document.getElementById(id), VERSION = 6, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
+const $ = (id) => document.getElementById(id), VERSION = 7, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
 /** Two large bodies that only somebody alone meets; they come after everything else. */
 const RARE = ['warden', 'origin'], CAREER = ['profile.sav', 'settings.sav', 'descent.sav'];
 /** These stay on the graphics card once they are there. The others make room for each other. */
