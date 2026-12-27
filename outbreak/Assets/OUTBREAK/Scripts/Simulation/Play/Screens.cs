@@ -18,7 +18,7 @@ namespace Outbreak.Simulation
 
         public Screens(Game g)
         {
-            this.g = g; letters = g.files.letters; wrist = Make("wrist", 430, 320, 0.00036f, Wrist); wrist.every = 0.1f; wrist.glass = true; front = Make("front", 1160, 720, 0.0008f, Front); front.every = 0.05f; front.glass = true; front.shown = false; words = Make("words", 1200, 300, 0.0009f, Words); words.every = 0.1f; words.glass = true; words.touchable = false; for (int h = 0; h < 2; h++) { int k = h; tags[h] = Make("tag" + h, 420, 76, 0.0005f, u => Tag(u, k)); tags[h].every = 0.1f; tags[h].glass = true; tags[h].touchable = false; tags[h].shown = false; }
+            this.g = g; letters = g.files.letters; wrist = Make("wrist", 430, 320, 0.00036f, Wrist); wrist.every = 0.1f; wrist.glass = true; front = Make("front", 1160, 720, 0.0008f, Front); front.every = 0.05f; front.glass = true; front.shown = false; words = Make("words", 1200, 300, 0.0009f, Words); words.every = 0.1f; words.glass = true; words.touchable = false; words.over = true; for (int h = 0; h < 2; h++) { int k = h; tags[h] = Make("tag" + h, 420, 76, 0.0005f, u => Tag(u, k)); tags[h].every = 0.1f; tags[h].glass = true; tags[h].touchable = false; tags[h].shown = false; }
             for (int i = 0; i < names.Length; i++) { int k = i; names[i] = Make("name" + i, 520, 84, 0.0007f, u => Name(u, k)); names[i].every = 0.15f; names[i].glass = true; names[i].touchable = false; names[i].shown = false; }
         }
         Panel Make(string id, float w, float h, float unit, Action<Ui> draw) { var p = new Panel(id, letters, w, h, unit) { draw = draw }; p.ui.felt = Felt; p.ui.tint = Tint; return p; }

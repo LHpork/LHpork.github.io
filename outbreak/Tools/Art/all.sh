@@ -3,7 +3,7 @@
 #   all.sh <work dir> [part ...]    parts: plans textures sheets rooms bake things bodies install (all of them if none is named)
 # The sheet of signs keeps its places (KEEP= starts it anew; then every level has to be built and baked again).
 # Needs python3 with numpy scipy pillow numba scikit-image xatlas embreex pyfqmr (pip install -r requirements.txt) and the dotnet 8 SDK.
-set -e; cd "$(dirname "$0")"; W=$(realpath -m "$1"); shift; mkdir -p "$W"; R=../../Assets/OUTBREAK/Resources; PARTS=${*:-plans textures sheets rooms bake things bodies install}; LEVELS="site09 lobby training ward under relay bloom quarters core"
+set -e; cd "$(dirname "$0")"; W=$(realpath -m "$1"); shift; mkdir -p "$W"; R=../../Assets/OUTBREAK/Resources; PARTS=${*:-plans textures sheets rooms bake things bodies install}; LEVELS=${LEVELS:-site09 lobby training ward under relay bloom quarters core}
 want() { [[ " $PARTS " == *" $1 "* ]]; }
 if want plans; then (cd ../Sim/Cli && dotnet build --nologo -v q >/dev/null && for l in $LEVELS; do dotnet run --no-build -- export $l "$W/$l.json"; done); fi
 if want textures; then python3 textures.py "$W/tex" "$W/cache"; fi

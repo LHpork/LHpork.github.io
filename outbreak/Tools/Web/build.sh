@@ -12,7 +12,7 @@ O=../../play/_framework; mkdir -p $O; (cd "$A" && tar c --exclude='*.map' --excl
 (cd ../.. && python3 - <<'PY'
 import hashlib, json, os
 files = {}
-for top, keep in (('play', ('.html', '.js', '.json', '.css', '.webmanifest', '.png', '.webp', '.woff2', '.wasm', '.dat', '.txt')), ('Assets/OUTBREAK/Resources/Levels', None), ('Assets/OUTBREAK/Resources/Bodies', None), ('Assets/OUTBREAK/Resources/Things', None), ('Assets/OUTBREAK/Resources/Look', None), ('Assets/OUTBREAK/Resources/Nav', None), ('Assets/OUTBREAK/Resources/Sound', None)):
+for top, keep in (('play', ('.html', '.js', '.json', '.css', '.webmanifest', '.png', '.webp', '.woff2', '.wasm', '.dat', '.bin', '.txt')), ('Assets/OUTBREAK/Resources/Levels', None), ('Assets/OUTBREAK/Resources/Bodies', None), ('Assets/OUTBREAK/Resources/Things', None), ('Assets/OUTBREAK/Resources/Look', None), ('Assets/OUTBREAK/Resources/Nav', None), ('Assets/OUTBREAK/Resources/Sound', None)):
     for at, _, names in os.walk(top):
         for n in names:
             p = os.path.join(at, n).replace(os.sep, '/')

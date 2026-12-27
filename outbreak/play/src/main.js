@@ -92,7 +92,7 @@ class Store {
   #all() { navigator.storage?.persist?.().catch(() => {}); this.busy = true; $('store').textContent = 'Stop'; this.#ask('all', (m) => { if (!this.busy) return; if (m.done || m.error) this.busy = false; this.#show(m); }); }
   #stop() { this.busy = false; this.#ask('stop', () => {}); setTimeout(() => this.#ask('count', (m) => this.#show(m)), 400); }
   #show(m) {
-    if (m.error && !m.bytes) return; const mb = (b) => Math.round(b / 1048576), part = m.there / Math.max(1, m.bytes); this.game.game.Stored(m.done ? 1 : Math.min(.99, part)); $('store').hidden = m.done; $('store').textContent = this.busy ? 'Stop' : 'Keep the game on this headset';
+    if (m.error && !m.bytes) return; const mb = (b) => Math.round(b / 1048576), part = m.there / Math.max(1, m.bytes); this.game.game.Stored(m.done ? 1 : Math.min(.99, part)); $('store').hidden = m.done; $('store').textContent = this.busy ? 'Stop' : 'Keep the game on this device';
     $('stored').textContent = m.done ? 'Kept here. It starts without a network.' : m.error || (this.busy ? `${mb(m.there)} of ${mb(m.bytes)} MB` : `${mb(m.bytes - m.there)} MB. Then it starts without a network.`);
   }
 }

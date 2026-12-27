@@ -12,7 +12,7 @@ namespace Outbreak.Simulation
 
         public static LevelDef Build()
         {
-            var b = new LevelBuilder("quarters", "RESIDENTIAL") { glow = 2.2f }; const Zone A = Zone.Labs, D = Zone.Containment;
+            var b = new LevelBuilder("quarters", "RESIDENTIAL") { glow = 3f }; const Zone A = Zone.Labs, D = Zone.Containment;
             b.Room("HEAD", "STAIR HEAD", A, RoomStyle.Corridor, -3, 3, 0, 6, 0, 3.4f, Rubber, Concrete, 0.35f);
             b.Room("STREET", "MAIN STREET", A, RoomStyle.Quarters, -3, 3, 6.4f, 40, 0, 3.8f, Fabric, Plastic, 0.35f);
             b.Room("POST", "SECURITY POST", A, RoomStyle.Office, -11, -3.4f, 7, 15, 0, 3, Rubber, Concrete, 0.2f);
