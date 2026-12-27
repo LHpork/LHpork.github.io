@@ -32,7 +32,8 @@ namespace Outbreak.Simulation
 
         /// <summary>A creature that belongs to a part of the building.</summary>
         public sealed class Role { public Creature kind; public HashSet<int> grounds; public float wait; public Actor actor; public string from; public byte look; /// <summary>Which of its kind it is, and how many of them have come already.</summary>
-            public Variant kin; public int came; public bool Here => actor != null && actor.used && actor.Up; /// <summary>This one plays the part from now on.</summary>
+            public Variant kin; public int came; /// <summary>It does not come back once it has gone.</summary>
+            public bool once; public bool Here => actor != null && actor.used && actor.Up; /// <summary>This one plays the part from now on.</summary>
             public void Take(Actor a) { actor = a; } }
         public readonly List<Role> cast = new List<Role>(); public readonly HashSet<int> safe = new HashSet<int>(); readonly List<Actor> leaving = new List<Actor>(); float relief, nudgeIn = 30, scareIn = 14, thinkIn, hidFor, calm, blink; Zone blinked; bool wasHunted; float hunted;
 
@@ -58,6 +59,7 @@ namespace Outbreak.Simulation
         public void Fooled() => habits.lures += 1; public void Beaten(Actor a) => Stress = Math.Max(0, Stress - 0.1f);
         /// <summary>One of them is dead. That is worth something: it stays quiet for a good while, and longer the easier it is meant to be.</summary>
         public void Killed(Actor a) { Stress = Math.Max(0, Stress - 0.5f); if (!relentless) relief = Math.Max(relief, hard_ * 0.7f); foreach (Role r in cast) if (r.actor == a) { r.actor = null; r.wait = relentless ? 14 : 45 + hard_ * 1.5f; } } float hard_ => s.hard.relief;
+        public bool Relief => relief > 0;
         public void Fell() { Stress = 0; relief = 14; Dread = Dread.Relief; hunted = 0; wasHunted = false; }
         /// <summary>No peace until it is over: for a scripted flight.</summary>
         public bool relentless; /// <summary>It is at least as bad as this, whatever the creatures do: for what is no ordinary creature.</summary>
@@ -89,7 +91,7 @@ namespace Outbreak.Simulation
         /// <summary>Brings somebody in where nobody can see it and where it is far enough to be heard first.</summary>
         void Fill(Role r, float dt)
         {
-            if (r.Here) return; r.actor = null; if (relief > 0 && !relentless) return; if ((r.wait -= dt) > 0) return; Vec3 at; float yaw = 0; if (r.from != null) { Spot f = s.SpotOf(r.from); if (f != null && !s.Hidden(f.position)) { r.wait = 1; return; } if (f == null) return; at = f.position; yaw = f.yaw; } else if (!Entrance(r, out at)) { r.wait = 2; return; }
+            if (r.Here) return; r.actor = null; if (r.once) return; if (relief > 0 && !relentless) return; if ((r.wait -= dt) > 0) return; Vec3 at; float yaw = 0; if (r.from != null) { Spot f = s.SpotOf(r.from); if (f != null && !s.Hidden(f.position)) { r.wait = 1; return; } if (f == null) return; at = f.position; yaw = f.yaw; } else if (!Entrance(r, out at)) { r.wait = 2; return; }
             Variant kin = r.kin != Variant.None ? r.kin : s.Strange(r); Actor a = s.Release(r.kind, at, yaw, false, kin); if (a == null) { r.wait = 4; return; } r.actor = a; r.came++; r.wait = 30; a.look = r.look; HunterBrain h = s.Brain(a); if (h != null) h.Grounds = r.grounds; s.Sound(r.kind == Creature.Brute ? "groan" : "vent", at, 1, 34, r.kind == Creature.Brute ? 0.8f : 1);
         }
         readonly PathAgent legs = new PathAgent { radius = 0.2f, height = 0.7f };

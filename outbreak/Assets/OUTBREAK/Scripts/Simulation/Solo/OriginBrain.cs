@@ -30,8 +30,19 @@ namespace Outbreak.Simulation
         public override bool Struck(Actor by, Harm harm, float did, float impact, HitZone zone, Vec3 at)
         {
             if (by != null) { felt = at; feltAt = now; } if (mode != Mode.Awake && mode != Mode.Dying) { if (mode == Mode.Asleep) next = Math.Min(next, 0.5f); return true; }
+            if (breath > 0 && zone == HitZone.Weak && did > 2) { breath = 0; cryIn = 26; me.act = Act.None; Cut++; m.Say(EventKind.Interrupted, me.index, by?.index ?? -1, at); m.Stun(me, 2.2f, by); wear += 14; return true; }
             bool low = zone == HitZone.ArmLeft && hands[0].stage == Stage.Lie || zone == HitZone.ArmRight && hands[1].stage == Stage.Lie; wear += did * (zone == HitZone.Weak ? 1.2f : low ? 1.8f : 0.2f) * (1 + chill * 0.6f); if (wear < Bears * (solo?.Toughness ?? 1) || me.act == Act.Stunned) return true;
             wear = 0; Phase = Math.Min(2, Phase + 1); me.immune = 0; m.Stun(me, 3.6f, by); m.Say(EventKind.Enraged, me.index, by?.index ?? -1, me.pose.head, Phase); m.MakeNoise(me.pose.head, 60, me.index); next = Math.Max(next, 4.5f); return true;
+        }
+        /// <summary>Once it has been hurt it has a voice. It draws breath for a long time first, and what beats under its chin lies open while it does.</summary>
+        float breath, cryIn = 12; public bool DrawsBreath => breath > 0; public int Cut { get; private set; } public int Cries { get; private set; }
+        void Voice(float dt, Actor p)
+        {
+            if (breath <= 0) { if (Phase == 0 || mode != Mode.Awake || (cryIn -= dt) > 0 || hands[0].stage != Stage.Rest || hands[1].stage != Stage.Rest) return; breath = 1.5f + plan; cryIn = 24; me.act = Act.Inhale; me.actTime = 0; me.actLength = breath; solo.Sound("groan", me.pose.head, 1, 50, 0.45f); solo.News("It draws breath", "warn"); return; }
+            if ((breath -= dt) > 0) return; Cries++; me.act = Act.Scream; me.actTime = 0; me.actLength = 1.4f; next = Math.Max(next, 2); solo.Sound("brute_roar", me.pose.head, 1, 60, 0.6f); m.MakeNoise(me.pose.head, 60, me.index); solo.Blink(Zone.Containment, 1.2f);
+            if (p.Up && Within(p.pose.head) && SeesPoint(p.pose.head, 30)) { m.Hurt(p, me, plan > 2 ? 6 : 12, (p.pose.head - me.pose.head).Flat.Normalized * 1.5f); p.slow = Math.Max(p.slow, 2.4f); }
+            // what it cries out for crawls out of it
+            if (Phase > 1) { int here = 0; foreach (HunterBrain h in solo.Hunters) here++; if (here < 2) { Vec3 at = Ground(root + (p.pose.head - root).Flat.Normalized * 4); int n = Nav.Nearest(at, 5, 4, 4); if (n >= 0) { Actor s = solo.Release(Creature.None, Nav.nodes[n].position, 0, false, Variant.Spawn); solo.Brain(s)?.Set(p); } } }
         }
         /// <summary>Where the next blow will land, if one is on its way.</summary>
         public Vec3? Falls { get { foreach (Hand h in hands) if (h.stage == Stage.Reach && h.t > 0.3f || h.stage == Stage.Slam) return h.stage == Stage.Slam ? h.goal : h.goal + Vec3.Down * 2.6f; return null; } }
@@ -46,7 +57,7 @@ namespace Outbreak.Simulation
         {
             sway += dt * (mode == Mode.Awake || mode == Mode.Dying ? 1.5f : 0.5f); Actor p = solo.me; dazed -= dt; Listen(p); bool acts = mode != Mode.Cold && mode != Mode.Calm && dazed <= 0 && me.act != Act.Stunned && p.Up;
             Vec3 want = mode == Mode.Cold ? gaze : felt != null && now - feltAt < 6 ? felt.Value : p.pose.head; gaze = Vec3.Lerp(gaze, want, Mathx.Damp(mode == Mode.Asleep ? 1.2f : 0.5f, dt));
-            if (acts && (next -= dt) <= 0) Choose(p); for (int i = 0; i < 2; i++) Move(i, hands[i], dt, p); if (offer != null && mode == Mode.Calm) { Hand h = hands[1]; h.stage = Stage.Lie; h.at = Vec3.Lerp(h.at, offer.Value, Mathx.Damp(0.9f, dt)); }
+            if (acts) Voice(dt, p); else breath = 0; if (acts && breath <= 0 && (next -= dt) <= 0) Choose(p); for (int i = 0; i < 2; i++) Move(i, hands[i], dt, p); if (offer != null && mode == Mode.Calm) { Hand h = hands[1]; h.stage = Stage.Lie; h.at = Vec3.Lerp(h.at, offer.Value, Mathx.Damp(0.9f, dt)); }
             Write();
         }
         /// <summary>It feels what makes a noise near enough to its hands.</summary>
@@ -72,7 +83,7 @@ namespace Outbreak.Simulation
                     if (k < 0.4f && !h.sweeps && mode == Mode.Awake && Within(p.pose.head) && Vec3.Distance(h.goal, p.pose.head) < 4.5f) h.goal = Vec3.Lerp(h.goal, Ground(p.pose.head + Vec3.Down * 0.6f) + Vec3.Up * 2.6f, Mathx.Damp(0.5f, dt));
                     h.at = Vec3.Lerp(h.end, h.goal, Mathx.Smooth(Mathx.Clamp01(k * 1.7f))) + (k > 0.6f ? new Vec3((float)Math.Sin(now * 41), (float)Math.Sin(now * 53), (float)Math.Sin(now * 37)) * 0.06f : Vec3.Zero); if (k >= 1) { Send(h, Stage.Slam, h.goal + Vec3.Down * 2.55f, 0.2f); me.act = Act.Slam; me.actTime = 0; me.actLength = 0.5f; } break;
                 case Stage.Slam:
-                    h.at = Vec3.Lerp(h.end, h.goal, k * k); if (k < 1) break; Slams++; m.Crush(me, h.at, 1.25f, 2.3f); if (h.sweeps) { Vec3 d = (h.at - root).Flat; bool alongZ = Math.Abs(d.x) > Math.Abs(d.z); Vec3 to = alongZ ? new Vec3(h.at.x, h.at.y, root.z + (root.z - h.at.z) * 0.9f) : new Vec3(root.x + (root.x - h.at.x) * 0.9f, h.at.y, h.at.z); Send(h, Stage.Sweep, to, Vec3.Distance(h.at, to) / (plan < 1.3f ? 5.5f : 4.4f)); solo.Sound("distant", h.at, 1, 30, 0.8f); } else Send(h, Stage.Lie, h.at, 1 + chill); break;
+                    h.at = Vec3.Lerp(h.end, h.goal, k * k); if (k < 1) break; Slams++; m.Crush(me, h.at, 1.25f, 2.3f); if (Phase > 0 && mode == Mode.Awake) m.AddHazard(HazardKind.SporeCloud, h.at + Vec3.Up * 0.5f, 1.5f, 7, me.index); if (h.sweeps) { Vec3 d = (h.at - root).Flat; bool alongZ = Math.Abs(d.x) > Math.Abs(d.z); Vec3 to = alongZ ? new Vec3(h.at.x, h.at.y, root.z + (root.z - h.at.z) * 0.9f) : new Vec3(root.x + (root.x - h.at.x) * 0.9f, h.at.y, h.at.z); Send(h, Stage.Sweep, to, Vec3.Distance(h.at, to) / (plan < 1.3f ? 5.5f : 4.4f)); solo.Sound("distant", h.at, 1, 30, 0.8f); } else Send(h, Stage.Lie, h.at, 1 + chill); break;
                 case Stage.Sweep:
                     h.at = Vec3.Lerp(h.end, h.goal, k); if (p.Up && p.immune <= 0 && Match.ToBody(h.at + Vec3.Up * 0.35f, p.pose) < 0.62f) { Vec3 way = (h.goal - h.end).Normalized; m.Hurt(p, me, m.balance.slamEdge, way * 5 + Vec3.Up * 3); p.immune = Math.Max(p.immune, 1.2f); } if (k >= 1) Send(h, Stage.Back, h.at, 1); break;
                 case Stage.Lie: if (k >= 1 && offer == null) Send(h, Stage.Back, h.at, 0.9f); break;

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Outbreak.Simulation
 {
@@ -56,7 +57,7 @@ namespace Outbreak.Simulation
             {
                 Upper(3); Open("u_gate", false, 0.25f); director.pressure = 1.2f; Knock("u_pump", 3, 1.1f, () => { DeviceNow n = Now("u_pump"); if (!n.Has(DeviceFlags.Broken)) { n.health = 0; n.Set(DeviceFlags.Locked, false); n.Set(DeviceFlags.Broken, true); m.Say(EventKind.DoorBroken, role?.actor?.index ?? -1, n.index, At("u_pump")); m.MakeNoise(At("u_pump"), 40, -1); } Actor a = role?.actor; if (a == null || !a.used) { Spot s = SpotOf("main_far"); a = Release(Creature.Brute, s.position, s.yaw); role?.Take(a); } Brain(a)?.Nudge(new Vec3(5, 0.9f, 32.6f)); });
             }).Until(() => In("SHAFT") || In("CROSS") && me.pose.head.x < -13.4f).Then(() => { Now("u_pump").Set(DeviceFlags.Locked, false); Now("u_pump").Set(DeviceFlags.Broken, true); Now("u_gate").Set(DeviceFlags.Locked, false); Now("u_gate").value = 1; });
-            B("Down. The lift is gone, the shaft is not.", "Pipes on every side, and a few landings. It is a long way down.").Save("cross").At(() => SpotAt("shaft_low")).Begin(() => { When(() => me.pose.head.y < -6, () => Say("a_below")); }).Until(() => In("SHAFT", "LOW") && me.pose.head.y < -9.8f);
+            B("Down. The lift is gone, the shaft is not.", "Pipes on every side, and a few landings. It is a long way down.").Save("cross").At(() => SpotAt("shaft_low")).Begin(() => { When(() => me.pose.head.y < -6, () => Say("a_below")); Actor thin = null; When(() => In("SHAFT") && me.pose.head.y < -3.4f, () => { Vec3 top = SpotAt("cross"); Sound("scratch", top + Vec3.Up, 0.9f, 30); After(1.6f, () => { if (me.pose.head.y < -9 || !Hidden(top)) return; thin = Release(Creature.None, top, 0, false, Variant.Crawler); HunterBrain h = Brain(thin); if (h == null) return; h.Grounds = new HashSet<int> { level.Find("SHAFT").id, level.Find("CROSS").id }; h.Send(me.pose.head + Vec3.Up * 0.5f, plan.difficulty == Difficulty.Story ? 1.6f : 2.4f, () => { }); After(26, () => { if (Brain(thin) is HunterBrain b) b.Leave(me.pose.head, 40); }); }); }); }).Until(() => In("SHAFT", "LOW") && me.pose.head.y < -9.8f);
             B("Follow the water north.", "There is a crawl beside this road, too.").Save("shaft_low").At(() => SpotAt("jam")).Begin(() => { director.pressure = 0.9f; Lower(3); }).Until(() => Near(At("u_jam"), 3.4f));
             B("The gate is jammed. You will not get it open. It would.", "Make a noise here, and be somewhere else when it comes.").Save("jam").Use("u_jam").Begin(() => { Lower(0); director.pressure = 1; Steps(new Vec3(-6, -12, 15), 5, 0.9f, 1); }).Each(dt =>
             {   // whatever is loud near the gate brings it, and it does not stop for a gate

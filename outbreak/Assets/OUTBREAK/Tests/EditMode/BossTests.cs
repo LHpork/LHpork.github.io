@@ -42,5 +42,47 @@ public class BossTests
     {
         for (int i = 1; i < SoloSave.Missions; i++) { var plan = new SoloPlan { mission = i, level = MissionInfo.Of(i).level, seed = 3 }; MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; var m = new Match(rules, null, 3); plan.Attach(m); m.Join(0, "YOU", true).connected = true; m.Begin(Array.Empty<int>()); var arms = m.state.items.Where(x => x.where == ItemWhere.World && Weapon.Is(x.kind)).ToList(); Assert.That(arms, Is.Not.Empty, "mission " + (i + 1)); foreach (Item x in arms) { Assert.IsNotNull(m.level.RoomAt(x.position), x.kind + " in mission " + (i + 1)); if (Weapon.Of(x.kind).Fires && x.kind != ItemKind.Pulser) Assert.IsTrue(m.state.items.Any(y => y.where == ItemWhere.World && Weapon.IsAmmo(y.kind) && Weapon.Of(x.kind).Takes(Weapon.AmmoOf(y.kind))), "nothing to load " + x.kind + " with in mission " + (i + 1)); } Assert.That(m.state.items.Count(x => x.where != ItemWhere.Gone && x.kind != ItemKind.None), Is.LessThan(MatchState.MaxItems)); }
     }
+
+    /// <summary>In a match with others something to fight with lies about, and those nobody plays know what to do with it.</summary>
+    [Test] public void Nobody_Is_Helpless_Among_Others()
+    {
+        int shots = 0, blows = 0, taken = 0, loaded = 0; for (uint seed = 1; seed <= 4; seed++) { var m = new Match(new MatchRules(), null, seed); for (int i = 0; i < 8; i++) m.Join(i, "B" + i, true); m.Begin(new[] { 7 }); var arms = m.state.items.Where(x => x.where == ItemWhere.World && Weapon.Is(x.kind)).ToList(); Assert.That(arms.Count, Is.InRange(3, 7)); Assert.That(m.state.items.Count(x => x.kind != ItemKind.None && x.where != ItemWhere.Gone), Is.LessThan(MatchState.MaxItems)); while (!m.Over && m.time < 420) { m.Step(1 / 30f); foreach (GameEvent e in m.events) { if (e.kind == EventKind.Shot) shots++; if (e.kind == EventKind.Stowed && e.value > 0 && Weapon.Is((ItemKind)e.extra)) taken++; if (e.kind == EventKind.Wounded && e.actor >= 0 && e.actor < 8) blows++; if (e.kind == EventKind.Opened) loaded++; } m.events.Clear(); } }
+        TestContext.WriteLine($"{taken} put away, {shots} shots, {loaded} opened, {blows} wounds"); Assert.That(taken, Is.GreaterThan(2)); Assert.That(shots + blows, Is.GreaterThan(2));
+    }
+
+    static Match Depth(Route route, uint seed, byte depth, Action<Match, Expedition> watch, float limit)
+    {
+        var c = new Contract { route = route, seed = seed, depth = depth, difficulty = 1 }; var plan = new SoloPlan { mode = GameMode.Expedition, contract = c, level = c.Where.level, seed = seed + 40, save = new SoloSave() }; MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; rules.botSkill = 1; var m = new Match(rules, null, plan.seed); plan.Attach(m); Actor a = m.Join(0, "YOU", true); a.connected = true; m.Begin(Array.Empty<int>()); var x = (Expedition)m.solo; var u = new Understudy(m, a); m.brains[0] = u; u.Placed(a.pose.head, a.pose.headRot.Yaw);
+        while (!m.Over && m.time < limit && x.Result == Outcome.None) { a.health = Math.Max(a.health, 60); a.infection = 0; watch(m, x); m.Step(1 / 30f); x.speeches.Clear(); x.cues.Clear(); x.news.Clear(); m.events.Clear(); } return m;
+    }
+    /// <summary>What stands behind glass stays there as long as nobody goes in, wakes when somebody does, and nobody ever has to.</summary>
+    [Test] public void What_Stands_Behind_Glass_Is_Left_Alone_Or_Not()
+    {
+        int cages = 0, woke = 0; for (uint seed = 1; seed < 30 && cages < 6; seed++) { bool had = false; Match m = Depth((Route)(seed % 3), seed, 3, (x, e) => { if (e.CagedIn >= 0 && !had) { had = true; cages++; } }, 0.2f); var run = (Expedition)m.solo; if (!had) continue; Actor v = run.Inmate; Assert.IsTrue(run.Brain(v).passive); Assert.Greater(m.state.items.Count(i => i.where == ItemWhere.World && Vec3.Distance(i.position, v.pose.head) < 3), 1, "something worth having lies there"); m.brains[0] = null; Vec3 was = v.pose.head; for (int i = 0; i < 300; i++) { m.Step(1 / 30f); m.events.Clear(); } if (run.Inmate == null) continue; Assert.Less(Vec3.Distance(was, v.pose.head), 0.5f, "it waits"); m.Warp(run.me, v.pose.head + new Vec3(1.6f, 0, 0), 0); for (int i = 0; i < 120; i++) { run.me.health = 100; m.Step(1 / 30f); m.events.Clear(); } if (run.Inmate == null) woke++; }
+        TestContext.WriteLine($"{cages} cages, {woke} opened"); Assert.GreaterOrEqual(cages, 3); Assert.Greater(woke, 1);
+    }
+    /// <summary>From two sides: never out of thin air, and one gets out of it.</summary>
+    [Test] public void They_Come_From_Two_Sides_And_One_Gets_Out()
+    {
+        int pinned = 0, won = 0, runs = 0; var bad = new List<string>(); for (uint seed = 3; seed < 40 && pinned < 3 && runs < 9; seed++) { var c = new Contract { seed = seed, depth = 6, route = (Route)(seed % 3) }; if (!c.Pincers) continue; runs++; bool pin = false; Match m = Depth(c.route, seed, 6, (x, e) => { if (e.Pinned && !pin) { pin = true; foreach (Actor a in x.Actors) if (a.used && a.Infected && x.solo.Brain(a) is HunterBrain h && h.OnErrand && x.solo.Sees(a.pose.head)) bad.Add($"seed {seed}: seen when it came"); } }, 700); if (pin) { pinned++; if (m.solo.Result == Outcome.Won) won++; } }
+        TestContext.WriteLine($"{runs} depths, {pinned} times between two, {won} got out"); Assert.IsEmpty(bad, string.Join("\n", bad)); Assert.Greater(pinned, 0); Assert.Greater(won, 0);
+    }
+
+    /// <summary>In the arenas they come as well, late, and each of them can be beaten or outlasted.</summary>
+    [TestCase(14, Variant.Prototype)] [TestCase(20, Variant.Abomination)] public void They_Come_To_The_Arena(int wave, Variant kind)
+    {
+        for (int arena = 0; arena < Outbreak.Simulation.Arena.All.Length; arena++)
+        {
+            var plan = new SoloPlan { mode = GameMode.LastStand, arena = arena, level = Outbreak.Simulation.Arena.All[arena].level, seed = 4 }; MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; rules.botSkill = 1; var m = new Match(rules, null, plan.seed); plan.Attach(m); Actor a = m.Join(0, "YOU", true); a.connected = true; m.Begin(Array.Empty<int>()); var l = (LastStand)m.solo; var u = new Understudy(m, a); m.brains[0] = u; u.Placed(a.pose.head, a.pose.headRot.Yaw); typeof(LastStand).GetProperty("Wave").SetValue(l, wave - 1); Boss b = null; float t = 0;
+            while (l.Wave <= wave && t < 330 && !m.Over) { a.health = 100; a.infection = 0; m.Step(1 / 30f); t += 1 / 30f; b ??= l.boss; if (l.Wave == wave && l.Resting) break; l.speeches.Clear(); l.cues.Clear(); l.news.Clear(); m.events.Clear(); }
+            Assert.IsNotNull(b, $"arena {arena} wave {l.Wave} {l.How} t {t} resting {l.Resting} left {l.Left} me {a.pose.head} over {m.Over} {l.Result}"); Assert.AreEqual(kind, b.kind); TestContext.WriteLine($"arena {arena}: {b.machines.Count} machines, fired {b.Fired}, dead {b.Dead}, after {t:0} s"); Assert.IsTrue(l.Resting, "arena " + arena + " goes on after it"); Assert.IsNull(l.boss);
+        }
+    }
+    /// <summary>The last of them finds its voice once it has been hurt. It can be cut short while it draws breath, and not otherwise.</summary>
+    [Test] public void The_Last_One_Can_Be_Cut_Short()
+    {
+        var plan = new SoloPlan { mission = 9, level = MissionInfo.Of(9).level, seed = 3 }; MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; var m = new Match(rules, null, 3); plan.Attach(m); Actor me = m.Join(0, "YOU", true); me.connected = true; m.Begin(Array.Empty<int>()); m.brains[0] = null; m.Step(1 / 30f); foreach (Actor o in m.Actors) if (o.used && o != me) m.solo.Remove(o); Vec3 at = new Vec3(0, 10, 21); Actor v = m.solo.Release(Creature.Origin, at); var b = m.brains[v.index] as OriginBrain; Assert.IsNotNull(b); b.Placed(at, 0); b.mode = OriginBrain.Mode.Awake;
+        void Hit(HitZone z, float n) => m.Wound(v, me, Harm.Bolt, n, 0, z, v.pose.Chest, Vec3.Zero); Hit(HitZone.Weak, 600); Assert.AreEqual(1, b.Phase); int cries = 0; bool cut = false; for (float t = 0; t < 140 && !(cut && b.Cries > cries); t += 1 / 30f) { me.health = 100; me.infection = 0; m.Step(1 / 30f); m.events.Clear(); if (b.DrawsBreath && !cut) { Hit(HitZone.Body, 5); Assert.IsTrue(b.DrawsBreath, "that is not where its breath is"); Hit(HitZone.Weak, 12); Assert.IsFalse(b.DrawsBreath); Assert.AreEqual(1, b.Cut); Assert.AreEqual(Act.Stunned, v.act); cut = true; cries = b.Cries; } } Assert.IsTrue(cut); Assert.Greater(b.Cries, cries, "left alone it cries out");
+    }
 }
 }

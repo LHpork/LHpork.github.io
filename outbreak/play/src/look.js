@@ -101,7 +101,7 @@ void main() { if (uSolid < .995 && uSolid - fract(52.9829189 * fract(dot(floor(g
       result = vec4(vTint.rgb, vTint.a * k * uBright); }`],
   // The dark at the edge of the view while one moves fast, and the blink between two places.
   veil: [`layout(location = 0) in vec3 position; uniform mat4 uProject[2]; out vec3 vWay; void main() { gl_Position = uProject[VIEW] * vec4(position.xy, -position.z, 1.); vWay = position; }`,
-    `uniform float uEdge, uDark; in vec3 vWay; out vec4 result; void main() { float a = max(uDark, smoothstep(0., 1., clamp((uEdge - normalize(vWay).z) / .14, 0., 1.)) * .985); result = vec4(.0104, .0142, .0155, a); }`],
+    `uniform float uEdge, uDark, uHurt; in vec3 vWay; out vec4 result; void main() { float a = max(uDark, smoothstep(0., 1., clamp((uEdge - normalize(vWay).z) / .14, 0., 1.)) * .985), z = normalize(vWay).z, h = uHurt * .82 * smoothstep(0., 1., clamp((.93 - z) / .3, 0., 1.)); float both = 1. - (1. - a) * (1. - h); result = vec4(mix(vec3(.0104, .0142, .0155), vec3(.21, .012, .008), h * (1. - a) / max(both, .001)), both); }`],
 };
 
 export function build(gl, name, o) {

@@ -16,7 +16,7 @@ namespace Outbreak.Simulation
         protected override void Mind(float dt)
         {
             aimTime += dt; if (me.life == Life.Turning) { body.speed = 0; body.Stop(); return; } if (me.life == Life.Downed) { body.speed = 0.25f; body.legs.canHop = false; body.Stop(); return; } body.legs.canHop = true;
-            if ((senseIn -= dt) <= 0) { senseIn = 0.2f; Sense(); } fear = Mathx.MoveTowards(fear, threat >= 0 && now - threatSeen < 1.5f ? 1 : 0, dt * 0.35f); body.headLow = false; MindDoor(dt); if (body.stuckAt >= 0) return; body.reach = null; Item0();
+            if ((senseIn -= dt) <= 0) { senseIn = 0.2f; Sense(); } fear = Mathx.MoveTowards(fear, threat >= 0 && now - threatSeen < 1.5f ? 1 : 0, dt * 0.35f); body.headLow = false; MindDoor(dt); if (body.stuckAt >= 0) return; body.reach = null; Item0(); if (Armed_) Holster();
             still = Vec3.Distance(lastAt, me.pose.head) < 0.4f ? still + dt : 0; if (still == 0) lastAt = me.pose.head;
             float near = threat >= 0 && now - threatSeen < 2.5f ? Vec3.Distance(threatAt, me.pose.head) : 99;
             if (near < 8.5f && !(S.doorsOpen && ExitClose(near))) { Set(Aim.Flee); fleeUntil = now + 3.2f; } if (aimNow == Aim.Flee) { Flee(near); if (now > fleeUntil && near > 12) Set(rng.Chance(0.3f) ? Aim.Hide : Aim.Work); return; }
@@ -40,7 +40,7 @@ namespace Outbreak.Simulation
 
         void Flee(float near)
         {
-            working = false; body.look = null; if (goal < 0 || aimTime > 2.4f || body.Arrived && near < 10) { if (!m.TakeThought()) return; aimTime = 0; goal = Away(); if (goal < 0) goal = body.Node; } GoTo(goal, Run * (1.04f + skill * 0.02f), 9); if (Lost) goal = -1; if (near > 7.5f || now < useAt + 2) return;
+            working = false; body.look = null; if (goal < 0 || aimTime > 2.4f || body.Arrived && near < 10) { if (!m.TakeThought()) return; aimTime = 0; goal = Away(); if (goal < 0) goal = body.Node; } GoTo(goal, Run * (1.04f + skill * 0.02f), 9); if (Lost) goal = -1; if (Fend(near)) return; if (near > 7.5f || now < useAt + 2) return;
             for (int h = 0; h < 2; h++)
             {
                 int i = me.Item(h); if (i < 0) continue; Item it = S.items[i]; if (it.active) { if (it.kind == ItemKind.Distraction || it.kind == ItemKind.Decoy) Throw(h, threatAt); continue; } bool sees = SeesPoint(threatAt, 9);
@@ -84,12 +84,40 @@ namespace Outbreak.Simulation
             int st = m.Carries(me, ItemKind.Stabiliser); if (st >= 0 && me.infection > 0.62f) { int h = me.item0 == st ? 0 : 1; if (now - useAt > 3) { Do(CommandKind.Use, me.index, 0, h); useAt = now; } else if (now - useAt > m.balance.stabiliserTime) { Do(CommandKind.Use, me.index, 1, h); useAt = -9; } } return false;
         }
 
+        // ---- arms: one weapon each, so that there is something left for the others
+
+        bool Armed_ => S.mode < GameMode.Story; float armIn;
+        int Arm_() { for (int h = 0; h < 2; h++) if (me.Item(h) >= 0 && Weapon.Is(S.items[me.Item(h)].kind)) return h; return -1; }
+        bool Wants(ItemKind k)
+        {
+            if (Weapon.Is(k)) return Arm_() < 0 && me.hip[0].kind == ItemKind.None && me.hip[1].kind == ItemKind.None; if (!Weapon.IsAmmo(k)) return false; Ammo a = Weapon.AmmoOf(k); if (me.ammo[(int)a] >= Weapon.Most(a)) return false; foreach (var h in me.hip) if (Weapon.Of(h.kind)?.Takes(a) == true) return true; int i = Arm_(); return i >= 0 && Weapon.Of(S.items[me.Item(i)].kind).Takes(a);
+        }
+        /// <summary>When it is quiet: loads what is empty, and puts it away.</summary>
+        void Holster()
+        {
+            if (now < armIn) return; for (int h = 0; h < 2; h++) if (me.Item(h) >= 0 && Weapon.IsAmmo(S.items[me.Item(h)].kind) && S.items[me.Item(h)].mode == 0) { Do(CommandKind.Stow, -1, 0, h); if (me.Item(h) >= 0) Do(CommandKind.Drop, -1, 0, h); armIn = now + 0.3f; return; }
+            int g = Arm_(); if (g < 0 || threat >= 0 && now - threatSeen < 5) return; armIn = now + 0.5f; Item it = S.items[me.Item(g)]; Weapon w = Weapon.Of(it.kind); int o = 1 - g, fits = -1; for (int i = 0; i < me.ammo.Length; i++) if (me.ammo[i] > 0 && w.Takes((Ammo)i)) fits = i; bool empty = w.Fires && Weapon.Left(it.kind, it.charge) == 0, open = (it.mode & Match.ModeOpen) != 0; int round = me.Item(o);
+            if (it.kind == ItemKind.Baton && (it.mode & Match.ModeLive) != 0) { Do(CommandKind.Fire, -1, 0, g, me.pose.Hand(g), me.pose.headRot.Forward); return; }
+            if (empty && fits >= 0 && round < 0) { if (!open) Do(CommandKind.Breech, -1, 1, g); else Do(CommandKind.Round, fits, 0, o); armIn = now + 0.9f; return; }
+            if (round >= 0 && Weapon.IsAmmo(S.items[round].kind)) { Vec3 was = me.pose.Hand(o); if (o == 0) me.pose.left = me.pose.right; else me.pose.right = me.pose.left; Do(CommandKind.Load, -1, 0, o); if (o == 0) me.pose.left = was; else me.pose.right = was; if (me.Item(o) == round) Do(CommandKind.Stow, -1, 0, o); armIn = now + 0.9f; return; }
+            if (open) { Do(CommandKind.Breech, -1, 0, g); return; } Do(CommandKind.Stow, -1, 0, g); if (me.Item(g) >= 0) Do(CommandKind.Drop, -1, 0, g);
+        }
+        /// <summary>To get away, not to win: one shot at what is close, one blow at what is upon it. Returns true if it did something.</summary>
+        bool Fend(float near)
+        {
+            if (!Armed_ || threat < 0 || now < armIn || near > 7) return false; int g = Arm_(); if (g < 0) { int side = me.hip[0].kind != ItemKind.None ? 0 : me.hip[1].kind != ItemKind.None ? 1 : -1, h = me.item1 < 0 ? 1 : me.item0 < 0 ? 0 : -1; if (side < 0 || h < 0 || Weapon.Of(me.hip[side].kind).Fires && Weapon.Left(me.hip[side].kind, me.hip[side].charge) == 0) return false; Do(CommandKind.Draw, side, 0, h); armIn = now + 0.45f + 0.5f * (2 - skill); return true; }
+            Item it = S.items[me.Item(g)]; Weapon w = Weapon.Of(it.kind); Actor v = m.Actors[threat]; Vec3 at = v.pose.Chest, hand = me.pose.Hand(g); if (!SeesPoint(at, 9)) return false; body.look = at;
+            if (it.kind == ItemKind.Baton && (it.mode & Match.ModeLive) == 0) { if (it.charge < 20 || near > 5) return false; Do(CommandKind.Fire, -1, 0, g, hand, me.pose.headRot.Forward); armIn = now + 0.3f; return true; }
+            if (w.Fires) { if (Weapon.Left(it.kind, it.charge) == 0 || (it.mode & Match.ModeOpen) != 0 || near > (it.kind == ItemKind.Disperser ? 3 : 6.5f)) return false; float off = 0.11f - 0.03f * skill; Do(CommandKind.Fire, -1, 0, g, hand, (at - hand).Normalized + new Vec3(rng.Range(-off, off), rng.Range(-off, off), rng.Range(-off, off))); armIn = now + w.every + 1.2f; return true; }
+            if (near > 1.7f) return false; body.reach = at; body.reachHand = g; Vec3 to = at - hand; if (to.Length > w.length + 0.3f) return false; Do(CommandKind.Swing, threat, 0, g, at, to.Normalized * (4.5f + skill)); armIn = now + 1.1f; return true;
+        }
+
         /// <summary>Picks up what lies within reach, and lets go of an active decoy or grenade.</summary>
         void Item0()
         {
             for (int h = 0; h < 2; h++) { int i = me.Item(h); if (i >= 0 && S.items[i].active && S.items[i].kind == ItemKind.MotionDetector) Do(CommandKind.Drop, -1, 0, h); if (i >= 0 && S.items[i].active && now - useAt > 0.3f && (S.items[i].kind == ItemKind.Decoy || S.items[i].kind == ItemKind.Distraction)) Throw(h, threat >= 0 ? threatAt : me.pose.head + me.pose.headRot.Forward * 6); }
             if (shun > now) return; shun = now + 0.4f; int free = me.item0 < 0 ? 0 : me.item1 < 0 ? 1 : -1; if (free < 0 || (me.item0 >= 0 || me.item1 >= 0) && !(working && job.kind == JobKind.Bring && (me.item0 == job.item || me.item1 == job.item))) return;
-            foreach (Item it in S.items) if (it.where == ItemWhere.World && it.kind >= ItemKind.Decoy && it.kind <= ItemKind.Wrench && !it.active && Vec3.Distance(it.position, me.pose.head) < 1.9f && SeesPoint(it.position + Vec3.Up * 0.15f, 3)) { Actor a = me; Vec3 was = free == 0 ? a.pose.left : a.pose.right; if (free == 0) a.pose.left = it.position; else a.pose.right = it.position; Do(CommandKind.Take, it.index, 0, free); if (free == 0) a.pose.left = was; else a.pose.right = was; return; }
+            foreach (Item it in S.items) if (it.where == ItemWhere.World && (it.kind >= ItemKind.Decoy && it.kind <= ItemKind.Wrench || Armed_ && Wants(it.kind)) && !it.active && Vec3.Distance(it.position, me.pose.head) < 1.9f && SeesPoint(it.position + Vec3.Up * 0.15f, 3)) { Actor a = me; Vec3 was = free == 0 ? a.pose.left : a.pose.right; if (free == 0) a.pose.left = it.position; else a.pose.right = it.position; Do(CommandKind.Take, it.index, 0, free); if (free == 0) a.pose.left = was; else a.pose.right = was; return; }
         }
 
         void Work(float dt)

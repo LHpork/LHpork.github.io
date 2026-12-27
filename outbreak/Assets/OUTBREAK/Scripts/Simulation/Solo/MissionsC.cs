@@ -14,6 +14,8 @@ namespace Outbreak.Simulation
         void LiveWater(float dt, string room, float level)
         {
             float was = live; live -= dt; bool easy = plan.difficulty == Difficulty.Story; Vec3 p = me.pose.head; float near = 0; for (int i = 0; i < 3; i++) { near = i; Vec3 at = new Vec3(Mathx.Clamp(p.x + rng.Range(-6f, 6f), 23, 43), level + 0.1f, Mathx.Clamp(p.z + rng.Range(-6f, 6f), -3.4f, 17)); if (was > 1 && live <= 1) Sound("arc", at, 0.5f, 34, 1.3f, i * 0.2f); if (was > 0 && live <= 0) { m.Say(EventKind.ArcFired, -1, this.level.Find(room).id, at); Sound("arc", at, 1, 40, 1, i * 0.12f); } }
+            // whatever stands in it feels it as well: that is what it is good for
+            if (was > 0 && live <= 0) foreach (Actor v in m.Actors) if (v.used && v.Up && v.Infected && v.pose.head.y - 0.7f < level && this.level.RoomAt(v.pose.head)?.name == room) { m.Wound(v, me, Harm.Shock, 22, 40, HitZone.Body, v.pose.Chest, Vec3.Up); m.Stun(v, 2.6f, me); }
             charged = live <= 0; if (live < (easy ? -1.2f : -2)) { live = easy ? 6.5f : 4.6f; Sound("power_down", p.WithY(level), 0.4f, 30, 1.4f); return; } if (!charged || me.immune > 0 || !me.Up || !In(room) || p.y - 0.62f > level) return; m.Hurt(me, null, 26, Vec3.Up * 3 + (Mid(room) - p).Flat.Normalized * 0.4f); me.immune = 1.4f; m.Say(EventKind.ArcFired, me.index, -1, p.WithY(level));
         }
         void Floodline()

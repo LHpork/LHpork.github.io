@@ -50,6 +50,8 @@ namespace Outbreak.Simulation
         public Sector Where { get { Sector[] all = Sector.Routes[(int)route % 3]; var r = new Rng(seed * 31 + 7); int first = r.Range(0, 3), way = r.Chance(0.5f) ? 1 : 2; if (depth <= 3) return all[(first + (depth - 1) * way) % 3]; Rng d = Dice(1); return Sector.Routes[d.Range(0, 3)][d.Range(0, 3)]; } }
         /// <summary>What has to be done there, one after the other. Never the same twice in a row.</summary>
         public Assignment[] Tasks { get { int n = depth >= 6 ? 3 : depth >= 3 ? 2 : 1; var l = new List<Assignment>(); var r = new Rng(seed * 131 + 3); int at = r.Range(0, 7), step = r.Chance(0.5f) ? 2 : 3; for (int i = 0; i < n; i++) l.Add((Assignment)((at + (depth - 1) * step + i * 3) % 7)); return l.ToArray(); } }
+        /// <summary>Whether something stands behind glass here that may be left alone, and whether they come from two sides.</summary>
+        public bool Meets => Dice(5).Chance(0.6f); public bool Pincers => depth >= 2 && Dice(6).Chance(0.3f + 0.05f * Math.Min(6, (int)depth));
         public Bonus Extra => (Bonus)Dice(3).Range(0, 4); public bool Has(Modifier m) => (modifiers & m) != 0;
         /// <summary>How much more it is worth: deeper, harder, and with everything that has been made worse.</summary>
         public float Factor => (1 + 0.15f * (depth - 1)) * (1 + 0.15f * SoloSave.CountBits((uint)modifiers)) * Hardness.Of((Difficulty)difficulty).xp;

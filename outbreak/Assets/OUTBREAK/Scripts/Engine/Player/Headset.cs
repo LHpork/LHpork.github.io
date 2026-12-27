@@ -19,7 +19,7 @@ namespace Outbreak
         public Camera Eye { get; private set; } public GameObject Ears => Eye.gameObject; /// <summary>No headset: played with mouse and keys, to try things out at a desk.</summary>
         public bool Flat { get; private set; }
         sealed class Hand { public InputAction at, turn, aim, grip, trigger, low, high, stick, press, menu, buzz; } readonly Hand[] hands = new Hand[2]; InputAction headAt, headTurn, worn; Transform room; Desk desk; Material veil; GameObject veilBowl; float black; readonly List<XRInputSubsystem> trackers = new List<XRInputSubsystem>(); bool floor, centred;
-        static readonly int Edge = Shader.PropertyToID("_Edge"), Dark = Shader.PropertyToID("_Dark");
+        static readonly int Edge = Shader.PropertyToID("_Edge"), Dark = Shader.PropertyToID("_Dark"), Hurt = Shader.PropertyToID("_Hurt");
 
         public static Headset Make(Transform under)
         {
@@ -44,9 +44,9 @@ namespace Outbreak
         static InputAction Value(string path, string type) { var a = new InputAction(path, InputActionType.Value, path, expectedControlType: type); a.Enable(); return a; }
 
         /// <summary>Closes the eyes: 1 = dark.</summary>
-        public void Black(float dark, float vignette = 0)
+        public void Black(float dark, float vignette = 0, float hurt = 0)
         {
-            black = dark; bool on = dark > 0.004f || vignette > 0.01f; if (veilBowl.activeSelf != on) veilBowl.SetActive(on); if (!on) return; veil.SetFloat(Dark, dark); veil.SetFloat(Edge, vignette > 0.01f ? Mathf.Cos(Mathf.Lerp(62, 26, vignette) * Mathf.Deg2Rad) : -2);
+            black = dark; bool on = dark > 0.004f || vignette > 0.01f || hurt > 0.01f; if (veilBowl.activeSelf != on) veilBowl.SetActive(on); if (!on) return; veil.SetFloat(Dark, dark); veil.SetFloat(Hurt, hurt); veil.SetFloat(Edge, vignette > 0.01f ? Mathf.Cos(Mathf.Lerp(62, 26, vignette) * Mathf.Deg2Rad) : -2);
         }
 
         public RigInput Read(Game game, ref float dt)
@@ -71,7 +71,7 @@ namespace Outbreak
         public void Follow(Game g, Stage s)
         {
             ArmLocomotion a = g.body.arms; if (Flat) { Pose p = g.body.pose; Eye.transform.SetPositionAndRotation(p.head.U(), p.headRot.U()); } else room.SetPositionAndRotation(a.rig.U(), Quaternion.Euler(0, a.yaw * Mathf.Rad2Deg, 0));
-            Black(s.Dark, s.Vignette); if (!Flat) foreach (Buzz b in g.body.buzzes) { if (b.hand != 1) Shake(0, b); if (b.hand != 0) Shake(1, b); }
+            Black(s.Dark, s.Vignette, g.Pain); if (!Flat) foreach (Buzz b in g.body.buzzes) { if (b.hand != 1) Shake(0, b); if (b.hand != 0) Shake(1, b); }
         }
         static void Shake(int h, Buzz b) { UnityEngine.XR.InputDevice d = InputDevices.GetDeviceAtXRNode(h == 0 ? XRNode.LeftHand : XRNode.RightHand); if (d.isValid) d.SendHapticImpulse(0, Mathf.Clamp01(b.strength), Mathf.Max(0.01f, b.seconds)); }
     }

@@ -34,7 +34,7 @@ namespace Outbreak.Simulation
                 case Creature.Brute: case Creature.Warden:
                 {   // it does not believe it: it stands, it goes to its knees, and then all of it comes down at once
                     float knees = Ease(t, 0.7f, 1.4f), fall = Mathx.Clamp01((t - 1.9f) / 0.55f); fall *= fall; fallen = fall; writhe = t < 1.9f ? 0.5f : 0; p.head = given.head.WithY(drop * (1 - Ease(t, 0, 0.3f)) + Mathx.Lerp(Mathx.Lerp(high, ground + 0.70f, knees), low, fall)) + fw * (0.12f * w(3, 0) * (1 - knees) + 0.75f * fall); p.headRot = yaw * Quat.Euler(Mathx.Lerp(-0.35f + 0.3f * knees, 0.5f, fall), 0, 0.15f * w(4, 0) * (1 - fall) + 0.7f * fall);
-                    p.left = Vec3.Lerp(Hand(-0.22f, -0.35f, 0.34f), Hand(-0.85f, -0.10f, 0.15f), fall); p.right = Vec3.Lerp(Hand(0.30f, -0.30f, 0.36f), Hand(0.80f, -0.10f, 0.45f), fall); break;
+                    p.left = Vec3.Lerp(Hand(-0.22f, -0.35f, 0.34f), Hand(-0.52f, -0.12f, 0.10f), fall); p.right = Vec3.Lerp(Hand(0.30f, -0.30f, 0.36f), Hand(0.46f, -0.12f, 0.34f), fall); break;
                 }
                 case Creature.Howler:
                 {   // the last of its breath goes out before it does

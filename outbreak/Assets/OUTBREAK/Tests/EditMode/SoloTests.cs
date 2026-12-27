@@ -100,6 +100,12 @@ public class SoloTests
         using var h = new Headset(dir) { dt = 1 / 30f }; h.Run(0.3f); var wrong = new List<string>(); void Look(string page) { foreach (Panel p in h.g.screens.panels) if (p.shown) Layout.Check(p, page, wrong); } h.Before(T); h.Press(T, "d2"); h.Press(T, "a0"); h.Press(T, "hold"); Assert.IsTrue(h.Until(() => h.g.InMatch, 6)); Assert.AreEqual(GameMode.LastStand, h.g.State.mode); Ride(h, () => h.g.Run is LastStand l && l.Held >= 2, 600, true, null); Look("held"); var s = (LastStand)h.g.Run; Assert.That(s.Held, Is.GreaterThanOrEqualTo(2), $"wave {s.Wave}"); for (int i = 0; i < 9 && s.Result == Outcome.None; i++) { s.me.immune = 0; s.m.Hurt(s.me, null, 500, Vec3.Zero); h.Run(26); } Assert.IsTrue(h.Until(() => h.g.State.phase == MatchPhase.Results, 12), s.Result + " " + s.Reason); h.Run(1); Look("stood"); Assert.That(h.Reads("front"), Does.Contain("WAVES").And.Contain("THE BEST ON THIS HEADSET")); Assert.AreEqual(1, h.g.alone.board.Count); h.Press("front", "t1"); Assert.IsTrue(h.Until(() => h.g.Run is LastStand n && n != s && n.Result == Outcome.None, 6), "once more"); h.g.Ascend(); Assert.IsTrue(h.Until(() => !h.g.InMatch, 5)); h.Before(T); Look("board"); Assert.That(wrong, Is.Empty, string.Join("\n", wrong.Take(40)));
     }
 
+    /// <summary>Being hurt shows at the edge of the view, goes away again, and does not show at all for whoever has said so.</summary>
+    [Test] public void Being_Hurt_Shows_Only_To_Those_Who_Want_It()
+    {
+        using var h = new Headset(dir) { dt = 1 / 30f }; h.Run(0.3f); h.Before(T); h.Press(T, "go"); Assert.IsTrue(h.Until(() => h.g.InMatch, 6)); h.Run(1); Solo r = h.g.Run; Assert.AreEqual(0, h.g.Pain, 0.01f); r.me.immune = 0; r.m.Hurt(r.me, null, 30, Vec3.Zero); h.Run(0.1f); Assert.That(h.g.Pain, Is.InRange(0.3f, 0.81f)); h.Run(2); Assert.AreEqual(0, h.g.Pain, 0.01f); h.g.settings.calm = true; r.me.immune = 0; r.m.Hurt(r.me, null, 30, Vec3.Zero); h.Run(0.1f); Assert.Less(r.me.health, 75); Assert.AreEqual(0, h.g.Pain);
+    }
+
     /// <summary>No network at all: nothing about playing alone asks for one, waits for one or says a word about it.</summary>
     [Test] public void It_Needs_No_Network_And_Lets_Nobody_In()
     {
