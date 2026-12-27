@@ -50,16 +50,14 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 | A / X, or the wrist | alone: the ability you carry |
 | Right stick | turn; press to talk |
 
-With keyboard and mouse it is played another way, chosen by its own button on the start page. You stand 1.6 m to the eyes, on legs that you see when you look down and that others see too. You walk, run, jump, crouch, crawl, climb and swim by keys, and the hands do by themselves what is needed where you look. A line in the middle of the picture says what that would be. Nothing of this touches the headset, where you still move with your arms. Both kinds of player can be in one match.
+At a desk you look at a thing and press one key, and the hands do what is needed there. A line in the middle of the picture says what that would be.
 
-| With keyboard and mouse | |
+| Mouse and keyboard | |
 |---|---|
 | W A S D, mouse, Shift | walk, look, run |
 | E or right button | take, open, pull, press, put in; hold to turn wheels, to help somebody up |
 | Left button | use what you hold; strike; press screens |
-| Space | jump; at an edge or a railing, climb up or over it |
-| W, S at a ladder or pipe | walk into it to climb; up, down |
-| C; Z | duck, or let go while climbing; crawl on hands and knees, and get up |
+| Space, then W; C | jump and hold on to edges, ladders and pipes, climb; duck or let go |
 | G, X, Q | throw, put down, the other hand |
 | F, 1 to 9 | hang on the belt, take from it (alone) |
 | R; Tab; V | ability (alone); the band with orders and MAKE; push to talk |

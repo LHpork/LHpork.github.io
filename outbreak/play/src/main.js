@@ -6,7 +6,7 @@ import { Sound } from './sound.js';
 import { Headset, diary } from './headset.js';
 import { Desk } from './desk.js';
 import { Net } from './net.js';
-const $ = (id) => document.getElementById(id), VERSION = 5, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore', 'person'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
+const $ = (id) => document.getElementById(id), VERSION = 6, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
 /** Two large bodies that only somebody alone meets; they come after everything else. */
 const RARE = ['warden', 'origin'], CAREER = ['profile.sav', 'settings.sav', 'descent.sav'];
 /** These stay on the graphics card once they are there. The others make room for each other. */
@@ -51,7 +51,7 @@ class Outbreak {
   /** What will be needed next is fetched and unpacked while the player looks around: the way down of somebody alone, then what matches and the training need. */
   #ahead() { const next = this.game.Ahead(); return this.nav = (async () => { if (next) await this.#want(next); await Promise.all([this.#want('site09'), this.#want('training')]); await this.#rare(); })(); }
   /** The bodies that are not needed at once. */
-  #rare() { return this.rare ??= (async () => { for (;;) try { for (const [k, n] of RARE.entries()) { this.game.Put('Bodies/' + n, new Uint8Array(await this.picture.body(n, 5 + k))); this.game.Fetched('bodies', (k + 1) / RARE.length); } return; } catch (e) { console.warn('Trying again: ' + e.message); await new Promise((r) => setTimeout(r, 3000)); } })(); }
+  #rare() { return this.rare ??= (async () => { for (;;) try { for (const [k, n] of RARE.entries()) { this.game.Put('Bodies/' + n, new Uint8Array(await this.picture.body(n, BODIES.length + k))); this.game.Fetched('bodies', (k + 1) / RARE.length); } return; } catch (e) { console.warn('Trying again: ' + e.message); await new Promise((r) => setTimeout(r, 3000)); } })(); }
   /** Looks from time to time whether somebody waits for a place. */
   #look() { const id = this.game.Ahead(); if (!id || id === this.level) return; if (this.game.Coming()) this.#rare(); if (!this.#spot(id).coming) this.#want(id); }
 

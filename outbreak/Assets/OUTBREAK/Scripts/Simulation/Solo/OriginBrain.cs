@@ -36,7 +36,7 @@ namespace Outbreak.Simulation
         public override void Think(float dt)
         {
             sway += dt * (mode == Mode.Awake || mode == Mode.Dying ? 1.5f : 0.5f); Actor p = solo.me; dazed -= dt; Listen(p); bool acts = mode != Mode.Cold && mode != Mode.Calm && dazed <= 0 && me.act != Act.Stunned && p.Up;
-            Vec3 want = mode == Mode.Cold ? gaze : felt != null && now - feltAt < 6 ? felt.Value : p.pose.Low; gaze = Vec3.Lerp(gaze, want, Mathx.Damp(mode == Mode.Asleep ? 1.2f : 0.5f, dt));
+            Vec3 want = mode == Mode.Cold ? gaze : felt != null && now - feltAt < 6 ? felt.Value : p.pose.head; gaze = Vec3.Lerp(gaze, want, Mathx.Damp(mode == Mode.Asleep ? 1.2f : 0.5f, dt));
             if (acts && (next -= dt) <= 0) Choose(p); for (int i = 0; i < 2; i++) Move(i, hands[i], dt, p); if (offer != null && mode == Mode.Calm) { Hand h = hands[1]; h.stage = Stage.Lie; h.at = Vec3.Lerp(h.at, offer.Value, Mathx.Damp(0.9f, dt)); }
             Write();
         }
@@ -45,8 +45,8 @@ namespace Outbreak.Simulation
 
         void Choose(Actor p)
         {
-            Hand free = hands[0].stage == Stage.Rest && (hands[1].stage != Stage.Rest || Vec3.Distance(hands[0].at, p.pose.Low) < Vec3.Distance(hands[1].at, p.pose.Low)) ? hands[0] : hands[1].stage == Stage.Rest ? hands[1] : null; bool two = mode == Mode.Awake && solo.plan.difficulty >= Difficulty.Hard; int busy = (hands[0].stage != Stage.Rest ? 1 : 0) + (hands[1].stage != Stage.Rest ? 1 : 0);
-            if (free == null || busy > 0 && !two) { next = 0.4f; return; } Vec3 at; bool sure = false; if (felt != null && now - feltAt < 3) { at = felt.Value; felt = null; sure = true; } else if (mode == Mode.Asleep) { next = 0.5f; return; } else { at = p.pose.Low + Vec3.Down * 0.6f; if (!Within(at)) { next = 1; return; } float off = mode == Mode.Dying ? 2.4f : 1.1f; at += new Vec3(rng.Range(-off, off), 0, rng.Range(-off, off)); }
+            Hand free = hands[0].stage == Stage.Rest && (hands[1].stage != Stage.Rest || Vec3.Distance(hands[0].at, p.pose.head) < Vec3.Distance(hands[1].at, p.pose.head)) ? hands[0] : hands[1].stage == Stage.Rest ? hands[1] : null; bool two = mode == Mode.Awake && solo.plan.difficulty >= Difficulty.Hard; int busy = (hands[0].stage != Stage.Rest ? 1 : 0) + (hands[1].stage != Stage.Rest ? 1 : 0);
+            if (free == null || busy > 0 && !two) { next = 0.4f; return; } Vec3 at; bool sure = false; if (felt != null && now - feltAt < 3) { at = felt.Value; felt = null; sure = true; } else if (mode == Mode.Asleep) { next = 0.5f; return; } else { at = p.pose.head + Vec3.Down * 0.6f; if (!Within(at)) { next = 1; return; } float off = mode == Mode.Dying ? 2.4f : 1.1f; at += new Vec3(rng.Range(-off, off), 0, rng.Range(-off, off)); }
             at = Ground(at); float wait = plan switch { > 2 => 6.5f, > 1.5f => 4.6f, > 1.2f => 3.6f, _ => 2.8f }; next = Ease + (mode == Mode.Asleep ? 2 : wait) * rng.Range(0.8f, 1.2f); free.sweeps = mode == Mode.Awake && !sure && rng.Chance(0.3f);
             if (free.sweeps) { Vec3 d = at - root; d = d.Flat; bool alongZ = Math.Abs(d.x) > Math.Abs(d.z); Vec3 from = at + (alongZ ? Vec3.Forward : Vec3.Right) * (rng.Chance(0.5f) ? 5 : -5); free.sweeps = Within(from); if (free.sweeps) at = Ground(from); }
             Send(free, Stage.Reach, at + Vec3.Up * 2.6f, Ease); me.act = Act.RaiseFists; me.actTime = 0; me.actLength = Ease; m.Say(EventKind.FistsUp, me.index, -1, at + Vec3.Up * 2, Ease, 0); solo.Sound("groan", at + Vec3.Up * 2, 1, 36, 0.6f);
@@ -60,7 +60,7 @@ namespace Outbreak.Simulation
             {
                 case Stage.Rest: h.at = Vec3.Lerp(h.at, Home(i) + Vec3.Up * (0.12f * (float)Math.Sin(sway + i * 2)), Mathx.Damp(1 + chill * 4, dt)); break;
                 case Stage.Reach:
-                    if (k < 0.4f && !h.sweeps && mode == Mode.Awake && Within(p.pose.Low) && Vec3.Distance(h.goal, p.pose.Low) < 4.5f) h.goal = Vec3.Lerp(h.goal, Ground(p.pose.Low + Vec3.Down * 0.6f) + Vec3.Up * 2.6f, Mathx.Damp(0.5f, dt));
+                    if (k < 0.4f && !h.sweeps && mode == Mode.Awake && Within(p.pose.head) && Vec3.Distance(h.goal, p.pose.head) < 4.5f) h.goal = Vec3.Lerp(h.goal, Ground(p.pose.head + Vec3.Down * 0.6f) + Vec3.Up * 2.6f, Mathx.Damp(0.5f, dt));
                     h.at = Vec3.Lerp(h.end, h.goal, Mathx.Smooth(Mathx.Clamp01(k * 1.7f))) + (k > 0.6f ? new Vec3((float)Math.Sin(now * 41), (float)Math.Sin(now * 53), (float)Math.Sin(now * 37)) * 0.06f : Vec3.Zero); if (k >= 1) { Send(h, Stage.Slam, h.goal + Vec3.Down * 2.55f, 0.2f); me.act = Act.Slam; me.actTime = 0; me.actLength = 0.5f; } break;
                 case Stage.Slam:
                     h.at = Vec3.Lerp(h.end, h.goal, k * k); if (k < 1) break; Slams++; m.Crush(me, h.at, 1.25f, 2.3f); if (h.sweeps) { Vec3 d = (h.at - root).Flat; bool alongZ = Math.Abs(d.x) > Math.Abs(d.z); Vec3 to = alongZ ? new Vec3(h.at.x, h.at.y, root.z + (root.z - h.at.z) * 0.9f) : new Vec3(root.x + (root.x - h.at.x) * 0.9f, h.at.y, h.at.z); Send(h, Stage.Sweep, to, Vec3.Distance(h.at, to) / (plan < 1.3f ? 5.5f : 4.4f)); solo.Sound("distant", h.at, 1, 30, 0.8f); } else Send(h, Stage.Lie, h.at, 1 + chill); break;

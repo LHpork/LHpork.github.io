@@ -28,7 +28,7 @@ export class Desk {
     if (free && this.mine && !this.giving) { this.giving = true; document.exitPointerLock(); }      // the mouse came after the menu had opened
     core.set(IN.desk, 1); let slot = 0; for (let n = 1; n < 10; n++) if (k('Digit' + n, 'Numpad' + n)) slot = n;
     core.set(IN.deskKeys, k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), this.x * .0022, this.y * .0022, k('Space'), k('KeyC'), k('KeyE'), b & 1, +!!(b & 2), k('KeyQ'), k('KeyR'), k('KeyF'), k('KeyG'), k('KeyX'), k('Tab'), k('Escape'), k('KeyV'), k('KeyH'), k('ShiftLeft', 'ShiftRight'));
-    core.set(IN.deskMore, slot, +(!this.mine && !this.loose || free && !this.mine), this.px, this.py, c.clientWidth / Math.max(1, c.clientHeight), k('KeyZ')); this.x = this.y = 0; this.taps.clear(); this.clicks = 0;
+    core.set(IN.deskMore, slot, +(!this.mine && !this.loose || free && !this.mine), this.px, this.py, c.clientWidth / Math.max(1, c.clientHeight)); this.x = this.y = 0; this.taps.clear(); this.clicks = 0;
   }
   draw(picture) {
     const gl = this.gl, c = gl.canvas, r = Math.min(devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const { f, out: o } = this.core, a = o + 55, [x, y, z, qx, qy, qz, qw] = [f[a], f[a + 1], -f[a + 2], -f[a + 3], -f[a + 4], f[a + 5], f[a + 6]];

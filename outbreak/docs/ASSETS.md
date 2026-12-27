@@ -8,7 +8,7 @@ Everything the player sees and hears lives in `Assets/OUTBREAK/Resources` (about
 |---|---|---|
 | Quarantine Site 09, holding area (lobby), training block | 116, and a few more for the two small levels: mesh files, one or two per room | `Tools/Art/facility.py` from the levels in `Scripts/Simulation/Level` |
 | Baked light, two states (mains, emergency), reflections for every room, light probes | 3 levels | `bake.py` (path tracing with Embree) |
-| Bodies: subject, the subject on legs (`person`, for keyboard and mouse), Stalker, Howler, Brute, Spore | 6, with 31 to 37 bones, 9,000 to 13,000 triangles, two 1024 textures each | `bodies.py`, `figure.py` |
+| Bodies: subject, Stalker, Howler, Brute, Spore | 5, with 31 to 37 bones, 9,000 to 11,000 triangles, two 1024 textures each | `bodies.py`, `figure.py` |
 | Things: doors, levers, valves, terminals, equipment, objective pieces, broken versions | about 100 kinds | `things.py`, `props.py`, `growths.py` |
 | Things to wear | 14 hats and backs as meshes, 73 looks in all | `wear.py`, `Cosmetics.cs` |
 | Surface textures | 16 layers of 1024 | `textures.py` |

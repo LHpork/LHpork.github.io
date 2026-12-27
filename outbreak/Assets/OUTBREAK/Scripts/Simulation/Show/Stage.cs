@@ -20,8 +20,7 @@ namespace Outbreak.Simulation
     public sealed class BodyShot
     {
         public const int Most = 40; public bool shown; /// <summary>One's own body: only the arms are drawn.</summary>
-        public bool own; public Creature kind; /// <summary>Which mesh.</summary>
-        public int mesh; public int room, count; public readonly float[] bones = new float[Most * 12], light = new float[18]; public Vec3 at, suit, trim, glow, gloveL, gloveR; public Vec4 face, face2; public float pulse, infected, pattern, flash, solid = 1;
+        public bool own; public Creature kind; public int room, count; public readonly float[] bones = new float[Most * 12], light = new float[18]; public Vec3 at, suit, trim, glow, gloveL, gloveR; public Vec4 face, face2; public float pulse, infected, pattern, flash, solid = 1;
     }
     public struct Vec4 { public float x, y, z, w; public Vec4(float x, float y, float z, float w) { this.x = x; this.y = y; this.z = z; this.w = w; } }
 
@@ -123,7 +122,7 @@ namespace Outbreak.Simulation
             for (int i = 0; i < bodies.Length; i++)
             {
                 Figure f = g.cast.all[i]; BodyShot b = bodies[i]; b.shown = false; if (!f.shown || f.rig == null || f.own && g.body.Spectating) continue; BodyRig r = f.rig; Vec3 head = f.pose.head; Room at = level.RoomAt(head), low = level.RoomAt(r.place[0]); if (!f.own && Vec3.SqrDistance(head, me.head) > 9 && !(at != null && sees(at.id)) && !(low != null && sees(low.id))) continue;
-                b.shown = true; b.own = f.own; b.kind = f.kind; b.mesh = f.Mesh; b.at = head; b.count = Math.Min(r.bones.Length, BodyShot.Most); for (int k = 0; k < b.count; k++) Matrix(r.place[k], r.turn[k], r.scale[k], r.bones[k].rest, b.bones, k * 12); b.room = Lit(head, g.sight.Room, b.light, 0);
+                b.shown = true; b.own = f.own; b.kind = f.kind; b.at = head; b.count = Math.Min(r.bones.Length, BodyShot.Most); for (int k = 0; k < b.count; k++) Matrix(r.place[k], r.turn[k], r.scale[k], r.bones[k].rest, b.bones, k * 12); b.room = Lit(head, g.sight.Room, b.light, 0);
                 b.suit = f.suit; b.trim = f.trim; b.glow = f.glow; b.gloveL = f.gloveL; b.gloveR = f.gloveR; b.pulse = r.pulse; b.infected = f.kind == Creature.None ? f.infected : 0; b.pattern = (float)f.fit.pattern; b.flash = f.hurtNow * 0.35f; b.solid = f.solid; Face c = r.face; b.face = new Vec4(c.open, c.wide, c.lookX, c.lookY); b.face2 = new Vec4(c.tilt, Math.Max(c.flicker, f.hurtNow * 0.8f), (float)f.fit.eyes, f.talk);
                 if (f.own || f.kind != Creature.None || f.infected > 0.85f || f.solid < 0.5f) continue; int id = r.Index("head"), ch = r.Index("chest"); if (f.fit.head > 0) parts.Add(new Part(Named("head", f.fit.head), r.place[id] + r.turn[id] * (new Vec3(0, 0.80f, 0) - r.bones[id].rest), r.turn[id], f.glow)); if (f.fit.back > 0) parts.Add(new Part(Named("back", f.fit.back), r.place[ch] + r.turn[ch] * (new Vec3(0, 0.49f, -0.15f) - r.bones[ch].rest), r.turn[ch] * Quat.FromYaw(Mathx.Pi), f.glow));
             }

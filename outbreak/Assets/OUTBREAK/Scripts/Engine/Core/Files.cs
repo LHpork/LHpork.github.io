@@ -9,7 +9,7 @@ namespace Outbreak
     /// <summary>Fetches what the art and audio tools have made (Assets/OUTBREAK/Resources) and turns it into what the engine draws.</summary>
     public static class Files
     {
-        public static readonly string[] BodyNames = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin", "person" };
+        public static readonly string[] BodyNames = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" };
 
         public static byte[] Bytes(string path)
         {

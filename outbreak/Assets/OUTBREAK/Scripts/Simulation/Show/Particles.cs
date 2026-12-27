@@ -43,7 +43,6 @@ namespace Outbreak.Simulation
             float v = Mathx.Clamp01(e.speed / 7); Vec3 at = e.position, up = e.normal; switch (e.kind)
             {
                 case MoveEventKind.Touch: case MoveEventKind.Land: case MoveEventKind.Bump: if (e.speed > 1.2f) Hit(at, up, e.surface, v, e.kind == MoveEventKind.Land); break;
-                case MoveEventKind.Step: if (e.speed > 4) Hit(at, up, e.surface, v * 0.5f, false); break;
                 case MoveEventKind.Slip: if (e.surface == SurfaceType.Metal) Sparks(at, up, 2, 1.5f); else if (e.surface == SurfaceType.Ice) Puff(at, up * 0.3f, 0.05f, 0.4f, Steam, 0.25f); break;
                 case MoveEventKind.Splash: Splashes(at, v); break; case MoveEventKind.Stroke: Drops(at, Vec3.Up, 3, 1, Water); break;
             }

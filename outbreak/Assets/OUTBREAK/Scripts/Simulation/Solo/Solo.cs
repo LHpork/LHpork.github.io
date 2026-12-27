@@ -60,7 +60,7 @@ namespace Outbreak.Simulation
             {
                 case EventKind.ItemUsed: case EventKind.Injected: case EventKind.Bandaged: if (e.actor == me.index) { Used++; save.Count(SoloStat.Used); } break;
                 case EventKind.Stunned: if (e.actor >= 0 && m.Actors[e.actor].Infected) { Creature c = m.Actors[e.actor].creature; save.stunned[(int)c]++; save.Count(SoloStat.Stunned); Learn(c, Insight.Weakness); director.Beaten(m.Actors[e.actor]); } break;
-                case EventKind.PounceGo: case EventKind.Scream: case EventKind.Slam: case EventKind.ChargeGo: case EventKind.SporeBurst: if (e.actor >= 0 && m.Actors[e.actor].Infected && Vec3.Distance(m.Actors[e.actor].pose.head, me.pose.Low) < 14) Learn(m.Actors[e.actor].creature, Insight.Strength); break;
+                case EventKind.PounceGo: case EventKind.Scream: case EventKind.Slam: case EventKind.ChargeGo: case EventKind.SporeBurst: if (e.actor >= 0 && m.Actors[e.actor].Infected && Vec3.Distance(m.Actors[e.actor].pose.head, me.pose.head) < 14) Learn(m.Actors[e.actor].creature, Insight.Strength); break;
             }
         }
         protected void Learn(Creature c, Insight i) { if (save.Learn(c, i)) { news.Enqueue((Beast.Of(c).name + ": " + Beast.InsightName(i) + " recorded", "bio")); save.xp += 40; wantsSave = true; } }
@@ -82,7 +82,7 @@ namespace Outbreak.Simulation
         {
             if (me.life == Life.Downed)
             {
-                a_timer(dt); bool both = me.pose.Has(1) && me.pose.Has(2); getUp = both ? getUp + dt : Math.Max(0, getUp - dt * 2); me.rescue = Mathx.Clamp01(getUp / 2.6f); if (getUp >= 2.6f) { me.life = Life.Active; me.health = 55; me.infection = Math.Min(0.6f, me.infection * 0.5f + 0.08f); me.rescue = 0; me.timer = 0; me.immune = 4; shielded = 6; save.Count(SoloStat.Recoveries); m.Say(EventKind.Rescued, me.index, me.index, me.pose.Low); }
+                a_timer(dt); bool both = me.pose.Has(1) && me.pose.Has(2); getUp = both ? getUp + dt : Math.Max(0, getUp - dt * 2); me.rescue = Mathx.Clamp01(getUp / 2.6f); if (getUp >= 2.6f) { me.life = Life.Active; me.health = 55; me.infection = Math.Min(0.6f, me.infection * 0.5f + 0.08f); me.rescue = 0; me.timer = 0; me.immune = 4; shielded = 6; save.Count(SoloStat.Recoveries); m.Say(EventKind.Rescued, me.index, me.index, me.pose.head); }
             }
             shielded = Math.Max(0, shielded - dt); if (save.Rank(Skill.Stamina) > 0 && me.slow > 0) me.slow = Math.Max(0, me.slow - dt); if (me.Up && me.pose.velocity.Length > 0.5f) walked += me.pose.velocity.Length * dt; if (walked > 10) { save.Count(SoloStat.Distance, 10); walked -= 10; }
         }
@@ -145,13 +145,13 @@ namespace Outbreak.Simulation
         /// <summary>The chosen ability is set off. Returns false if it is not there or not ready.</summary>
         public bool Unleash(Vec3 from, Vec3 way)
         {
-            SoloAbility a = Chosen; if (!save.Has(a) || AbilityCool > 0 || !me.Up) return false; AbilityInfo i = AbilityInfo.Of(a); active = a; AbilityLeft = i.seconds; AbilityCool = i.cooldown; save.Count(SoloStat.Abilities); m.Say(EventKind.Awakened, me.index, (int)a, me.pose.Low, i.seconds);
+            SoloAbility a = Chosen; if (!save.Has(a) || AbilityCool > 0 || !me.Up) return false; AbilityInfo i = AbilityInfo.Of(a); active = a; AbilityLeft = i.seconds; AbilityCool = i.cooldown; save.Count(SoloStat.Abilities); m.Say(EventKind.Awakened, me.index, (int)a, me.pose.head, i.seconds);
             if (a == SoloAbility.Echo) { Vec3 to = from + way.Normalized * 14; if (m.place.world.Raycast(from, to, out Hit h, ColliderFlags.Minor)) to = h.position + h.normal * 0.2f; m.MakeNoise(to, 26, -1, true); m.Say(EventKind.Echo, -1, -1, to, 1); cues.Enqueue(new Cue { sound = "groan", at = to, loud = 1, range = 30, pitch = 1.1f }); } return true;
         }
         void Ability(float dt)
         {
             AbilityCool = Math.Max(0, AbilityCool - dt); if (AbilityLeft <= 0) return; float was = AbilityLeft; AbilityLeft = Math.Max(0, AbilityLeft - dt); if (active == SoloAbility.Rapid) { me.health = Math.Min(100, me.health + dt * 9); me.infection = Math.Min(0.9f, me.infection + dt * 0.012f); } if (active == SoloAbility.Resistant) me.infection = Math.Max(0, me.infection - dt * 0.01f);
-            if (AbilityLeft <= 0 && was > 0 && active == SoloAbility.Adrenaline) { m.MakeNoise(me.pose.Low, 9, me.index); cues.Enqueue(new Cue { sound = "mask_breath", at = me.pose.Low, loud = 0.9f, range = 10 }); }
+            if (AbilityLeft <= 0 && was > 0 && active == SoloAbility.Adrenaline) { m.MakeNoise(me.pose.head, 9, me.index); cues.Enqueue(new Cue { sound = "mask_breath", at = me.pose.head, loud = 0.9f, range = 10 }); }
         }
         /// <summary>How much faster the arms carry: climbing, leaping, and for a moment fear.</summary>
         public float Pace => (1 + 0.02f * save.Rank(Skill.Climb)) * (Running(SoloAbility.Adrenaline) ? 1.35f : 1);
@@ -178,7 +178,7 @@ namespace Outbreak.Simulation
         {
             if ((beastIn -= dt) > 0) return; beastIn = 0.25f; foreach (Actor a in m.Actors)
             {
-                if (!a.Up || !a.Infected) continue; int k = (int)a.creature; float d = Vec3.Distance(a.pose.head, me.pose.Low); if (d < 22 && Sees(a.pose.head)) { if (counted.Add(a.index)) { save.met[k]++; } Learn(a.creature, Insight.Appearance); watched[k] += 0.25f * (1 + save.Rank(Skill.Researcher)); if (watched[k] > 14) Learn(a.creature, Insight.Behaviour); if (a.look != 0 && (save.variants & 1 << k) == 0) { save.variants |= (ushort)(1 << k); save.xp += 150; News("A rare " + Beast.Of(a.creature).name + ". Something in the issue room is yours.", "star"); } }
+                if (!a.Up || !a.Infected) continue; int k = (int)a.creature; float d = Vec3.Distance(a.pose.head, me.pose.head); if (d < 22 && Sees(a.pose.head)) { if (counted.Add(a.index)) { save.met[k]++; } Learn(a.creature, Insight.Appearance); watched[k] += 0.25f * (1 + save.Rank(Skill.Researcher)); if (watched[k] > 14) Learn(a.creature, Insight.Behaviour); if (a.look != 0 && (save.variants & 1 << k) == 0) { save.variants |= (ushort)(1 << k); save.xp += 150; News("A rare " + Beast.Of(a.creature).name + ". Something in the issue room is yours.", "star"); } }
             }
         }
 
@@ -197,16 +197,16 @@ namespace Outbreak.Simulation
         // ---- what somebody who has learned to look gets told
 
         /// <summary>The nearest hunter that comes closer, if the player has learned to feel it.</summary>
-        public Actor Behind() { if (save.Rank(Skill.Awareness) == 0) return null; Actor best = null; float d = 15; foreach (HunterBrain h in Hunters) { if (h.passive) continue; float x = Vec3.Distance(h.Body.pose.head, me.pose.Low); if (x < d && (x < 5 || Vec3.Dot(h.Body.pose.velocity, (me.pose.Low - h.Body.pose.head).Normalized) > 0.4f)) { d = x; best = h.Body; } } return best; }
+        public Actor Behind() { if (save.Rank(Skill.Awareness) == 0) return null; Actor best = null; float d = 15; foreach (HunterBrain h in Hunters) { if (h.passive) continue; float x = Vec3.Distance(h.Body.pose.head, me.pose.head); if (x < d && (x < 5 || Vec3.Dot(h.Body.pose.velocity, (me.pose.head - h.Body.pose.head).Normalized) > 0.4f)) { d = x; best = h.Body; } } return best; }
         /// <summary>How many supplies lie within a few rooms.</summary>
-        public int Supplies(float range = 16) { int n = 0; foreach (Item i in S.items) if (i.where == ItemWhere.World && (Recipe.IsMaterial(i.kind) || i.kind >= ItemKind.Decoy && i.kind <= ItemKind.Medkit) && !i.active && Vec3.Distance(i.position, me.pose.Low) < range) n++; return n; }
+        public int Supplies(float range = 16) { int n = 0; foreach (Item i in S.items) if (i.where == ItemWhere.World && (Recipe.IsMaterial(i.kind) || i.kind >= ItemKind.Decoy && i.kind <= ItemKind.Medkit) && !i.active && Vec3.Distance(i.position, me.pose.head) < range) n++; return n; }
         /// <summary>A room that is on no plan, and that nobody has been in yet: how far it is to its middle. 99 = none.</summary>
-        public float HiddenNear() { if (secret < 0) return 99; Box b = level.rooms[secret].box; Vec3 p = me.pose.Low; return Vec3.Distance(p, new Vec3(Mathx.Clamp(p.x, b.min.x, b.max.x), Mathx.Clamp(p.y, b.min.y, b.max.y), Mathx.Clamp(p.z, b.min.z, b.max.z))); }
+        public float HiddenNear() { if (secret < 0) return 99; Box b = level.rooms[secret].box; Vec3 p = me.pose.head; return Vec3.Distance(p, new Vec3(Mathx.Clamp(p.x, b.min.x, b.max.x), Mathx.Clamp(p.y, b.min.y, b.max.y), Mathx.Clamp(p.z, b.min.z, b.max.z))); }
         protected int secret = -1;
 
         public int Dev(string name) { DeviceDef d = level.Device(name); if (d == null) throw new ArgumentException(level.id + " has no " + name); return d.id; }
         public DeviceNow Now(string name) => S.devices[Dev(name)]; public Vec3 At(string name) => level.devices[Dev(name)].position; public bool Done(string name) => Now(name).Has(DeviceFlags.Done); public float Value(string name) => Now(name).value;
-        public Vec3 Mid(string room, float up = 1) { Box b = level.Find(room).box; return b.Center.WithY(b.min.y + up); } public bool In(params string[] rooms) { Room r = level.RoomAt(me.pose.Low); if (r == null) return false; foreach (string n in rooms) if (r.name == n) return true; return false; } public bool Near(Vec3 p, float d) => Vec3.Distance(me.pose.Low, p) < d;
+        public Vec3 Mid(string room, float up = 1) { Box b = level.Find(room).box; return b.Center.WithY(b.min.y + up); } public bool In(params string[] rooms) { Room r = level.RoomAt(me.pose.head); if (r == null) return false; foreach (string n in rooms) if (r.name == n) return true; return false; } public bool Near(Vec3 p, float d) => Vec3.Distance(me.pose.head, p) < d;
         public Vec3 SpotAt(string tag) { foreach (Spot s in level.spots) if (s.tag == tag) return s.position; throw new ArgumentException(level.id + " has no spot " + tag); } public Spot SpotOf(string tag) => level.spots.Find(s => s.tag == tag);
         /// <summary>Somebody says something. The recording is called voice_name; without one there are only the words.</summary>
         public void Speak(string clip, string text, string who, Func<Vec3> at = null, float after = 0, bool urgent = false) => speeches.Enqueue(new Speech { clip = clip, text = text, who = who, at = at, after = after, urgent = urgent });

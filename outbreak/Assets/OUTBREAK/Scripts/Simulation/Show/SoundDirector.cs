@@ -147,7 +147,6 @@ namespace Outbreak.Simulation
             {
                 case MoveEventKind.Touch: if (e.speed > 0.25f) Play(hand, e.position, 0.16f + 0.84f * v, 20, 0.94f + 0.12f * v); break;
                 case MoveEventKind.Push: if (e.speed > 2.5f) Play(hand, e.position, 0.35f * v, 14, 1.15f); break;
-                case MoveEventKind.Step: Tread(e.surface, e.position, v, 0); break;
                 case MoveEventKind.Grab: Play(hand, e.position, 0.42f, 14, 0.86f); break;
                 case MoveEventKind.Slip: Play("hand_wet", e.position, 0.3f, 12, 1.2f); break;
                 case MoveEventKind.Land: if (e.speed > 1.6f) { Play("land", e.position, 0.25f + 0.75f * v, 24); Play(hand, e.position, 0.4f * v, 20, 0.8f); if (e.speed > 6.5f) Flat("grunt", 0.6f); } break;
@@ -267,22 +266,15 @@ namespace Outbreak.Simulation
             if (state.called && state.extraction >= 0) { Vec3 p = place.level.extractions[state.extraction].call; Keep("lift", "lift_loop", p, 0.9f, 60); if (state.callTimer < 12) Keep("liftbell", "lockdown_loop", p, 0.4f, 40, 0.8f); } if (state.doorsOpen && state.extraction >= 0) Keep("liftbell", "lockdown_loop", place.level.extractions[state.extraction].call, 0.35f, 40);
         }
 
-        /// <summary>A boot on this ground: the sole, and under a runner the weight as well.</summary>
-        void Tread(SurfaceType s, Vec3 at, float v, float far) { Play(Hand(s), at, 0.12f + 0.55f * v, 16 + far, rng.Range(0.70f, 0.80f)); if (v > 0.55f) Play("land", at, 0.22f * v, 16 + far, 1.25f); }
-
         // ---- other bodies: they touch the world too
 
-        sealed class Steps { public Vec3 left, right; public bool on0, on1; public float quiet, call = 3, way; }
+        sealed class Steps { public Vec3 left, right; public bool on0, on1; public float quiet, call = 3; }
         readonly Dictionary<int, Steps> hands = new Dictionary<int, Steps>();
         void Others(float dt)
         {
             foreach (Actor a in state.actors)
             {
                 if (!a.InPlay || a.index == me) continue; if (!hands.TryGetValue(a.index, out Steps s)) hands[a.index] = s = new Steps { left = a.pose.left, right = a.pose.right, call = rng.Range(1f, 5f) }; float far = Vec3.Distance(a.pose.head, ear.head); s.quiet -= dt; if (far > 32) { s.left = a.pose.left; s.right = a.pose.right; continue; }
-                if (a.pose.tall > 0.1f && a.pose.velocity.FlatLength is float pace && pace > 0.35f)
-                {   // somebody on legs is heard by the feet
-                    s.way += pace * dt / Mathx.Lerp(0.55f, a.pose.tall < 0.8f ? 0.5f : 1.15f, Mathx.Clamp01((pace - 1) / 4.5f)); if (s.way >= 1) { s.way %= 1; Vec3 sole = a.pose.head + Vec3.Down * a.pose.tall; if (place.world.Raycast(sole + Vec3.Up * 0.3f, sole + Vec3.Down * 0.25f, out Hit g, ColliderFlags.Minor)) Tread(g.solid.surface, sole, Mathx.Clamp01(pace / 6) * (a.pose.tall < 1.3f ? 0.45f : 1), 6); }
-                }
                 for (int h = 0; h < 2; h++)
                 {
                     Vec3 p = a.pose.Hand(h), was = h == 0 ? s.left : s.right; bool touched = h == 0 ? s.on0 : s.on1; float speed = Vec3.Distance(p, was) / Math.Max(dt, 1e-3f); float d = place.world.Distance(p, 0.16f, out Solid solid, out _, ColliderFlags.Minor); bool on = solid != null && d < (touched ? 0.12f : 0.085f);

@@ -152,14 +152,14 @@ namespace Outbreak.Simulation
             a.breath -= dt; float loud = 0; if (a.Up && speed > 1.1f && !a.pose.Has(32)) loud = Mathx.Clamp01((speed - 0.9f) / 4.2f) * StepLoudness(a);
             if (a.Up && a.pose.Has(32)) loud = Mathx.Clamp01((speed - 0.8f) / 3) * 0.7f; if (a.Survivor && a.Has(Upgrade.LongLimbs)) loud *= 1; if (a.Infected && a.Has(Upgrade.LongLimbs)) loud *= 1.3f; if (a.creature == Creature.Brute) loud *= 1.6f; if (a.creature == Creature.Stalker) loud *= 0.6f; if (solo != null && a == solo.me) loud *= solo.Quiet;
             a.noise = Mathx.MoveTowards(a.noise, Math.Min(1, Math.Max(loud, a.sinceNoise < 0.6f ? lastLoud[a.index] : 0)), dt * 3);
-            if (loud > 0.08f && a.breath <= 0) { a.breath = 0.34f; MakeNoise(a.pose.Low, loud * balance.noiseStep, a.index, false); }
+            if (loud > 0.08f && a.breath <= 0) { a.breath = 0.34f; MakeNoise(a.pose.head, loud * balance.noiseStep, a.index, false); }
             if (a.life == Life.Active && a.Survivor && a.health < 45 && (a.coughs -= dt) < 0) { a.coughs = rng.Range(2.4f, 4); MakeNoise(a.pose.head, balance.noiseWounded, a.index); Say(EventKind.Noise, a.index, -1, a.pose.head, 1); }
             StepAct(a, dt);
             if (a.life == Life.Downed) StepDowned(a, dt); else if (a.life == Life.Turning) StepTurning(a, dt); else if (a.Survivor) StepSurvivor(a, dt); else StepCreature(a, dt);
         }
         readonly float[] lastLoud = new float[MatchState.Actors];
 
-        float StepLoudness(Actor a) { if (!W.SphereCast(a.pose.head, a.pose.head + Vec3.Down * (1.6f + a.pose.tall), 0.05f, out Hit h, ColliderFlags.Minor)) return 0.35f; return W.Surface(h.solid.surface).loudness * (a.pose.Has(64) ? 0.5f : 1); }
+        float StepLoudness(Actor a) { if (!W.SphereCast(a.pose.head, a.pose.head + Vec3.Down * 1.6f, 0.05f, out Hit h, ColliderFlags.Minor)) return 0.35f; return W.Surface(h.solid.surface).loudness * (a.pose.Has(64) ? 0.5f : 1); }
 
         /// <summary>Something can be heard. radius: how far a normal ear hears it, in metres of open corridor.</summary>
         public void MakeNoise(Vec3 at, float radius, int actor, bool lure = false)

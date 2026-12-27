@@ -6,7 +6,7 @@ namespace Outbreak.Simulation
     /// <summary>The keys and the mouse as they are this moment. Mouse movements are in radians since the last frame.</summary>
     public struct DeskKeys
     {
-        public float ahead, side, lookX, lookY; public bool run, jump, duck, crawl, use, fire, second, swap, power, stow, hurl, drop, band, menu, talk, help;
+        public float ahead, side, lookX, lookY; public bool run, jump, duck, use, fire, second, swap, power, stow, hurl, drop, band, menu, talk, help;
         /// <summary>1 to 9: a place on the belt, 0 none.</summary>
         public int slot;
         /// <summary>The mouse is free: where its pointer is, from -1 to 1, right and up.</summary>
@@ -21,7 +21,7 @@ namespace Outbreak.Simulation
 
     /// <summary>
     /// Somebody at a desk, with everything that is easier there: one looks at a thing and presses one key, and the hand goes there and does what a
-    /// hand has to do. Goes on two legs (<see cref="WalkLocomotion"/>), keeps things in the hand, puts them on the belt with a key. It asks the match for the
+    /// hand has to do. Holds on ledges and ladders by itself, keeps things in the hand, puts them on the belt with a key. It asks the match for the
     /// same things as the hands of somebody with a headset, so the rules stay the same. With a headset nothing of this is used.
     /// </summary>
     public sealed class DeskPlayer
@@ -34,9 +34,7 @@ namespace Outbreak.Simulation
         /// <summary>Where the eye points, in the world.</summary>
         public Vec3 Look { get; private set; } = Vec3.Forward;
         public Aimed aimed; /// <summary>There is something to climb in front.</summary>
-        public bool Climbs => B.walk != null && B.walk.Climbs; public bool Climbing => B.walk != null && B.walk.Climbing; public bool Low => low;
-        /// <summary>Hangs from something overhead; is in deep water.</summary>
-        public bool Hangs => B.walk != null && B.walk.mode == WalkMode.Hang; public bool Swims => B.walk != null && B.walk.mode == WalkMode.Swim;
+        public bool Climbs { get; private set; } public bool Climbing => hold >= 0; public bool Low => low;
         /// <summary>0..1 how far the thing is that is being worked on, -1 = nothing.</summary>
         public float Progress { get; private set; } = -1;
         /// <summary>The hand whose things the keys are for.</summary>
@@ -44,10 +42,10 @@ namespace Outbreak.Simulation
 
         public DeskPlayer(Game game) { g = game; }
         /// <summary>Somewhere else, looking straight ahead.</summary>
-        public void Straight() { rig.yaw = rig.pitch = 0; Stop(); }
+        public void Straight() { rig.yaw = rig.pitch = 0; Stop(); LetGo(); }
 
         /// <summary>Somebody puts a headset on: nothing of the keys stays behind in the hands.</summary>
-        public void Leave() { Stop(); band = help = Cursor = false; low = false; for (int h = 0; h < 2; h++) B.guided[h] = B.idle[h] = false; }
+        public void Leave() { Stop(); LetGo(); stayFor = 0; band = help = Cursor = false; low = false; for (int h = 0; h < 2; h++) B.guided[h] = B.idle[h] = idled[h] = false; }
 
         Actor Me => g.Me; bool In => g.InMatch && Me != null && Me.Up && g.State.phase != MatchPhase.Results && g.State.phase != MatchPhase.Lobby;
         Vec3 World(Vec3 tracked) => Quat.FromYaw(Arms.yaw) * tracked;
@@ -56,7 +54,7 @@ namespace Outbreak.Simulation
         int Holding(int h) => Me == null ? -1 : Me.Item(h); bool Free(int h) => Holding(h) < 0; int Main => B.Main;
         void Send(CommandKind c, int hand, int target, float value = 0, Vec3 at = default, Vec3 way = default) => B.send(new Command { kind = c, hand = hand, target = target, value = value, position = at, direction = way });
 
-        /// <summary>For a slow computer: a long frame is played in short steps, because a blow is over in a quarter of a second. Gives back the last one, and how long that is.</summary>
+        /// <summary>For a slow computer: a long frame is played in short steps, because a stroke of the arms is over in a fifth of a second. Gives back the last one, and how long that is.</summary>
         public RigInput Slowly(DeskKeys keys, ref float dt)
         {
             dt = Math.Min(dt, 0.1f); int parts = Math.Max(1, (int)Math.Ceiling(dt * 45 - 0.02f)); dt /= parts; for (int i = 1; i < parts; i++) { g.Update(dt, Step(keys, dt)); keys.lookX = keys.lookY = 0; } return Step(keys, dt);
@@ -72,16 +70,16 @@ namespace Outbreak.Simulation
             if (Cursor) { if (k.free) { cx = k.x * wide; cy = k.y * tall; } else { cx = Mathx.Clamp(cx + k.lookX, -wide, wide); cy = Mathx.Clamp(cy - k.lookY, -tall, tall); } if (!band) k.ahead = k.side = 0; k.jump &= band; }
             else { d.lookX = k.lookX * S.mouse; d.lookY = k.lookY * S.mouse * (S.mouseFlip ? -1 : 1); cx = cy = 0; }
             Vec3 from = Arms.head; Quat view = Quat.FromYaw(Arms.yaw) * Quat.Euler(Mathx.Clamp(rig.pitch + d.lookY, -1.35f, 1.35f), rig.yaw + d.lookX, 0); Look = (view * new Vec3(cx, cy, 1)).Normalized; Vec3 ahead = (view * Vec3.Forward).Normalized;
-           
-            for (int h = 0; h < 2; h++) { rig.to[h] = null; rig.closed[h] = rig.shows[h] = false; rig.quickly[h] = 18; B.guided[h] = B.idle[h] = false; }
+            float go = Math.Min(1, (float)Math.Sqrt(k.ahead * k.ahead + k.side * k.side)), pace = k.run ? 1 : 0.62f; d.ahead = k.ahead * pace; d.side = k.side * pace;
+            for (int h = 0; h < 2; h++) { rig.to[h] = null; rig.closed[h] = false; rig.quickly[h] = 18; B.guided[h] = B.idle[h] = false; }
             if (In && a0.Survivor && !Cursor) k.use |= k.second; bool used = k.use, press = k.use && !was.use, fires = k.fire && !was.fire, fire = k.fire, pointed = Cursor || g.screens.Holds(Main); bool main = false, other = false;
-            if (S.stayLow) { if (k.duck && !was.duck) low = !low; if (k.jump && !was.jump) low = false; } else low = k.duck; if (k.crawl && !was.crawl) prone = !prone; if (prone && (k.jump && !was.jump || k.run && !was.run)) prone = false;
+            if (S.stayLow) { if (k.duck && !was.duck) low = !low; if (k.jump && !was.jump) low = false; } else low = k.duck;
             Actor a = Me; Solo run = g.Run; bool stands = B.still;
 
             if (stands || !In)
             {
                 Stop(); aimed = default; Progress = -1; main = k.fire || !Cursor && k.use; other = k.second; if (a != null && a.life == Life.Downed && k.use) { rig.closed[0] = rig.closed[1] = true; main = false; }
-                if (!stands && !g.InMatch && !pointed) { Near(); if (aimed.Any && k.use) { main = false; rig.to[Main] = Reach(aimed.at, 1.1f); } } 
+                if (!stands && !g.InMatch && !pointed) { Near(); if (aimed.Any && k.use) { main = false; rig.to[Main] = Reach(aimed.at, 1.1f); } } if (stands) LetGo(); else Climb(dt, ref d, ahead);
             }
             else
             {
@@ -89,35 +87,38 @@ namespace Outbreak.Simulation
                 bool reads = run != null && run.Reading != null && run.ReadFor > 0; if (reads && (press || fires)) { run.ReadFor = 0; press = fires = fire = false; k.use = false; }
                 Find(from, Look, a); if (pointed) aimed = default; if (press && aimed.Any && act == DeskAct.None && !pointed) Begin();
                 if (act != DeskAct.None) Work(dt, a); else Progress = -1; if (B.ProgressHand >= 0) Progress = B.Progress;
+                Climb(dt, ref d, ahead);
                 if (pointed) main = k.fire || k.use && !Cursor; else if (a.Survivor) Handle(a, run, fires, fire, ref main, ref other, dt); else Hunt(a, fires, ref main, ref other, ref r, dt);
                 // Without anything in particular in front, the key simply reaches out.
-                if (k.use && act == DeskAct.None && !pointed && !aimed.Any && !Climbing) { int h = Free(Main) ? Main : Free(1 - Main) ? 1 - Main : -1; if (h >= 0) { if (h == 0) d.leftHand = true; else d.rightHand = true; } }
+                if (k.use && act == DeskAct.None && !pointed && !aimed.Any && hold < 0) { int h = Free(Main) ? Main : Free(1 - Main) ? 1 - Main : -1; if (h >= 0) { if (h == 0) d.leftHand = true; else d.rightHand = true; } }
                 // What is in a hand stays there until it is let go on purpose.
                 for (int h = 0; h < 2; h++) if (!Free(h) && S.holdToGrip) rig.closed[h] = true;
                 if (k.power && !pointed && a.Survivor && run != null) { if (Main == 1) r.rightStick = true; else r.leftStick = true; }
             }
             if (run == null && talks) { if (Main == 1) r.rightStick = true; else r.leftStick = true; }
-            // the legs
-            var w = new WalkInput { ahead = stands ? 0 : k.ahead, side = stands ? 0 : k.side, yaw = Arms.yaw + rig.yaw + d.lookX, pitch = Mathx.Clamp(rig.pitch + d.lookY, -1.35f, 1.35f), run = k.run, jump = !stands && k.jump, duck = !stands && low, crawl = !stands && prone }; bool walks = Math.Abs(w.ahead) + Math.Abs(w.side) > 0.1f; B.steps = w; d.ahead = w.ahead; d.side = w.side;
-            WalkLocomotion legs = B.walk; if (legs != null) { legs.stoop = act != DeskAct.None && !Climbing && !Swims && legs.body.upright && legs.body.stand > 1 ? Stoop(legs) : 0; rig.pace = legs.velocity.FlatLength; rig.strides = legs.strides; rig.grounded = legs.Grounded; rig.eye = legs.Head.y - legs.feet.y; rig.crawls = legs.body.upright ? legs.eye < 0.75f : true; rig.swims = Swims; rig.beast = !legs.body.upright; }
-            for (int h = 0; h < 2; h++) rig.shows[h] = Me != null && In && !Free(h) || h == Main && (!In || pointed || Cursor || k.power || a0 != null && a0.Infected && (k.second || B.Winding >= 0)) || band && h == 1 - Main;
-            RigInput o = rig.Step(d, dt); for (int h = 0; h < 2; h++) B.idle[h] = !B.guided[h] && !rig.closed[h] && !(h == 0 ? d.leftHand : d.rightHand); o.leftTrigger = Main == 0 ? main : other; o.rightTrigger = Main == 1 ? main : other; o.leftHigh = Main == 0 && r.rightHigh; o.rightHigh = Main == 1 && r.rightHigh; o.leftStick = r.leftStick; o.rightStick = r.rightStick; o.menu = menu; was = keys; was.use = used; return o;
+            d.duck = low || tight > 0 || over; tight -= dt; if (!Climbing) Squeeze(ahead, go); rig.low = Arms.Tuck; rig.swims = Arms.Wet > 0.3f; if (rig.swims && !Climbing) { if (k.jump) { d.ahead = Math.Max(d.ahead, 0.5f); } }
+            Vec3 path = Quat.FromYaw(Arms.yaw + rig.yaw + d.lookX) * new Vec3(d.side, 0, d.ahead).Normalized; bool goes = Math.Abs(d.ahead) + Math.Abs(d.side) > 0.1f; rig.front = goes && g.place.world.SphereCast(from + Vec3.Down * 0.2f, from + Vec3.Down * 0.2f + path * 0.8f, 0.12f, out Hit block) ? block.distance : 9;
+            RigInput o = rig.Step(d, dt); for (int h = 0; h < 2; h++) B.idle[h] = !rig.closed[h] && (h == wants || rig.to[h] == null && (rig.swings[h] || !d.leftHand && !d.rightHand && !rig.Leaps && !goes || idled[h] && Inside(h))); for (int h = 0; h < 2; h++) idled[h] = B.idle[h]; o.leftTrigger = Main == 0 ? main : other; o.rightTrigger = Main == 1 ? main : other; o.leftLow = Main == 1 && d.duck; o.rightLow = Main == 0 && d.duck; o.leftHigh = Main == 0 && r.rightHigh; o.rightHigh = Main == 1 && r.rightHigh; o.leftStick = r.leftStick; o.rightStick = r.rightStick; o.menu = menu; was = keys; was.use = used; return o;
         }
-        bool low, prone;
-        /// <summary>For something near the floor one bends down, but no further than the arm needs.</summary>
-        float Stoop(WalkLocomotion legs) { float flat = Vec3.FlatDistance(legs.feet, spot), arm = 1.05f, up = flat < arm ? (float)Math.Sqrt(arm * arm - flat * flat) : 0.1f; return Mathx.Clamp(spot.y - legs.feet.y + up, 0.55f, legs.body.stand); }
+        bool low; float tight; readonly bool[] idled = new bool[2];
+        /// <summary>The hand swung into the side of something. It would shove the body away from there.</summary>
+        bool Inside(int h) => g.place.world.Distance(Arms.hands[h].position, 0.07f, out Solid s, out Vec3 n) < 0.06f && s != null && Math.Abs(n.y) < 0.5f;
+
+        /// <summary>A low way in front: the body makes itself small by itself.</summary>
+        void Squeeze(Vec3 ahead, float go)
+        {
+            CollisionWorld w = g.place.world; Vec3 e = Arms.head; if (!Arms.Grounded && !Arms.Touching) return; if (Arms.Tuck > 0.5f && w.SphereCast(e, e + Vec3.Up * 0.42f, 0.13f, out _, ColliderFlags.BigOnly)) { tight = 0.25f; return; } if (go < 0.1f || Arms.Tuck > 0.5f) return;
+            Vec3 way = Quat.FromYaw((float)Math.Atan2(ahead.x, ahead.z)) * new Vec3(k.side, 0, k.ahead).Normalized, down = e + Vec3.Down * 0.36f; if (w.SphereCast(e, e + way * 0.5f, 0.16f, out _, ColliderFlags.BigOnly) && !w.SphereCast(e, down, 0.1f, out _, ColliderFlags.BigOnly) && !w.SphereCast(down, down + way * 0.75f, 0.17f, out _, ColliderFlags.BigOnly)) tight = 0.6f;
+        }
 
         // ---- what one looks at
 
         void Offer(ref Aimed best, ref float score, DeskAct act, int i, Vec3 p, float size, float far, float bonus, string verb, string name, bool able)
         {
-            Vec3 e = Arms.head, d = p - e; float l = d.Length; if (Far(p) > far) return; float angle = l < 0.05f ? 0 : (float)Math.Acos(Mathx.Clamp(Vec3.Dot(d / l, Look), -1, 1)), off = Math.Max(0, angle - (float)Math.Atan2(size, Math.Max(l, 0.05f))); if (off > 0.2f) return;
+            Vec3 e = Arms.head, d = p - e; float l = d.Length; if (l > far) return; float angle = l < 0.05f ? 0 : (float)Math.Acos(Mathx.Clamp(Vec3.Dot(d / l, Look), -1, 1)), off = Math.Max(0, angle - (float)Math.Atan2(size, Math.Max(l, 0.05f))); if (off > 0.2f) return;
             float s = off + angle * 0.15f + l * 0.05f - bonus; if (s >= score) return; if (l > 0.3f && g.place.world.SphereCast(e, p, 0, out Hit hit, ColliderFlags.Minor) && !(act != DeskAct.Take && hit.solid.device == i) && hit.distance < l - 0.24f && !(act == DeskAct.Take && Above(e, p))) return;
             score = s; best = new Aimed { act = act, index = i, at = p, verb = verb, name = name, able = able };
         }
-
-        /// <summary>How far something is from the body: somebody who stands bends down for what is below, and that does not make it further away.</summary>
-        float Far(Vec3 p) { Vec3 e = Arms.head; float t = B.pose.tall; if (t > 0.9f) e.y = Mathx.Clamp(p.y, e.y - t + 0.75f, e.y); return Vec3.Distance(p, e); }
 
         /// <summary>What lies on a table is often a little higher than the eyes: then it is enough to see over the edge what is right above it.</summary>
         bool Above(Vec3 e, Vec3 p) { CollisionWorld w = g.place.world; Vec3 top = p + Vec3.Up * 0.22f; return p.y > e.y - 0.1f && !w.SphereCast(p, top, 0, out _, ColliderFlags.Minor) && !w.SphereCast(e, top, 0, out _, ColliderFlags.Minor); }
@@ -170,14 +171,14 @@ namespace Outbreak.Simulation
 
         void Begin()
         {
-            act = aimed.act; thing = aimed.index; spot = aimed.at; actFor = sendIn = 0; sent = false; hand = Free(Main) || act != DeskAct.Take && !Free(1 - Main) ? Main : 1 - Main; if (!aimed.able && act == DeskAct.Take) { g.screens.Say("Both hands are full. Put something down first.", 2.5f); act = DeskAct.None; return; }
+            act = aimed.act; thing = aimed.index; spot = aimed.at; actFor = sendIn = 0; sent = false; hand = Free(Main) || act != DeskAct.Take && !Free(1 - Main) ? Main : 1 - Main; if (hand == hold && Free(1 - hand)) hand = 1 - hand; if (!aimed.able && act == DeskAct.Take) { g.screens.Say("Both hands are full. Put something down first.", 2.5f); act = DeskAct.None; return; }
             if (act == DeskAct.Slide) { DeviceNow n = g.State.devices[thing]; goal = n.value > 0.5f ? 0 : 1; first = g.place.panels[thing] != null ? g.place.panels[thing].center : Vec3.Zero; }
             if (act == DeskAct.Plug) { hand = Fitting(g.place.level.devices[thing]); if (hand < 0) { hand = Free(active) ? active : 1 - active; if (!B.Belt(hand, OnBelt(g.place.level.devices[thing]))) { act = DeskAct.None; return; } } active = hand; }
         }
 
         void Work(float dt, Actor a)
         {
-            actFor += dt; sendIn -= dt; MatchState s = g.State; bool held = k.use, there = actFor > 0.12f, end = false; Vec3 at = spot; Progress = -1; bool device = act != DeskAct.Take && act != DeskAct.Rescue; DeviceNow n = device ? s.devices[thing] : null; DeviceDef d = device ? g.place.level.devices[thing] : null; if (Far(spot) > 2.3f) { Stop(); return; }
+            actFor += dt; sendIn -= dt; MatchState s = g.State; bool held = k.use, there = actFor > 0.12f, end = false; Vec3 at = spot; Progress = -1; bool device = act != DeskAct.Take && act != DeskAct.Rescue; DeviceNow n = device ? s.devices[thing] : null; DeviceDef d = device ? g.place.level.devices[thing] : null; if (Vec3.Distance(Arms.head, spot) > 2.3f) { Stop(); return; }
             switch (act)
             {
                 case DeskAct.Take: Item it = s.items[thing]; at = it.position + Vec3.Up * 0.03f; if (there && !sent) { sent = true; Send(CommandKind.Take, hand, thing); } if (Holding(hand) >= 0) { active = hand; end = true; } else end = it.where == ItemWhere.Gone || it.where == ItemWhere.Held || actFor > 0.8f; break;
@@ -190,10 +191,10 @@ namespace Outbreak.Simulation
                 case DeskAct.Lay: if (d.kind == DeviceKind.HoldPad) { Progress = n.value; if (there && sendIn <= 0) { sendIn = 0.4f; Send(CommandKind.Grip, hand, thing); } } else Progress = g.Run != null ? g.Run.Touched(d.name) : 0; end = !held || n.Has(DeviceFlags.Done); break;
                 case DeskAct.Plug: if (there && !sent && Holding(hand) >= 0) { sent = true; Send(CommandKind.Plug, hand, thing); } end = sent && Holding(hand) < 0 || actFor > 0.8f; break;
                 case DeskAct.Strike: rig.quickly[hand] = 30; if (actFor < 0.09f) at = Arms.head + Look * 0.25f; else if (!sent) { sent = true; Hit(thing, spot, a); } end = actFor > 0.32f; break;
-                case DeskAct.Rescue: Actor o = s.actors[thing]; spot = at = o.pose.Chest; Progress = o.rescue; end = !held || o.life != Life.Downed; rig.to[1 - hand] = Reach(at + Vec3.Up * 0.06f); B.guided[1 - hand] = true; break;
+                case DeskAct.Rescue: Actor o = s.actors[thing]; spot = at = o.pose.Chest; Progress = o.rescue; end = !held || o.life != Life.Downed; if (hold < 0) { rig.to[1 - hand] = Reach(at + Vec3.Up * 0.06f); B.guided[1 - hand] = true; } break;
                 case DeskAct.Refuse: if (there && !sent) { sent = true; if (d.kind != DeviceKind.Socket && d.kind != DeviceKind.CardReader) Send(CommandKind.Grip, hand, thing); } end = actFor > 0.3f; if (end) Send(CommandKind.Ungrip, hand, thing); break;
             }
-            rig.to[hand] = Reach(at); B.guided[hand] = true; if (act == DeskAct.Take && sent && g.settings.holdToGrip) rig.closed[hand] = true; if (end) { float p = Progress; Stop(); Progress = p; }
+            if (hand != hold) { rig.to[hand] = Reach(at); B.guided[hand] = true; } if (act == DeskAct.Take && sent && g.settings.holdToGrip) rig.closed[hand] = true; if (end) { float p = Progress; Stop(); Progress = p; }
         }
         void Hit(int i, Vec3 at, Actor a) { Send(CommandKind.Hit, hand, i, a.Infected ? 6 : g.place.level.devices[i].kind == DeviceKind.Pane ? 5 : 3.2f, at); B.Shake(hand, 0.7f, 0.05f); }
 
@@ -222,12 +223,81 @@ namespace Outbreak.Simulation
         /// <summary>A blow of the hand towards what one looks at.</summary>
         void Swing(Actor a, bool asked, int h, float far, float dt)
         {
-            swingIn -= dt; if (asked && swingIn <= 0 && swing <= 0) { swing = 0.26f; swings = h; struck = false; swingIn = 0.4f; } if (swing <= 0) return; swing -= dt; h = swings; B.guided[h] = true; rig.quickly[h] = 34; Vec3 e = Arms.head; Vec3 aim = e + Look * far; if (a.Infected) { float best = 0.75f; foreach (Actor v in g.State.actors) if (v.Up && v.Survivor) { Vec3 to = v.pose.Chest - e; float l = to.Length; if (l > 2.2f || l < 0.01f) continue; float off = (float)Math.Acos(Mathx.Clamp(Vec3.Dot(to / l, Look), -1, 1)); if (off < best) { best = off; aim = v.pose.Chest; } } }
+            swingIn -= dt; if (asked && swingIn <= 0 && swing <= 0 && h != hold) { swing = 0.26f; swings = h; struck = false; swingIn = 0.4f; } if (swing <= 0) return; swing -= dt; h = swings; if (h == hold) return; B.guided[h] = true; rig.quickly[h] = 34; Vec3 e = Arms.head; Vec3 aim = e + Look * far; if (a.Infected) { float best = 0.75f; foreach (Actor v in g.State.actors) if (v.Up && v.Survivor) { Vec3 to = v.pose.Chest - e; float l = to.Length; if (l > 2.2f || l < 0.01f) continue; float off = (float)Math.Acos(Mathx.Clamp(Vec3.Dot(to / l, Look), -1, 1)); if (off < best) { best = off; aim = v.pose.Chest; } } }
             if (swing > 0.18f) { rig.to[h] = Reach(e + Look * 0.2f + World(Quat.FromYaw(rig.yaw) * new Vec3(h == 0 ? -0.3f : 0.3f, 0.05f, 0)), far); return; } rig.to[h] = Reach(aim, far); if (struck || swing > 0.12f) return; struck = true; hand = h;
             if (!g.place.world.SphereCast(e, e + Look * 1.5f, 0.05f, out Hit w, ColliderFlags.Minor)) return; if (w.solid.device >= 0 && w.solid.device < g.State.devices.Length) Hit(w.solid.device, w.position, a); else if (a.Survivor && knocked <= 0) { knocked = 0.7f; Send(CommandKind.Knock, h, -1); }
         }
 
         /// <summary>A creature: the left button strikes, the right one winds up what it does best.</summary>
         void Hunt(Actor a, bool fires, ref bool main, ref bool other, ref RigInput r, float dt) { main = k.second; other = k.swap; r.rightHigh = k.power; Swing(a, fires && act == DeskAct.None, Main, 1.2f, dt); }
+
+        // ---- up walls, ladders and pipes
+
+        int hold = -1, wants = -1; Vec3 next; float wantFor, climbFor, overFor, lookIn; bool over, leaving; Vec3 onto; bool found; Vec3 foundAt;
+        /// <summary>Opens the hands. The one that held stays where it is for a moment: drawn back at once, it would push the body away.</summary>
+        void LetGo() { if (hold >= 0) { opened = hold; stay = rig.to[hold] ?? kept; stayFor = 0.07f; } hold = wants = -1; over = leaving = false; }
+        /// <summary>The key was for climbing up, and is not for jumping as long as it stays down.</summary>
+        bool spent; int opened; Vec3 stay, kept; float stayFor;
+        bool CanHold(int h) => (Me == null || Free(h) || !g.InMatch) && !(act != DeskAct.None && hand == h) && swing <= 0;
+
+        void Climb(float dt, ref DeskInput d, Vec3 ahead)
+        {
+            if (!k.jump) spent = false; bool jump = k.jump && !spent, pressed = jump && !was.jump; if (stayFor > 0) { stayFor -= dt; rig.to[opened] = stay; rig.quickly[opened] = 99; } if (!Arms.body.canGrip || Me != null && Me.act == Act.Stunned) { LetGo(); Climbs = false; d.jump = jump; return; } Vec3 flat = ahead.Flat.Normalized;
+            if (hold >= 0 && !Arms.hands[hold].holding) { if (wants < 0) LetGo(); else hold = -1; }
+            if (hold < 0 && wants < 0)
+            {
+                over = leaving = false; bool any = CanHold(0) || CanHold(1); lookIn -= dt; if (lookIn <= 0 || pressed || jump && !Arms.Grounded) { lookIn = 0.1f; found = any && Place(Arms.head, flat, -0.3f, 0.95f, !Arms.Grounded && jump, out foundAt); } Climbs = found;
+                if (jump && found && (pressed || !Arms.Grounded)) { wants = CanHold(Main) ? Main : 1 - Main; next = foundAt; wantFor = 0; climbFor = 0; } else { d.jump = jump; return; }
+            }
+            Climbs = false; climbFor += dt; d.jump = false; d.ahead = d.side = 0; for (int h = 0; h < 2; h++) if (rig.to[h] == null && h != hold && h != wants) rig.to[h] = Quat.Euler(0, rig.yaw, 0) * new Vec3(h == 0 ? -0.25f : 0.25f, -0.2f, 0.25f);
+            if (wants >= 0)
+            {   // a hand on its way to the next hold
+                wantFor += dt; int h = wants; rig.to[h] = Reach(next); rig.quickly[h] = 26; bool near = Vec3.Distance(Arms.hands[h].target, next) < 0.13f; rig.closed[h] = near || Arms.hands[h].holding; if (Arms.hands[h].holding) { hold = h; wants = -1; } else if (wantFor > 0.55f) { wants = -1; if (hold < 0) { lookIn = 0.3f; found = false; return; } }
+            }
+            if (hold < 0) return; HandState H = Arms.hands[hold]; Vec3 A = H.anchor, e = Arms.head; bool wall = H.normal.y > -0.6f; if (k.duck && !was.duck) { LetGo(); return; }
+            Vec3 into = Math.Abs(H.normal.y) < 0.9f ? (H.normal * -1).Flat.Normalized : flat; if (Vec3.Dot(into, flat) < -0.3f && !H.solid.Has(ColliderFlags.Climbable)) into = flat; if (H.solid.capsule || H.solid.Has(ColliderFlags.Climbable)) if (Vec3.Dot(into, flat) > -0.2f) into = flat; Vec3 right = new Vec3(flat.z, 0, -flat.x), v; bool top = e.y > A.y + 0.1f, up = jump || k.ahead > 0.1f && (ahead.y > -0.75f || top), down = !jump && (k.ahead < -0.1f || k.ahead > 0.1f && ahead.y <= -0.75f && !top);
+            if (leaving) { v = onto; leaveFor -= dt; if (leaveFor <= 0) { LetGo(); return; } }
+            else if (over)
+            {   // over the edge: low, forward, and up on one's feet again
+                overFor += dt; v = into * 2.6f + Vec3.Up * (e.y < A.y + 0.24f ? 1.4f : 0.1f); if (overFor > 0.9f || Vec3.Dot(e - A, into) > 0.42f) { LetGo(); tight = 0.12f; spent = true; return; }
+            }
+            else if (wall)
+            {
+                v = Vec3.Up * (up ? 2 : down ? -1.8f : 0) + right * (Math.Abs(k.side) > 0.1f ? k.side * 1.4f : Mathx.Clamp(Vec3.Dot(A - e, right) * 3, -0.8f, 0.8f)) + into * (up && e.y > A.y + 0.2f && !g.place.world.SphereCast(e, e + into * 0.6f, 0.165f, out _, ColliderFlags.BigOnly) ? 1.1f : Mathx.Clamp((Vec3.Dot(A - e, into) - 0.36f) * 4, -0.7f, 0.7f)); if (pressed && climbFor > 0.3f && (k.ahead < -0.1f || Math.Abs(k.side) > 0.1f)) { leaving = true; leaveFor = 0.09f; onto = (flat * (k.ahead < -0.1f ? -1 : 0) + right * k.side).Normalized * 5 + Vec3.Up * 3.5f; }
+                if (up && Over(e, into, A)) { over = true; overFor = 0; } else if (up && e.y > A.y + 0.9f) v.y = 0; else if (down && e.y < A.y - 0.95f && wants < 0) { if (!Another(e + Vec3.Down * 0.6f, into, -0.4f, 0.35f, A)) { if (Arms.Grounded || !g.place.world.Raycast(e, e + Vec3.Down * 3, out _)) { LetGo(); return; } v.y = 0; LetGo(); return; } }
+                if (up && !over && wants < 0 && e.y > A.y - 0.25f) Another(e, into, 0.2f, 0.98f, A); if (wants < 0 && Math.Abs(k.side) > 0.1f && Math.Abs(Vec3.Dot(e - A, right)) > 0.3f && Vec3.Dot(e - A, right) * k.side > 0) Another(e + right * (k.side * 0.4f), into, -0.1f, 0.8f, A);
+            }
+            else
+            {   // hanging from a pipe or a ceiling
+                Vec3 way = flat * k.ahead + right * k.side; float l = way.Length; if (l > 1) way /= l; v = way * 2.4f; v.y = Mathx.Clamp((A.y - 0.5f - e.y) * 5, -1.5f, 1.8f); if (pressed && climbFor > 0.3f) { leaving = true; leaveFor = 0.1f; onto = (l > 0.1f ? way : flat) * 5.6f + Vec3.Up * 2.5f; }
+                else if (l > 0.1f && wants < 0 && Vec3.Dot((e - A).Flat, way) > 0.05f && !Overhead(e, way, A) && Vec3.Dot((e - A).Flat, way) > 0.6f) { v = Vec3.Up * v.y; if (Place(e, way.Flat.Normalized, -0.2f, 0.9f, false, out Vec3 edge) && Vec3.Distance(edge, A) > 0.25f) Go(edge); }
+            }
+            if (hold < 0) return; Vec3 off = A - (e + v * dt); if (off.Length > 1.12f) off = A - e; rig.to[hold] = Quat.FromYaw(-Arms.yaw) * off / (Mathx.Clamp(Arms.armScale, 0.85f, 1.2f) * Arms.body.reach); rig.quickly[hold] = 99; rig.closed[hold] = true; kept = rig.to[hold].Value;
+        }
+        float leaveFor;
+        void Go(Vec3 p) { int h = CanHold(1 - hold) ? 1 - hold : -1; if (h < 0) { h = hold; hold = -1; } wants = h; next = p; wantFor = 0; }
+        bool Another(Vec3 from, Vec3 into, float lo, float hi, Vec3 A) { if (!Place(from, into, lo, hi, false, out Vec3 p) || Vec3.Distance(p, A) < 0.16f || Vec3.Distance(p, Arms.head) > 1.12f) return false; Go(p); return true; }
+        bool Overhead(Vec3 e, Vec3 way, Vec3 A) { CollisionWorld w = g.place.world; for (float x = 0.75f; x > 0.2f; x -= 0.13f) { Vec3 o = e + way * x; if (w.SphereCast(e, o, 0.05f, out _)) continue; if (w.SphereCast(o, o + Vec3.Up * 1.0f, 0.055f, out Hit t) && Good(t, true) && Vec3.Dot(t.position - A, way) > 0.15f && Vec3.Distance(t.position, e) < 1.12f) { Go(t.position); return true; } } return false; }
+        /// <summary>Whether the body fits over the edge that it holds, and there is something to come down on.</summary>
+        bool Over(Vec3 e, Vec3 into, Vec3 A)
+        {
+            CollisionWorld w = g.place.world; if (e.y < A.y + 0.2f) return false; Vec3 o = A + into * 0.32f; o.y = e.y; return !w.SphereCast(e, o, 0.165f, out _, ColliderFlags.BigOnly) && w.SphereCast(o, o + Vec3.Down * (e.y - A.y + 1.2f), 0.12f, out _, ColliderFlags.BigOnly);
+        }
+        bool Good(in Hit t, bool pipes) { Solid s = t.solid; if (s.Has(ColliderFlags.NoGrip)) return false; if (Arms.body.climbsAnything) return true; if (g.place.world.Surface(s.surface).traction < 0.45f && Arms.body.sureGrip < 0.5f) return false; return s.Has(ColliderFlags.Climbable) || !pipes && Arms.IsLedge(t.position, t.normal); }
+
+        /// <summary>The best place for a hand in front, from high to low; in the air also above.</summary>
+        bool Place(Vec3 e, Vec3 way, float lo, float hi, bool above, out Vec3 p)
+        {
+            CollisionWorld w = g.place.world; p = default; Vec3 real = Arms.head; if (hold < 0 && (Look.y > 0.35f || above) && w.SphereCast(e, e + Look * 1.1f, 0.055f, out Hit t) && Good(t, true)) { p = t.position; return true; }
+            for (int j = 0; j < 3; j++)
+            {
+                Vec3 dir = Quat.FromYaw(j == 0 ? 0 : j == 1 ? 0.35f : -0.35f) * way; for (float y = hi; y >= lo; y -= 0.07f)
+                {
+                    Vec3 o = e + Vec3.Up * y; if (Math.Abs(y) > 0.05f && w.SphereCast(e, o, 0.055f, out _)) continue; if (!w.SphereCast(o, o + dir * 0.85f, 0.055f, out t)) continue; if (!Good(t, false)) continue; if (Vec3.Distance(t.position, real) > 1.1f) continue; if (hold < 0 && t.solid.Has(ColliderFlags.Climbable) && !above && (j > 0 || t.distance > 0.6f)) continue;
+                    p = t.position; return true;
+                }
+            }
+            if (above) for (int j = 0; j < 3; j++) { Vec3 dir = (Vec3.Up + way * (j * 0.45f)).Normalized; if (w.SphereCast(e, e + dir * 1.1f, 0.055f, out t) && Good(t, true)) { p = t.position; return true; } } return false;
+        }
     }
 }

@@ -64,18 +64,6 @@ namespace Outbreak.Simulation
         /// <summary>At a desk: this hand is led to a thing by the keys, so it is not one to walk with. Never set with a headset.</summary>
         public readonly bool[] guided = new bool[2]; /// <summary>At a desk: this hand only hangs there, and does not push the body away from what it brushes.</summary>
         public readonly bool[] idle = new bool[2];
-        /// <summary>At a desk one goes on two legs, and not on the hands. null with a headset: then nothing of this exists.</summary>
-        public WalkLocomotion walk { get; private set; } public WalkInput steps; Vec3 leftAt, leftWith; BodyProfile measured; float tallness; bool legs;
-        /// <summary>On legs from now on, or on the hands again.</summary>
-        public bool Legs { get => legs; set { if (legs == value) return; legs = value; walk = null; steps = default; if (arms != null) Compose(); } }
-        void Walk(Actor a, float dt, in TrackedInput t)
-        {
-            if (walk == null || walk.world != arms.world) { walk = new WalkLocomotion(arms.world); measured = null; leftAt = new Vec3(9e9f, 0, 0); }
-            if (measured != arms.body || tallness != settings.height) { measured = arms.body; tallness = settings.height; walk.body = WalkProfile.Of(arms.body, shape, a?.life ?? Life.Active); if (walk.body.upright && walk.body.stand > 1) walk.body.stand += Mathx.Clamp(settings.height, -0.5f, 0.5f) * 0.2f; }
-            // Somebody else has moved this body: the match has put it somewhere, or something has thrown it.
-            if (Vec3.SqrDistance(leftAt, arms.head) > 1e-6f) walk.Teleport(arms.head); else if (Vec3.SqrDistance(leftWith, arms.velocity) > 1e-6f || arms.airborneLock > walk.thrown + 1e-4f) { walk.velocity = arms.velocity; walk.thrown = arms.airborneLock; }
-            walk.boost = arms.boost; walk.spring = arms.spring; walk.Update(dt, a != null && a.act == Act.Stunned ? default : steps); arms.Carried(dt, t, walk); leftAt = arms.head; leftWith = arms.velocity;
-        }
         /// <summary>At a desk: hangs what a hand holds on the belt (place -1), or takes something from there, without reaching for it.</summary>
         public bool Belt(int h, int place) { if (solo == null || solo.Result != Outcome.None || !(place < 0 ? solo.Stow(h) : solo.Draw(h, place))) return false; grasps[h].itemQuiet = 0.35f; Shake(h, 0.5f, 0.06f); Drawn?.Invoke(h); return true; }
 
@@ -88,7 +76,7 @@ namespace Outbreak.Simulation
             // Ducking in the room ducks here; whoever sits has a button for it.
             float y = rig.body.head.y; standing = standing == 0 ? y : Math.Max(y, standing - dt * 0.02f * Math.Max(0, standing - y - 0.1f)); t.tuck = Math.Max(rig.Low(1 - Main) ? 1 : 0, settings.seated ? 0 : Mathx.Clamp01((standing - y - 0.22f) / 0.3f));
             arms.assist = settings.assist; arms.armScale = settings.armScale; arms.boost = Pace(a); if (charge > 0) Charge(dt);
-            if (Spectating) Watch(rig, dt); else if (legs) Walk(a, dt, t); else arms.Update(dt, t);
+            if (Spectating) Watch(rig, dt); else arms.Update(dt, t);
             for (int h = 0; h < 2; h++) { Grasp g = grasps[h]; g.touched = arms.hands[h].touching ? 0.15f : g.touched - dt; g.k = (g.k + 1) % g.trail.Length; g.trail[g.k] = arms.hands[h].target; g.steps[g.k] = dt; }
             Listen(a, dt); if (a != null && a.Up && s.phase != MatchPhase.Results && s.phase != MatchPhase.Lobby) { for (int h = 0; h < 2; h++) Hand(h, a, rig, dt); if (a.Infected) Hunt(a, rig, dt); else { Help(a, dt); Alone(rig); } } else { for (int h = 0; h < 2; h++) { Let(h); focus[h] = Focus.None; } if (Winding >= 0) Stop(); if (state == null || s.phase == MatchPhase.Lobby) for (int h = 0; h < 2; h++) Idle(h, rig); }
             for (int h = 0; h < 2; h++) { grasps[h].gripWas = rig.body.Grip(h); grasps[h].triggerWas = rig.Trigger(h); } Compose(); Comfort(rig, dt); last = rig;
@@ -126,7 +114,7 @@ namespace Outbreak.Simulation
         void Compose()
         {
             byte f = 0; for (int h = 0; h < 2; h++) { HandState q = arms.hands[h]; if (last.body.Grip(h)) f |= (byte)(1 << h); if (q.holding) f |= (byte)(4 << h); } if (arms.Grounded) f |= 16; if (arms.Wet > 0.1f) f |= 32; if (arms.Tuck > 0.5f) f |= 64; if (Talking) f |= 128;
-            pose = new Pose { head = arms.head, headRot = arms.headRotation, left = Shown(0), right = Shown(1), leftRot = arms.ToWorld(last.body.leftRot.Safe()), rightRot = arms.ToWorld(last.body.rightRot.Safe()), velocity = arms.velocity, flags = f, tall = legs && walk != null && walk.body.upright && !Spectating ? Math.Max(0.05f, walk.Head.y - walk.feet.y) : 0 };
+            pose = new Pose { head = arms.head, headRot = arms.headRotation, left = Shown(0), right = Shown(1), leftRot = arms.ToWorld(last.body.leftRot.Safe()), rightRot = arms.ToWorld(last.body.rightRot.Safe()), velocity = arms.velocity, flags = f };
         }
         Vec3 Shown(int h) => arms.head + (arms.hands[h].position - arms.head).ClampLength(1.9f);
         /// <summary>Set by whoever listens to the microphone.</summary>

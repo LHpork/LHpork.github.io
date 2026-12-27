@@ -1,4 +1,4 @@
-"""The eight bodies of the game: the subject everybody starts as, the same on legs for whoever plays with keyboard and mouse, what becomes of it, and the two that only wait for somebody who comes alone. bodies.py <out dir> [name...]
+"""The seven bodies of the game: the subject everybody starts as, what becomes of it, and the two that only wait for somebody who comes alone. bodies.py <out dir> [name...]
 
 All look along +z and stand on y = 0. The names of the bones are what Rig.cs looks for."""
 import sys
@@ -15,17 +15,13 @@ def digits(F, s, n, w, specs):
     for name, o, d, l0, l1 in specs: o, d = v(s * o[0], o[1], o[2]), v(s * d[0], d[1], d[2]); d = d / np.linalg.norm(d); a = w + o; b = a + d * l0; c = b + d * l1; F.bone(name + '1' + n, a, 'hand' + n); F.bone(name + '2' + n, b, name + '1' + n); out[name] = (a, b, c)
     return out
 
-def subject(tall=False):
-    """A containment suit with somebody in it. Colours are masks: red = suit, green = trim, blue = gloves; what is none of them stays dark.
-    tall: somebody who stands on legs. From the ribs up it is the same in the same place, so that visor, badges and hats fit both; the soles are then at y = -.80."""
+def subject():
+    """A containment suit with somebody in it. Colours are masks: red = suit, green = trim, blue = gloves; what is none of them stays dark."""
     F = Figure(); S, T, G, K = (1., 0, 0), (0, 1., 0), (0, 0, 1.), (.0, .0, .0); H = .80
-    F.bone('pelvis', (0, .14 if tall else .30, 0)); F.bone('chest', (0, .44, 0), 'pelvis'); F.bone('head', (0, .70, 0), 'chest'); arms(F, (.165, .565, 0), .30, .29, .1)
-    F.on('pelvis').style(c=S, c2=(.62, 0, 0), mix=.5, rough=.72, k=.05, soft=.03, rel=(FOLDS, 26, .0035))
-    if tall: F.ball((0, .155, -.008), (.160, .110, .125)); F.ball((0, .075, -.012), (.150, .090, .120)); F.style(soft=.07); F.limb((0, .15, -.002), (0, .29, .0), .136, .130, sq=(1, 1, .88)); F.on('chest').style(rel=(FOLDS, 24, .004)); F.limb((0, .27, .0), (0, .40, .0), .130, .140, sq=(1, 1, .88)); F.on('pelvis')
-    else: F.ball((0, .315, -.005), (.158, .125, .142)); F.ball((0, .26, .0), (.150, .10, .135))
+    F.bone('pelvis', (0, .30, 0)); F.bone('chest', (0, .44, 0), 'pelvis'); F.bone('head', (0, .70, 0), 'chest'); arms(F, (.165, .565, 0), .30, .29, .1)
+    F.on('pelvis').style(c=S, c2=(.62, 0, 0), mix=.5, rough=.72, k=.05, soft=.03, rel=(FOLDS, 26, .0035)); F.ball((0, .315, -.005), (.158, .125, .142)); F.ball((0, .26, .0), (.150, .10, .135))
     F.on('chest').style(rel=(QUILT, 7, .006)); F.limb((0, .34, 0), (0, .56, -.005), .155, .128, sq=(1, 1, .9), swell=1); F.ball((0, .56, -.01), (.165, .07, .115), rel=(FOLDS, 20, .003))
-    F.on('pelvis').style(c=T, c2=(0, .5, 0), mix=.35, rough=.5, k=.006, soft=.006, rel=(SMOOTH, 1, 0)); y = .185 if tall else .355; F.ring((0, y, 0), .158, .017, sq=(1, .8, .88 if tall else .93)); F.box((0, y, .143 if tall else .152), (.034, .022, .012), .006, c=K, rough=.35); [F.box((s * .10, y - .010, .108 if tall else .115), (.036, .036, .022), .012, c=(0, .75, 0), rot=roty(s * .72)) for s in (-1, 1)]
-    if tall: [F.box((s * .172, .060, -.004), (.022, .062, .046), .014, c=(0, .75, 0), rough=.5) for s in (-1, 1)]; [F.ring((s * .088, .020, -.006), .100, .008, c=K, sq=(1, 1, 1.05), rough=.4) for s in (-1, 1)]
+    F.on('pelvis').style(c=T, c2=(0, .5, 0), mix=.35, rough=.5, k=.006, soft=.006, rel=(SMOOTH, 1, 0)); F.ring((0, .355, 0), .158, .017, sq=(1, .8, .93)); F.box((0, .355, .152), (.034, .022, .012), .006, c=K, rough=.35); [F.box((s * .10, .345, .115), (.036, .036, .022), .012, c=(0, .75, 0), rot=roty(s * .72)) for s in (-1, 1)]
     F.on('chest'); F.box((0, .505, .118), (.066, .048, .026), .014, c=(0, .8, 0)); F.box((0, .528, .142), (.040, .008, .006), .003, c=(.9, .9, .9), glow=.95, rough=.3, soft=.002, k=.001); F.box((-.030, .492, .144), (.013, .013, .004), .003, c=K, rough=.3); F.box((.018, .490, .144), (.028, .014, .003), .003, c=K, rough=.25)
     [F.path([(s * .075, .60, .075), (s * .095, .52, .118), (s * .100, .42, .128), (s * .102, .365, .125)], .013, c=T, k=.008) for s in (-1, 1)]; [F.path([(s * .085, .61, -.07), (s * .092, .50, -.128), (s * .098, .37, -.128)], .013, c=T, k=.008) for s in (-1, 1)]
     F.box((0, .49, -.135), (.082, .088, .030), .018, c=(0, .85, 0), rough=.45); F.box((0, .49, -.163), (.054, .055, .006), .004, c=K, rel=(RIBS, 8, .003)); [F.limb((s * .058, .42, -.150), (s * .058, .56, -.150), .020, .020, c=K, rough=.3, rel=(RIBS, 9, .002)) for s in (-1, 1)]
@@ -42,17 +38,8 @@ def subject(tall=False):
         F.on('hand' + n).style(c=G, c2=(0, 0, .55), mix=.45, rough=.62, k=.018, soft=.008, rel=(FOLDS, 60, .0016)); F.ball((s * .790, .565, .004), (.056, .034, .054)); F.limb((s * .735, .565, 0), (s * .770, .565, 0), .043, .040); F.box((s * .795, .594, 0), (.030, .010, .036), .007, c=(0, 0, .5), k=.006, rel=(SMOOTH, 1, 0)); F.ball((s * .80, .540, .0), (.040, .014, .040), c=(0, 0, .35), k=.01, rel=(CRUST, 60, .0014))
         for f, (a, b, c) in D.items(): r = .0215 if f != 'thumb' else .0225; F.on(f + '1' + n).style(k=.010, soft=.004, rel=(RIBS, 3, .0012)); F.limb(a - (c - a) * .15, b, r, r * .98); F.on(f + '2' + n); F.limb(b, c, r * .99, r * .92); F.ball(c + (0, -.004, 0), (r * 1.02,) * 3, c=(0, 0, .35), k=.006, soft=.003, rel=(CRUST, 90, .0008)); F.on(f + '1' + n); F.ball(a * .4 + b * .6 + (0, .014, 0), (.014, .010, .014), c=(0, 0, .5), k=.005, soft=.003, rel=(SMOOTH, 1, 0))
         # legs
-        if tall: legs(F, s, n, S, T, K); return
         hp = v(s * .080, .275, .0); kn = v(s * .092, .165, .035); an = v(s * .094, .060, -.005); F.bone('thigh' + n, hp, 'pelvis'); F.bone('shin' + n, kn, 'thigh' + n); F.bone('foot' + n, an, 'shin' + n); F.on('thigh' + n).style(c=S, c2=(.62, 0, 0), mix=.45, rough=.72, k=.035, soft=.014, rel=(FOLDS, 16, .003)); F.limb(hp, kn, .078, .062); F.on('shin' + n); F.limb(kn, an, .060, .052, rel=(RIBS, 4, .004)); F.box(kn + (0, .0, .055), (.030, .034, .012), .012, c=T, k=.008, soft=.005, rel=(SMOOTH, 1, 0)); F.on('foot' + n).style(c=T, c2=(0, .5, 0), mix=.4, k=.012, soft=.006, rel=(SMOOTH, 1, 0), rough=.55); F.box((s * .095, .045, .030), (.050, .040, .088), .034); F.box((s * .095, .012, .032), (.054, .012, .094), .010, c=K, k=.004, rough=.8); F.ring((s * .094, .088, -.002), .054, .010, c=K, k=.004)
-    sides(side); own = [a + n for n in 'LR' for a in ('fore', 'hand', 'thumb1', 'thumb2', 'index1', 'index2', 'mid1', 'mid2', 'ring1', 'ring2')]
-    return F, dict(tris=13000 if tall else 9500, cell=.007, size=1024, mask=True, first=own + ['pelvis', 'chest'] + [a + n for n in 'LR' for a in ('arm', 'thigh', 'shin', 'foot')] if tall else own)
-
-def legs(F, s, n, S, T, K):
-    """Hip, knee and ankle of somebody of 1.6 m to the eyes; pads on the knees, boots with a thick sole."""
-    hp, kn, an = v(s * .088, .075, -.004), v(s * .098, -.320, .012), v(s * .100, -.705, -.022); F.bone('thigh' + n, hp, 'pelvis'); F.bone('shin' + n, kn, 'thigh' + n); F.bone('foot' + n, an, 'shin' + n); cloth = dict(c=S, c2=(.62, 0, 0), mix=.45, rough=.72); hard = dict(c=T, c2=(0, .5, 0), mix=.35, rough=.5, rel=(SMOOTH, 1, 0))
-    F.on('thigh' + n).style(**cloth, k=.045, soft=.026, rel=(FOLDS, 15, .0035)); F.limb(hp, kn + (0, .03, 0), .092, .066); F.ball(hp + (s * .010, -.10, -.012), (.086, .13, .090)); F.on('shin' + n); F.limb(kn + (0, -.02, -.004), an + (0, .10, 0), .064, .056, rel=(FOLDS, 18, .003)); F.ball(kn + (0, -.13, -.026), (.060, .11, .060))
-    F.on('shin' + n).style(**hard, k=.008, soft=.010); F.box(kn + (0, .0, .056), (.044, .058, .016), .020); F.box(kn + (0, .0, .072), (.030, .036, .008), .008, c=K, rel=(RIBS, 5, .002)); [F.ring(kn + (0, d, -.004), .066, .006, c=K, k=.004) for d in (-.045, .045)]; F.path([kn + (s * .058, -.07, .0), kn + (s * .060, -.16, -.004), kn + (s * .056, -.25, -.012)], .009, c=(.9, .9, .9), glow=.55)
-    F.style(**hard, k=.014, soft=.010, glow=0); F.limb(an + (0, .15, .002), an + (0, .02, .0), .066, .060); F.ring(an + (0, .160, .002), .064, .011, c=K, k=.004); F.on('foot' + n).style(k=.020, soft=.014); F.ball(an + (0, -.020, .000), (.054, .052, .066)); F.box(an + (s * .003, -.045, .058), (.046, .028, .098), .026); F.ball(an + (s * .004, -.040, .135), (.047, .034, .042)); F.style(k=.004, soft=.004); F.box(an + (s * .003, -.081, .046), (.049, .013, .114), .012, c=K, rough=.85); F.ring(an + (0, .055, .008), .062, .005, c=K, k=.003)
+    sides(side); return F, dict(tris=9500, cell=.007, size=1024, mask=True, first=[a + n for n in 'LR' for a in ('fore', 'hand', 'thumb1', 'thumb2', 'index1', 'index2', 'mid1', 'mid2', 'ring1', 'ring2')])
 
 def claws(F, s, n, D, r, skin, claw, curl=.05, flesh=(FOLDS, 60, .0016)):
     for f, (a, b, c) in D.items(): d = (c - b) / np.linalg.norm(c - b); F.on(f + '1' + n).style(**skin, k=.012, soft=.005, rel=flesh); F.limb(a - (b - a) * .25, b, r * 1.12, r); F.ball(b, r * 1.22, k=.008); F.on(f + '2' + n); F.limb(b, c, r, r * .82); F.style(**claw, k=.004, soft=.003, rel=(FIBRE, 2, .0008)); F.path([c - d * .012, c + d * curl * .55 + (0, -.004, 0), c + d * curl + (0, -curl * .42, 0)], (r * .72, .0025))
@@ -205,7 +192,6 @@ def origin():
         # no legs: roots, thick as pipes, that go down into the dark
         hp, kn, an = v(s * .14, .34, -.10), v(s * .30, -.10, .02), v(s * .36, -.62, -.06); F.bone('thigh' + n, hp, 'pelvis'); F.bone('shin' + n, kn, 'thigh' + n); F.bone('foot' + n, an, 'shin' + n); F.on('thigh' + n).style(**root, k=.05, soft=.03, rel=(FIBRE, 4, .010)); F.limb(hp, kn, .115, .085); F.limb(hp + (s * .05, .02, -.08), kn + (s * .10, -.04, -.16), .070, .050); F.on('shin' + n); F.limb(kn, an, .085, .060); F.path([kn + (s * .10, -.04, -.16), kn + (s * .22, -.30, -.18), an + (s * .16, .04, -.10)], (.050, .032)); F.path([kn + (0, .04, .03), kn + (-s * .06, -.24, .14), an + (-s * .10, .06, .16)], (.048, .028)); F.on('foot' + n); F.limb(an, an + (s * .05, -.30, .0), .060, .030); F.limb(an + (-s * .10, .06, .16), an + (-s * .14, -.26, .20), .028, .012); F.limb(an + (s * .16, .04, -.10), an + (s * .24, -.24, -.12), .032, .012)
     sides(side); return F, dict(tris=17000, cell=.0085, size=1024, first=ARMS, scale=6.)
-def person(): return subject(True)
-ALL = dict(subject=subject, person=person, stalker=stalker, howler=howler, brute=brute, spore=spore, warden=warden, origin=origin)
+ALL = dict(subject=subject, stalker=stalker, howler=howler, brute=brute, spore=spore, warden=warden, origin=origin)
 if __name__ == '__main__':
     for n in sys.argv[2:] or ALL: F, k = ALL[n](); F.build(sys.argv[1], n, **k)

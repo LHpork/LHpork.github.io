@@ -80,19 +80,16 @@ public class DeskPlayTests
         TestContext.WriteLine($"{n} machines, {wrong.Count} not:\n" + string.Join("\n", wrong)); Assert.That(n, Is.GreaterThan(60)); Assert.That(wrong.Count, Is.LessThan(n * 0.06f));
     }
 
-    /// <summary>The nearest ladder or pipe that goes up. Anybody who wants to go up and stands beside one turns to it.</summary>
-    public static Vec3? Rungs(CollisionWorld w, Vec3 p, float range) { var l = new List<Solid>(); w.Near(p, range, l); Vec3? best = null; foreach (Solid o in l) if (o.Has(ColliderFlags.Climbable) && (o.role == "ladder" || o.capsule && Math.Abs(o.ay.y) > 0.8f) && Vec3.FlatDistance(o.center, p) < range) { range = Vec3.FlatDistance(o.center, p); best = o.center; } return best; }
-
     /// <summary>Goes a way through the site the way somebody at a keyboard would: looks where it goes on, W, and SPACE where it goes up.</summary>
     static bool Walk(Sitting s, List<int> path, float most, out string where)
     {
         NavGraph nav = s.g.Run.m.place.nav; int at = 1; Vec3 start = nav.nodes[path[1]].position; start.y = s.Eye.y; s.LookAt(start); float stuck = 0, best = 99; where = ""; for (float t = 0; t < most && at < path.Count; t += s.dt)
         {
-            Actor me = s.g.Run.me; me.health = 100; foreach (Actor o in s.g.Run.m.state.actors) if (o.Infected) o.life = Life.Out; Vec3 eye = s.Eye, feet = s.g.body.walk.feet, to = nav.nodes[path[at]].position; bool hop = false; foreach (NavEdge e in nav.Edges(path[at - 1])) if (e.to == path[at]) hop = e.kind == EdgeKind.Hop || e.kind == EdgeKind.Climb; float flat = Vec3.FlatDistance(feet, to), gone = flat + Math.Abs(feet.y - to.y);
-            if (flat < 0.4f && Math.Abs(feet.y - to.y) < 0.5f) { at++; stuck = 0; best = 99; continue; } if (gone < best - 0.05f) { best = gone; stuck = 0; } else stuck += s.dt; if (stuck > 5) break;
-            bool climbs = s.d.Climbing, up = to.y > feet.y + 0.45f, down = to.y < feet.y - 0.8f; Vec3 look = flat > 0.25f ? to.WithY(eye.y) : eye + Vec3.FromYaw(s.d.rig.yaw + s.g.body.arms.yaw); if (up && !climbs && flat < 0.9f && !s.d.Climbs && Rungs(s.g.place.world, feet + Vec3.Up, 1.4f) is Vec3 rung) look = rung.WithY(eye.y); s.Towards(look); s.k.ahead = climbs && down ? -1 : 1; bool gap = hop && !up && !down && flat > 0.7f; bool tap = (int)(t * 4) % 2 == 0; s.k.duck = climbs && down && stuck > 1; s.k.jump = !climbs && tap && (up && (s.d.Climbs || stuck > 0.5f) || gap && !s.d.Climbs || stuck > 0.6f && s.d.Climbs) || s.g.body.walk.mode == WalkMode.Hang && up && tap; s.Frame();
+            Actor me = s.g.Run.me; me.health = 100; foreach (Actor o in s.g.Run.m.state.actors) if (o.Infected) o.life = Life.Out; Vec3 eye = s.Eye, to = nav.nodes[path[at]].position + Vec3.Up * 0.62f; bool hop = false; foreach (NavEdge e in nav.Edges(path[at - 1])) if (e.to == path[at]) hop = e.kind == EdgeKind.Hop || e.kind == EdgeKind.Climb; float flat = Vec3.FlatDistance(eye, to);
+            if (flat < 0.4f && Math.Abs(eye.y - to.y) < 0.55f) { at++; stuck = 0; best = 99; continue; } if (Vec3.Distance(eye, to) < best - 0.05f) { best = Vec3.Distance(eye, to); stuck = 0; } else stuck += s.dt; if (stuck > 7) break;
+            bool up = to.y > eye.y + 0.3f; Vec3 look = flat > 0.25f ? to : eye + Vec3.FromYaw(s.d.rig.yaw + s.g.body.arms.yaw); if (up && !s.d.Climbing) look.y = eye.y + 0.1f; s.Towards(look); s.k.ahead = 1; bool down = to.y < eye.y - 0.8f; s.k.duck = down && s.d.Climbing; bool gap = hop && !up && !down && flat > 0.9f; s.k.jump = !down && s.d.Climbing || up && s.d.Climbs || gap || (up || hop || s.d.Climbs) && stuck > 0.7f && (int)(t * 2) % 2 == 0; s.Frame();
         }
-        s.k.jump = s.k.duck = false; s.k.ahead = 0; if (at >= path.Count) return true; where = $"step {at}/{path.Count} at {s.g.body.walk.feet} eye {s.g.body.walk.eye:0.00} to {nav.nodes[path[at]].position}, {s.g.body.walk.mode}, climbs {s.d.Climbs} yaw {s.d.rig.yaw + s.g.body.arms.yaw:0.00} v {s.g.body.walk.velocity}"; return false;
+        s.k.jump = s.k.duck = false; s.k.ahead = 0; if (at >= path.Count) return true; where = $"step {at}/{path.Count} at {s.Eye} to {nav.nodes[path[at]].position}, climbing {s.d.Climbing}"; return false;
     }
 
     /// <summary>W goes forward, never back, however close the walls are; and looking around does not push anybody away.</summary>
@@ -116,11 +113,10 @@ public class DeskPlayTests
         TestContext.WriteLine($"{good} of {n}\n" + string.Join("\n", wrong)); Assert.That(good, Is.GreaterThan(n * 0.85f));
     }
 
-    public static uint Seed = 3; public static int Routes = 6;
     /// <summary>From one end of a place to the other, through doors, over tables, up ladders and through vents, only with keys.</summary>
     [TestCase(0)] [TestCase(1)] [TestCase(4)] [TestCase(9)] public void Across_The_Whole_Place(int mission)
     {
-        using var s = new Sitting(); s.Go(mission); Match m = s.g.Run.m; NavGraph nav = m.place.nav; var find = new PathFinder(nav); var agent = new PathAgent { device = d => 0, canSwim = false }; var pick = new Rng(Seed); int n = 0, good = 0; float took = 0, length = 0; var wrong = new List<string>(); for (int tries = 0; tries < 60 && n < Routes; tries++)
+        using var s = new Sitting(); s.Go(mission); Match m = s.g.Run.m; NavGraph nav = m.place.nav; var find = new PathFinder(nav); var agent = new PathAgent { device = d => 0, canSwim = false }; var pick = new Rng(3); int n = 0, good = 0; float took = 0, length = 0; var wrong = new List<string>(); for (int tries = 0; tries < 60 && n < 6; tries++)
         {
             int a = nav.Nearest(s.Eye), b = pick.Range(0, nav.Count); var path = new List<int>(); if (nav.nodes[b].clear < 0.3f || !find.Find(a, b, agent, path) || path.Count < 25 || path.Count > 90) continue; for (int i = 0; i < m.state.devices.Length; i++) { DeviceKind k = s.g.place.level.devices[i].kind; DeviceNow d = m.state.devices[i]; if (k == DeviceKind.Door || k == DeviceKind.Shutter) { d.Set(DeviceFlags.Locked | DeviceFlags.Bolted | DeviceFlags.Jammed, false); d.goal = 1; d.value = 1; } if (k != DeviceKind.Door && s.g.place.panels[i] != null && s.g.place.panels[i].Has(ColliderFlags.Breakable)) d.Set(DeviceFlags.Broken, true); }
             // only the places where the way changes matter; between them one walks straight

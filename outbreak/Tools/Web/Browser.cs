@@ -25,7 +25,7 @@ namespace Outbreak.Web
 
         [JSExport] internal static int Address(int which) => (int)(which == 0 ? o : which == 1 ? i : which == 2 ? (float*)mailIn : (float*)mailOut);
         [JSExport] internal static void Put(string name, byte[] data) { if (game != null && Array.IndexOf(bodies, name.Substring(name.IndexOf('/') + 1)) is int k && k >= 0) bones[(Creature)k] = FigureFile.Read(data).bones; else files[name] = data; }
-        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin", "person" }, careers = { "profile.sav", "settings.sav", "descent.sav" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
+        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" }, careers = { "profile.sav", "settings.sav", "descent.sav" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
         [JSExport] internal static void Nav(string id, byte[] data) { using (var m = new MemoryStream(data)) MatchWorld.Provide(id, NavGraph.Load(m)); }
         /// <summary>Works a place out before it is needed. It takes a moment.</summary>
         [JSExport] internal static void Prepare(string id) => game.Prepare(id);
@@ -42,7 +42,7 @@ namespace Outbreak.Web
         [JSExport] internal static void Start()
         {
             Directory.CreateDirectory(Folder); foreach (string f in careers) if (files.Remove(f, out byte[] d)) File.WriteAllBytes(Path.Combine(Folder, f), d);
-            foreach (int k in new[] { 0, 1, 2, 3, 4, Cast.Upright }) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
+            for (int k = 0; k < 5; k++) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
             online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; foreach (string l in Levels.Ids) if (l != "lobby") game.fetched[l] = 0; game.fetched["bodies"] = 0; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
         }
 
@@ -101,7 +101,7 @@ namespace Outbreak.Web
         static Vec3 V(int a) => new Vec3(i[a], i[a + 1], i[a + 2]); static Quat Q(int a) => new Quat(i[a], i[a + 1], i[a + 2], i[a + 3]).Safe(); static bool B(int a) => i[a] > 0.5f;
         static RigInput Rig(ref float dt)
         {
-            game.desk = B(DeskAt) ? desk ??= new DeskPlayer(game) : null; if (game.desk != null) { int k = DeskKeys; return desk.Slowly(new DeskKeys { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), use = B(k + 6), fire = B(k + 7), second = B(k + 8), swap = B(k + 9), power = B(k + 10), stow = B(k + 11), hurl = B(k + 12), drop = B(k + 13), band = B(k + 14), menu = B(k + 15), talk = B(k + 16), help = B(k + 17), run = B(k + 18), crawl = B(DeskMore + 5), slot = (int)i[DeskMore], free = B(DeskMore + 1), x = i[DeskMore + 2], y = i[DeskMore + 3], aspect = i[DeskMore + 4] }, ref dt); }
+            game.desk = B(DeskAt) ? desk ??= new DeskPlayer(game) : null; if (game.desk != null) { int k = DeskKeys; return desk.Slowly(new DeskKeys { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), use = B(k + 6), fire = B(k + 7), second = B(k + 8), swap = B(k + 9), power = B(k + 10), stow = B(k + 11), hurl = B(k + 12), drop = B(k + 13), band = B(k + 14), menu = B(k + 15), talk = B(k + 16), help = B(k + 17), run = B(k + 18), slot = (int)i[DeskMore], free = B(DeskMore + 1), x = i[DeskMore + 2], y = i[DeskMore + 3], aspect = i[DeskMore + 4] }, ref dt); }
             var r = new RigInput(); r.body.head = V(HeadAt); r.body.headRot = Q(HeadAt + 3); int h = HandsAt, b = KeysAt; r.body.left = V(h); r.body.leftRot = RigInput.Around(Q(h + 3), 0); r.body.right = V(h + 7); r.body.rightRot = RigInput.Around(Q(h + 10), 1);
             r.body.leftGrip = B(b); r.leftTrigger = B(b + 1); r.leftLow = B(b + 2); r.leftHigh = B(b + 3); r.leftStick = B(b + 4); r.leftX = i[b + 5]; r.leftY = i[b + 6]; r.body.rightGrip = B(b + 7); r.rightTrigger = B(b + 8); r.rightLow = B(b + 9); r.rightHigh = B(b + 10); r.rightStick = B(b + 11); r.rightX = i[b + 12]; r.rightY = i[b + 13]; r.menu = B(b + 14); return r;
         }
@@ -125,7 +125,7 @@ namespace Outbreak.Web
             int table = 80, section = 0; n = 100; void Next() { ((int*)o)[table + section++] = n; }
             Next(); I(stage.power.Length); for (int k = 0; k < stage.power.Length; k++) { F(k < game.sight.seen.Length && game.sight.seen[k] ? 1 : 0); F(stage.power[k]); }
             Next(); I(stage.parts.Count); for (int k = 0; k < stage.parts.Count; k++) { Part p = stage.parts[k]; I(Number(p.mesh)); I(stage.partRoom[k]); F(p.at); F(p.turn); F(p.scale); F(p.lamp); F(stage.partLight, k * 18, 18); }
-            Next(); int count = n; I(0); foreach (BodyShot b in stage.bodies) { if (!b.shown || b.solid < 0.02f) continue; ((int*)o)[count]++; I(b.mesh); I(b.own ? 1 : 0); I(b.room); F(b.at); F(b.light, 0, 18); F(b.suit); F(b.trim); F(b.glow); F(b.gloveL); F(b.gloveR); F(b.face); F(b.face2); F(b.pulse); F(b.infected); F(b.pattern); F(b.flash); F(b.solid); F(b.bones, 0, BodyShot.Most * 12); }
+            Next(); int count = n; I(0); foreach (BodyShot b in stage.bodies) { if (!b.shown || b.solid < 0.02f) continue; ((int*)o)[count]++; I((int)b.kind); I(b.own ? 1 : 0); I(b.room); F(b.at); F(b.light, 0, 18); F(b.suit); F(b.trim); F(b.glow); F(b.gloveL); F(b.gloveR); F(b.face); F(b.face2); F(b.pulse); F(b.infected); F(b.pattern); F(b.flash); F(b.solid); F(b.bones, 0, BodyShot.Most * 12); }
             Next(); I(stage.puffCount); I((int)puffs.AddrOfPinnedObject());
             Next(); count = n; I(0); foreach (Panel p in game.screens.panels) Slab(p, count);
             Next(); for (int h = 0; h < 2; h++) { Beam b = game.screens.beams[h]; F(b.on ? 1 : 0); F(b.from); F(b.to); }
