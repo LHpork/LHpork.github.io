@@ -79,7 +79,7 @@ namespace Outbreak.Simulation
         public override bool Pick(Actor a, Item it)
         {
             if (a != me) return false; if (it.index == beacon) return true; if (it.index == cache) { cacheTaken = true; cache = -1; for (int i = 0; i < 4; i++) contract.haul[rng.Range(0, 6)]++; contract.xp += 60; News("A case of supplies", "star"); m.Say(EventKind.ItemTaken, a.index, it.index, it.position); Vanish(it); return true; }
-            if (Recipe.IsMaterial(it.kind)) { Material w = Recipe.Of(it.kind); int n = 1 + save.Rank(Skill.Scanner); contract.haul[(int)w] += n; News("+" + n + " " + Recipe.NameOf(w), "cell"); m.Say(EventKind.ItemTaken, a.index, it.index, it.position); Vanish(it); return true; }
+            if (Recipe.IsMaterial(it.kind)) { Matter w = Recipe.Of(it.kind); int n = 1 + save.Rank(Skill.Scanner); contract.haul[(int)w] += n; News("+" + n + " " + Recipe.NameOf(w), "cell"); m.Say(EventKind.ItemTaken, a.index, it.index, it.position); Vanish(it); return true; }
             if (things.Contains(it.index) && it.kind >= ItemKind.SampleA && it.kind <= ItemKind.SampleC) { things.Remove(it.index); Count++; m.Say(EventKind.ItemTaken, a.index, it.index, it.position); Sound("socket_in", it.position); Vanish(it); return true; }
             if (it.kind == ItemKind.Note) { bool mine = things.Remove(it.index); if (mine) Count++; int f = it.charge; Vec3 at = it.position; Vanish(it); Read(f, at); return true; } return base.Pick(a, it);
         }

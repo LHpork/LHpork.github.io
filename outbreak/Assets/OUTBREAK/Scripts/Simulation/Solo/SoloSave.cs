@@ -42,7 +42,7 @@ namespace Outbreak.Simulation
     /// <summary>One line of a local board: how far somebody got in an arena.</summary>
     public sealed class StandRecord { public byte arena, wave, difficulty; public ushort downed; public float time, unhurt; public long when; public void Io(Wire w) { w.Byte(ref arena); w.Byte(ref wave); w.Byte(ref difficulty); w.UShort(ref downed); w.Float(ref time); w.Float(ref unhurt); w.Long(ref when); } }
 
-    public enum Material : byte { Parts, Biological, Medical, Metal, Chemicals, Cells }
+    public enum Matter : byte { Parts, Biological, Medical, Metal, Chemicals, Cells }
     public enum SoloStat : byte { Time, Missions, Caught, Escapes, Stunned, Recoveries, Crafted, Used, Notes, Secrets, Rescues, Expeditions, Extractions, Failed, Depths, Stands, Waves, Distance, Hidden, Abilities, Count }
 
     /// <summary>

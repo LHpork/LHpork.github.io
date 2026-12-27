@@ -147,9 +147,15 @@ def build(levels):
             p = Image.new('RGBA', (int(w * .62), int(w * .84)), (205, 200, 182, 255)); d = ImageDraw.Draw(p); d.text((16, 14), ['INCIDENT', 'INTAKE FORM', 'TRANSFER', 'AUTOPSY', 'ROSTER', 'MEMO', 'SUBJECT'][i], (40, 40, 44), font('type', 26)); [d.line([16, 58 + j * 15, 16 + R.uniform(.5, .9) * w * .55, 58 + j * 15], (90, 92, 96), 3) for j in range(int(w * .05))]; p = p.rotate(R.uniform(-60, 60), Image.BICUBIC, expand=True); im.alpha_composite(p, (int(R.uniform(0, w * 2 - p.width)), int(R.uniform(0, max(1, h * 2 - p.height)))))
         return np.asarray(im.resize((w, h), Image.LANCZOS), float) / 255
     put('papers', papers(300, 260))
+    put('arrow', flat(AMBER, worn(draw(120, 180, lambda d, k: d.polygon([(x * 120 * k, y * 180 * k) for x, y in ((.5, .04), (.94, .40), (.68, .40), (.68, .96), (.32, .96), (.32, .40), (.06, .40))], 255)), .8) * .85))
 
-def lay(out):
-    order = sorted(OUT, key=lambda n: -OUT[n][0].shape[0]); sheet = np.zeros((H, W, 4), np.float32); rect = {}; G = 4; shelves = []; top = 0
+def lay(out, old=None):
+    """old: the folder of a sheet that is in use already. What is on it stays where it is, so that finished rooms need not be built again."""
+    sheet = np.zeros((H, W, 4), np.float32); rect = {}; G = 4; shelves = []; top = 0
+    if old and os.path.exists(os.path.join(old, 'decals.json')):
+        was = json.load(open(os.path.join(old, 'decals.json'))); px = np.asarray(Image.open(os.path.join(old, 'decals.png')).convert('RGBA'), np.float32) / 255; assert was['size'] == [W, H]
+        for n, (x, y, w, h, glow) in was['rects'].items(): sheet[y:y + h, x:x + w] = px[y:y + h, x:x + w]; rect[n] = [x, y, w, h, glow]; top = max(top, y + h + G)
+    order = sorted((n for n in OUT if n not in rect), key=lambda n: -OUT[n][0].shape[0])
     for n in order:
         a, glow = OUT[n]; h, w = a.shape[:2]
         for sh in shelves:
@@ -160,4 +166,4 @@ def lay(out):
         y, x = sh[0], sh[2]; sheet[y:y + h, x:x + w] = a; rect[n] = [x, y, w, h, glow]; sh[2] += w + G
     al = sheet[..., 3]; i = nd.distance_transform_edt(al < .02, return_distances=False, return_indices=True); sheet[..., :3] = sheet[..., :3][i[0], i[1]]      # colour goes on under what cannot be seen, so that edges stay clean
     im = Image.fromarray(np.uint8(sheet * 255 + .5), 'RGBA'); im.save(os.path.join(out, 'decals.png'), optimize=False); json.dump({'size': [W, H], 'rects': rect}, open(os.path.join(out, 'decals.json'), 'w')); print(len(rect), 'decals, used', round(top / H, 2))
-if __name__ == '__main__': build([json.load(open(f)) for f in sys.argv[2:]]); lay(sys.argv[1])
+if __name__ == '__main__': build([json.load(open(f)) for f in sys.argv[2:]]); lay(sys.argv[1], os.environ.get('KEEP'))

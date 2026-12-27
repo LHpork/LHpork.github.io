@@ -17,6 +17,9 @@ namespace Outbreak.Simulation
         /// <summary>For players without a service that finds them: the lobby starts when everyone is ready, or when the host says so.</summary>
         public float countdownTime = 6; public int minPlayers = 1; public Action<MatchReport> onFinished; /// <summary>Accounts that the host does not want to meet.</summary>
         public Func<string, bool> unwanted; public string roomCode = "";
+        /// <summary>A match has been set up and is about to begin: whoever plays alone lays the story over it here.</summary>
+        public Action<Match> prepare; /// <summary>Time stands still. Only for somebody who is alone.</summary>
+        public bool paused; bool Still => paused && Match != null && Match.solo != null && Humans <= 1;
 
         public HostSession(MatchRules rules = null, bool isPublic = false) { lobby.rules = rules ?? new MatchRules(); lobby.isPublic = isPublic; }
         public void Listen(ITransport t) => transports.Add(t);
@@ -31,7 +34,7 @@ namespace Outbreak.Simulation
         {
             Now += dt; for (int t = 0; t < transports.Count; t++) { int k = t; transports[t].Poll((id, d, n) => Packet(k, id, d, n)); }
             gone.Clear(); foreach (Peer p in peers.Values) { if (Now - p.channel.LastHeard > (p.seat < 0 ? 4 : Protocol.Silence)) gone.Add(p.key); p.allowance = Math.Min(60, p.allowance + dt * 60); p.talk = Math.Min(20, p.talk + dt * 55); } foreach (int k in gone) Lose(peers[k]);
-            StepLobby(dt); if (Match != null) StepMatch(dt); else if ((idleIn -= dt) <= 0) { idleIn = Math.Max(0, idleIn + 1 / 20f); IdlePoses(); } if (lobbyChanged && (lobbyIn -= dt) <= 0) { lobbyChanged = false; lobbyIn = 0.1f; byte[] m = Protocol.Pack(Msg.Lobby, lobby.Io); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(m); }
+            StepLobby(dt); if (Match != null) { if (!Still) StepMatch(dt); } else if ((idleIn -= dt) <= 0) { idleIn = Math.Max(0, idleIn + 1 / 20f); IdlePoses(); } if (lobbyChanged && (lobbyIn -= dt) <= 0) { lobbyChanged = false; lobbyIn = 0.1f; byte[] m = Protocol.Pack(Msg.Lobby, lobby.Io); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(m); }
             foreach (Peer p in peers.Values) p.channel.Flush(Now, p.seat >= 0);
         }
 
@@ -49,7 +52,7 @@ namespace Outbreak.Simulation
             forced = false; MatchRules rules = Chosen(); uint seed = rng.Next(); Match = new Match(rules, balance, seed); var ids = new List<string>(); foreach (Seat s in lobby.seats) { spectates[s.index] = false; if (s.taken && s.connected) { s.waiting = false; Match.Join(s.index, s.name, false, s.look, s.lookHead, s.lookBack); ids.Add(s.account); lobby.queue.Decline(s.account, s.declines); } }
             int bots = 0; if (rules.fillWithBots) for (int i = 0; i < MatchState.Players && ids.Count + bots < rules.fill; i++) if (!Match.Actors[i].used) { Match.Join(i, BotNames[(i + (int)(seed % 7)) % BotNames.Length], true, rng.Next()); bots++; }
             var alphas = new List<int>(); foreach (string id in lobby.queue.Pick(AlphaQueue.Line(ids, bots, rules.alphas), rules.alphas, seed)) if (id.StartsWith("bot ")) { int at = (int)(seed / 7 % MatchState.Players); for (int k = 0; k < MatchState.Players; k++) { int i = (at + k) % MatchState.Players; if (Match.Actors[i].used && Match.Actors[i].bot && !alphas.Contains(i)) { alphas.Add(i); break; } } } else foreach (Seat s in lobby.seats) if (s.taken && s.connected && s.account == id && Match.Actors[s.index].used && alphas.Count < rules.alphas) { alphas.Add(s.index); break; }
-            for (int i = 0; i < MatchState.Players && alphas.Count < rules.alphas; i++) if (Match.Actors[i].used && !alphas.Contains(i)) alphas.Add(i); Match.Begin(alphas); if (ids.Count == 0) { Match = null; return; } lobby.phase = LobbyPhase.Playing; lobby.matches++; foreach (Seat s in lobby.seats) { s.ready = false; s.vote = -1; s.waits = lobby.queue.Of(s.account).wait; } lobbyChanged = true; Fresh(); byte[] start = StartMessage(); foreach (Peer p in peers.Values) if (p.seat >= 0) { Forget(p); p.channel.Queue(start); }
+            for (int i = 0; i < MatchState.Players && alphas.Count < rules.alphas; i++) if (Match.Actors[i].used && !alphas.Contains(i)) alphas.Add(i); prepare?.Invoke(Match); Match.Begin(alphas); if (ids.Count == 0) { Match = null; return; } lobby.phase = LobbyPhase.Playing; lobby.matches++; foreach (Seat s in lobby.seats) { s.ready = false; s.vote = -1; s.waits = lobby.queue.Of(s.account).wait; } lobbyChanged = true; Fresh(); byte[] start = StartMessage(); foreach (Peer p in peers.Values) if (p.seat >= 0) { Forget(p); p.channel.Queue(start); }
         }
         static readonly string[] BotNames = { "ASH", "BIRCH", "CLAY", "DUNE", "EMBER", "FLINT", "GROVE", "HOLLOW", "IRIS", "JUNIPER", "KELP" };
         byte[] StartMessage() => Protocol.Pack(Msg.Start, w => { Match.rules.Io(w); uint s = Match.state.seed; w.UInt(ref s); float t = Match.time; w.Float(ref t); });
@@ -157,7 +160,7 @@ namespace Outbreak.Simulation
         void Hello(Peer p, Wire w)
         {
             ushort version = 0; string code = ""; var id = new Identity(); w.UShort(ref version); w.Text(ref code, 16); id.Io(w); if (w.Bad) return; void No(Refusal r) { byte b = (byte)r; p.channel.Queue(Protocol.Pack(Msg.Refused, x => x.Byte(ref b))); }
-            if (version != Protocol.Version) { No(Refusal.Version); return; } if (roomCode != "" && !string.Equals(code, roomCode, StringComparison.OrdinalIgnoreCase)) { No(Refusal.WrongRoom); return; } if (banned.Contains(id.account)) { No(Refusal.Kicked); return; } if (unwanted != null && p.seat < 0 && unwanted(id.account)) { No(Refusal.Full); return; } if (p.seat >= 0) { Welcome(p); return; } long proof = Protocol.Proof(id.token);
+            if (version != Protocol.Version) { No(Refusal.Version); return; } if (roomCode != "" && !string.Equals(code, roomCode, StringComparison.OrdinalIgnoreCase)) { No(Refusal.WrongRoom); return; } if (banned.Contains(id.account)) { No(Refusal.Kicked); return; } if (p.seat < 0 && (unwanted != null && unwanted(id.account) || Match?.solo != null)) { No(Refusal.Full); return; } if (p.seat >= 0) { Welcome(p); return; } long proof = Protocol.Proof(id.token);
             Seat seat = null; bool back = false; foreach (Seat s in lobby.seats) if (s.taken && s.proof != 0 && s.proof == proof) { seat = s; back = true; break; }
             if (seat == null) { bool host = transports[p.transport].AddressOf(p.id)?.StartsWith("mem:") == true; foreach (Seat s in lobby.seats) if (!s.taken && !(Match != null && Match.Actors[s.index].used && !Match.Actors[s.index].bot)) { seat = s; break; } if (seat == null) { No(Refusal.Full); return; } seat.taken = true; seat.proof = proof; seat.account = string.IsNullOrEmpty(id.account) ? "guest-" + proof.ToString("x") : id.account; seat.host = host && Host() == null; seat.waiting = Match != null; seat.waits = lobby.queue.Of(seat.account).wait; }
             foreach (Peer o in peers.Values) if (o != p && o.seat == seat.index) { o.seat = -1; o.channel.LastHeard = -99; }

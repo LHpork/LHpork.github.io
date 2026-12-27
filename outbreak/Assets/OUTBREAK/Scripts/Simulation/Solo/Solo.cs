@@ -115,7 +115,7 @@ namespace Outbreak.Simulation
         public bool Stow(int hand) { int i = me.Item(hand); if (i < 0 || belt.Count >= Pockets) return false; Item it = S.items[i]; if (!Pocketable(it.kind) || it.active) return false; belt.Add((it.kind, it.charge)); Vanish(it); return true; }
         /// <summary>Takes something from the belt into a hand.</summary>
         public bool Draw(int hand, int place) { if (place < 0 || place >= belt.Count || me.Item(hand) >= 0) return false; (ItemKind k, byte c) = belt[place]; if (!Give(hand, k, c)) return false; belt.RemoveAt(place); return true; }
-        protected bool Give(int hand, ItemKind k, byte charge) { Item it = m.Spawn(k, me.pose.Hand(hand), 0, charge); if (it == null) return false; it.where = ItemWhere.Held; it.holder = me.index; it.hand = hand; it.asleep = false; it.beat = m.time + 9999; me.Hold(hand, it.index); return true; }
+        public bool Give(int hand, ItemKind k, byte charge) { Item it = m.Spawn(k, me.pose.Hand(hand), 0, charge); if (it == null) return false; it.where = ItemWhere.Held; it.holder = me.index; it.hand = hand; it.asleep = false; it.beat = m.time + 9999; me.Hold(hand, it.index); return true; }
         protected void Vanish(Item it) { if (it.holder >= 0) m.Actors[it.holder].Hold(it.hand, -1); it.where = ItemWhere.Gone; it.kind = ItemKind.None; it.holder = -1; it.active = false; it.charge = 0; }
         /// <summary>Makes something out of what was gathered. "" = done, or why not.</summary>
         public string Make(Recipe r)
@@ -128,7 +128,7 @@ namespace Outbreak.Simulation
         /// <summary>A hand closes on something that is not carried but kept. Returns true if that was all.</summary>
         public virtual bool Pick(Actor a, Item it)
         {
-            if (a != me) return false; if (Recipe.IsMaterial(it.kind)) { Material w = Recipe.Of(it.kind); int n = 1 + save.Rank(Skill.Scanner); save.materials[(int)w] = Math.Min(99, save.materials[(int)w] + n); News("+" + n + " " + Recipe.NameOf(w), "cell"); m.Say(EventKind.ItemTaken, a.index, it.index, it.position); Took(it); Vanish(it); return true; }
+            if (a != me) return false; if (Recipe.IsMaterial(it.kind)) { Matter w = Recipe.Of(it.kind); int n = 1 + save.Rank(Skill.Scanner); save.materials[(int)w] = Math.Min(99, save.materials[(int)w] + n); News("+" + n + " " + Recipe.NameOf(w), "cell"); m.Say(EventKind.ItemTaken, a.index, it.index, it.position); Took(it); Vanish(it); return true; }
             if (it.kind == ItemKind.Note || it.kind == ItemKind.Recorder || it.kind == ItemKind.Specimen || it.kind == ItemKind.Design || it.kind == ItemKind.Keepsake) { Read(it.charge, it.position); Took(it); if (it.kind != ItemKind.Note && it.kind != ItemKind.Recorder) Vanish(it); return true; } return false;
         }
         protected virtual void Took(Item it) { }
@@ -188,9 +188,22 @@ namespace Outbreak.Simulation
         /// <summary>A hand on a screen, for so many seconds.</summary>
         protected bool Touch(string terminal, float seconds, float dt)
         {
-            if (Done(terminal)) return true; int i = Dev(terminal); DeviceDef d = level.devices[i]; if (holding != terminal) { holding = terminal; held = 0; } hold = seconds; bool on = false; for (int h = 0; h < 2; h++) { Vec3 p = me.pose.Hand(h) - d.position; Vec3 q = Quat.FromYaw(-d.yaw) * p; if (Math.Abs(q.x) < d.half.x + 0.18f && Math.Abs(q.y) < d.half.y + 0.2f && Math.Abs(q.z) < 0.42f) on = true; }
+            if (Done(terminal)) return true; if (save.Rank(Skill.Hacker) > 0) seconds *= 0.5f; int i = Dev(terminal); DeviceDef d = level.devices[i]; if (holding != terminal) { holding = terminal; held = 0; } hold = seconds; bool on = false; for (int h = 0; h < 2; h++) { Vec3 p = me.pose.Hand(h) - d.position; Vec3 q = Quat.FromYaw(-d.yaw) * p; if (Math.Abs(q.x) < d.half.x + 0.18f && Math.Abs(q.y) < d.half.y + 0.2f && Math.Abs(q.z) < 0.42f) on = true; }
             float was = held; held = on ? held + dt : Math.Max(0, held - dt * 2); if (on && (int)(was * 4) != (int)(held * 4)) Sound("key", d.position, 0.6f, 12, 0.9f + held * 0.2f); if (held < seconds) return false; held = 0; holding = null; S.devices[i].Set(DeviceFlags.Done, true); Sound("device_ok", d.position); return true;
         }
+        /// <summary>0..1: how long a hand has been on that screen.</summary>
+        public float Touched(string terminal) => holding == terminal && !Done(terminal) ? Mathx.Clamp01(held / hold) : 0;
+
+        // ---- what somebody who has learned to look gets told
+
+        /// <summary>The nearest hunter that comes closer, if the player has learned to feel it.</summary>
+        public Actor Behind() { if (save.Rank(Skill.Awareness) == 0) return null; Actor best = null; float d = 15; foreach (HunterBrain h in Hunters) { if (h.passive) continue; float x = Vec3.Distance(h.Body.pose.head, me.pose.head); if (x < d && (x < 5 || Vec3.Dot(h.Body.pose.velocity, (me.pose.head - h.Body.pose.head).Normalized) > 0.4f)) { d = x; best = h.Body; } } return best; }
+        /// <summary>How many supplies lie within a few rooms.</summary>
+        public int Supplies(float range = 16) { int n = 0; foreach (Item i in S.items) if (i.where == ItemWhere.World && (Recipe.IsMaterial(i.kind) || i.kind >= ItemKind.Decoy && i.kind <= ItemKind.Medkit) && !i.active && Vec3.Distance(i.position, me.pose.head) < range) n++; return n; }
+        /// <summary>A room that is on no plan, and that nobody has been in yet: how far it is to its middle. 99 = none.</summary>
+        public float HiddenNear() { if (secret < 0) return 99; Box b = level.rooms[secret].box; Vec3 p = me.pose.head; return Vec3.Distance(p, new Vec3(Mathx.Clamp(p.x, b.min.x, b.max.x), Mathx.Clamp(p.y, b.min.y, b.max.y), Mathx.Clamp(p.z, b.min.z, b.max.z))); }
+        protected int secret = -1;
+
         public int Dev(string name) { DeviceDef d = level.Device(name); if (d == null) throw new ArgumentException(level.id + " has no " + name); return d.id; }
         public DeviceNow Now(string name) => S.devices[Dev(name)]; public Vec3 At(string name) => level.devices[Dev(name)].position; public bool Done(string name) => Now(name).Has(DeviceFlags.Done); public float Value(string name) => Now(name).value;
         public Vec3 Mid(string room, float up = 1) { Box b = level.Find(room).box; return b.Center.WithY(b.min.y + up); } public bool In(params string[] rooms) { Room r = level.RoomAt(me.pose.head); if (r == null) return false; foreach (string n in rooms) if (r.name == n) return true; return false; } public bool Near(Vec3 p, float d) => Vec3.Distance(me.pose.head, p) < d;
@@ -216,6 +229,8 @@ namespace Outbreak.Simulation
         public void Power(Zone z, bool on) { bool was = S.Powered(z); S.Power(z, on); if (was != on) m.Say(on ? EventKind.PowerBack : EventKind.PowerOut, -1, (int)z, Vec3.Zero, on ? 0 : 1); }
         /// <summary>The machines that belong to what is to be done now: they glow, and the wrist points to them.</summary>
         protected void Want(params string[] names) { TaskNow t = S.tasks[0]; ushort R(int i) => i < names.Length ? (ushort)Dev(names[i]) : (ushort)0xFFFF; t.d0 = R(0); t.d1 = R(1); t.d2 = R(2); wanted.Clear(); foreach (string s in names) wanted.Add(Dev(s)); }
+        /// <summary>Whether this machine is part of what is to be done now.</summary>
+        public bool Calls(int device) => wanted.Contains(device) && !dead.Contains(device);
         readonly HashSet<int> wanted = new HashSet<int>(); /// <summary>Whether a socket or a reader takes what it is offered.</summary>
         public virtual bool Wants(int device) { if (dead.Contains(device)) return false; if (wanted.Contains(device)) return true; int g = level.devices[device].group; if (g >= 0) foreach (int w in wanted) if (level.devices[w].group == g) return true; return level.devices[device].kind == DeviceKind.CardReader || extra.Contains(device); }
         protected readonly HashSet<int> extra = new HashSet<int>(); /// <summary>Machines without power.</summary>

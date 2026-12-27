@@ -20,7 +20,8 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed class Game : IDisposable
     {
-        public readonly GameFiles files; public Settings settings; public Profile profile; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
+        public readonly GameFiles files; public Settings settings; public Profile profile; /// <summary>What somebody has done alone. A file of its own, that never goes anywhere.</summary>
+        public readonly SoloSave alone; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
         public Stage stage; public IOnline online = new NoOnline();
         public GameSession session { get; private set; } public ClientSession Client => session?.Client; public int Seat => Client?.Seat ?? -1; public LobbyState Lobby => Client?.Lobby;
         /// <summary>What is true where the player stands: the match, or the holding area at rest.</summary>
@@ -33,7 +34,7 @@ namespace Outbreak.Simulation
 
         public Game(GameFiles files, Balance balance = null, IOnline online = null)
         {
-            this.files = files; this.balance = balance ?? new Balance(); if (online != null) this.online = online; settings = SaveFile.Read(PathOf("settings.sav"), () => new Settings(), x => x.Io); profile = SaveFile.Read(PathOf("profile.sav"), () => new Profile(), x => x.Io);
+            this.files = files; this.balance = balance ?? new Balance(); if (online != null) this.online = online; settings = SaveFile.Read(PathOf("settings.sav"), () => new Settings(), x => x.Io); profile = SaveFile.Read(PathOf("profile.sav"), () => new Profile(), x => x.Io); alone = SaveFile.Read(PathOf(Descent), () => new SoloSave(), x => x.Io);
             if (profile.token == 0) { profile.token = Protocol.NewToken(); ushort number = (ushort)(new Rng((uint)profile.token).Next() % 1000); profile.name = "SUBJECT " + number.ToString("000"); profile.outfit.number = number; profile.outfit.suit = (byte)(number % 4); SaveSoon(0); }
             sound = new SoundDirector(files.bank, settings, (uint)profile.token); cast = new Cast(files.bones); body = new PlayerBody(settings, this.balance) { send = c => { if (live != null) Client.Send(c); }, moved = e => { sound.Moved(e); particles.Moved(e); } }; body.Pressed += name => { if (name == "ready") ToggleReady(); };
             idle.Fit(Levels.Get("lobby").devices.Count); screens = new Screens(this); this.online.Invited += (who, code) => { if (settings.allowInvites && !InMatch) screens.Invite(who, code); }; OpenOwn(new MatchRules(), false); Go("lobby", idle);
@@ -48,14 +49,14 @@ namespace Outbreak.Simulation
         public void Changed() { settings.Clean(); if (Client != null) { Identity a = Me_(), b = Client.me; if (a.name != b.name || a.look != b.look || a.lookHead != b.lookHead || a.lookBack != b.lookBack || a.level != b.level || a.declines != b.declines || a.voiceOff != b.voiceOff) { b.name = a.name; b.look = a.look; b.lookHead = a.lookHead; b.lookBack = a.lookBack; b.level = a.level; b.declines = a.declines; b.voiceOff = a.voiceOff; Client.ProfileChanged(); } } SaveSoon(1.5f); }
         void SaveSoon(float s) => saveIn = saveIn < 0 ? s : Math.Min(saveIn, s);
         public bool SaveFailed { get; private set; }
-        public void Save() { saveIn = -1; if (files.folder == "") return; SaveFailed = !(SaveFile.Write(PathOf("profile.sav"), profile.Io) & SaveFile.Write(PathOf("settings.sav"), settings.Io)); if (online.Ready) online.Save("profile", SaveFile.Seal(profile.Io)); }
+        public void Save() { saveIn = -1; if (files.folder == "") return; bool all = SaveFile.Write(PathOf("profile.sav"), profile.Io) & SaveFile.Write(PathOf("settings.sav"), settings.Io); if (descended) { bool kept = SaveFile.Write(PathOf(Descent), alone.Io); descended = !kept; all &= kept; } SaveFailed = !all; if (online.Ready) online.Save("profile", SaveFile.Seal(profile.Io)); }
 
         // ---- lobbies
 
         /// <summary>What went wrong or right just now, for the screens to say.</summary>
         public string Notice { get; private set; } = ""; public float NoticeLeft { get; private set; } public bool NoticeBad { get; private set; } public void Tell(string text, bool bad = false) { Notice = text; NoticeLeft = Math.Max(5, text.Length * 0.07f); NoticeBad = bad; if (bad) sound?.Flat("ui_no", 0.6f, 1, 0, Bus.Interface); }
         /// <summary>What the player is waiting for: "" = nothing.</summary>
-        public string Waiting => pending != null ? "Connecting…" : opening ? "Opening the lobby…" : seekFor >= 0 ? "Looking for a lobby…" : Coming ? (coming == "training" ? "Bringing the training here… " : "Bringing the facility here… ") + (int)(Fetched(coming) * 100) + " %" : "";
+        public string Waiting => pending != null ? "Connecting…" : opening ? "Opening the lobby…" : seekFor >= 0 ? "Looking for a lobby…" : Coming ? (coming == "training" ? "Bringing the training here… " : "Bringing the place here… ") + (int)(Arrived * 100) + " %" : "";
         GameSession pending; bool opening; float seekFor = -1; GameMode? seekMode; int seekStep; Finder finder; float findIn; public IReadOnlyList<RoomInfo> Rooms => finder != null ? (IReadOnlyList<RoomInfo>)finder.rooms : new RoomInfo[0]; public string Address { get; private set; } = "";
         public bool IsHost => session != null && session.IsHost; public bool Alone => Lobby == null || Lobby.Count <= 1; public bool Reachable { get; private set; } /// <summary>A line through the online service is open: friends far away can come in.</summary>
         public bool Shared { get; private set; } readonly List<IDisposable> old = new List<IDisposable>();
@@ -65,11 +66,11 @@ namespace Outbreak.Simulation
         {
             Drop(); ITransport line = null; try { if (files.network) line = openLine?.Invoke(); } catch (SocketException) { } Reachable = line != null; if (Reachable && line is UdpTransport u) Address = UdpTransport.LocalAddress() + ":" + u.Port; session = GameSession.Open(line, Me_(), rules, isPublic, Protocol.NewCode(), balance); Hosts(session.Host); session.onTookOver = Hosts; Hook();
         }
-        void Hosts(HostSession h) { h.unwanted = a => profile.blocked.ContainsKey(a); h.onFinished = r => Note(h, r); }
+        void Hosts(HostSession h) { h.prepare = Lay; h.unwanted = a => profile.blocked.ContainsKey(a); h.onFinished = r => Note(h, r); }
         /// <summary>One line for every match hosted on this device, to balance the game by. It names nobody and goes nowhere: matches.tsv lies beside the career.</summary>
         void Note(HostSession h, MatchReport r)
         {
-            if (files.folder == "") return; string p = PathOf("matches.tsv"); string N(float x) => x.ToString("0", CultureInfo.InvariantCulture); try
+            if (files.folder == "" || h.lobby.rules.Solo) return; string p = PathOf("matches.tsv"); string N(float x) => x.ToString("0", CultureInfo.InvariantCulture); try
             {
                 var f = new FileInfo(p); if (f.Exists && f.Length > 1 << 20) return; if (!f.Exists) File.WriteAllText(p, "day\tmode\tpeople\tseconds\tfirst infection\textraction\tsurvivors\tescaped\tinfections\trescues\tdowns\tlost connections\ttasks\tstalker/howler/brute/spore\tused\tevents\n");
                 File.AppendAllText(p, string.Join("\t", utc().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), h.lobby.rules.mode, h.Humans, N(r.length), N(r.firstInfection), N(r.extractionAt), r.survivors, r.escaped, r.infections, r.rescues, r.downs, r.disconnects, string.Join(" ", r.tasks.Select(t => t.kind + "@" + N(t.at))), string.Join("/", r.classes.Skip(1)), string.Join(", ", r.used.Select(u => u.Key + " " + u.Value)), string.Join(" ", r.eventsRun)) + "\n");
@@ -87,7 +88,7 @@ namespace Outbreak.Simulation
 
         /// <summary>Walks into the best open lobby there is. If there is none, this one is opened, so that the next who looks finds it.</summary>
         public void QuickPlay(GameMode? mode) { coming = ""; if (Waiting != "" || InMatch) return; seekFor = 0; seekMode = mode; seekStep = 0; }
-        public void StopLooking() { coming = ""; seekFor = -1; if (pending != null) { pending.Dispose(); pending = null; } }
+        public void StopLooking() { coming = ""; wish = null; seekFor = -1; if (pending != null) { pending.Dispose(); pending = null; } }
         void Seek(float dt)
         {
             if (seekFor < 0 || pending != null || opening) return; seekFor += dt; if (seekStep == 0) { seekStep = 1; if (online.Ready) { opening = true; online.Quick(seekMode, r => { opening = false; if (seekFor < 0) { r?.line?.Dispose(); return; } if (r != null && !r.Failed) { seekFor = -1; Enter(GameSession.Join(r.line, r.peer, r.code, Me_(), balance)); } }); return; } }
@@ -117,17 +118,66 @@ namespace Outbreak.Simulation
         /// <summary>How much of a place has arrived on this device, from 0 to 1. A browser has to fetch it first; everywhere else it is there.</summary>
         public float Fetched(string level) => fetched.TryGetValue(level, out float part) ? part : 1; public readonly Dictionary<string, float> fetched = new Dictionary<string, float>();
         /// <summary>Somebody wants to begin, but the place has not arrived yet. They wait where there is light, and it begins by itself.</summary>
-        public bool Coming => coming != ""; string coming = ""; bool comingAll;
-        bool Holds(string level, bool all) { if (Fetched(level) >= 1) return false; coming = level; comingAll = all; return true; }
-        void Come() { if (coming == "") return; if (InMatch || Lobby == null) { coming = ""; return; } if (Fetched(coming) < 1) return; coming = ""; if (comingAll) Begin(); else if (Mine != null && !Mine.ready) ToggleReady(); }
+        public bool Coming => coming != ""; public string Going => coming; string coming = ""; bool comingAll;
+        /// <summary>In a browser: how much of the game is kept on this device, 1 = it starts without a network. Below 0 everywhere else, where that goes without saying.</summary>
+        public float stored = -1;
+        /// <summary>How much of what is waited for is there. Whoever goes down alone also needs the two large bodies.</summary>
+        public float Arrived => wish != null ? Math.Min(Fetched(coming), Fetched("bodies")) : Fetched(coming);
+        /// <summary>The place that is wanted now, or that somebody alone will most likely want next. "" if there is none. A browser fetches it ahead of time.</summary>
+        public string Ahead { get { if (coming != "") return coming; Solo s = Run; if (s is Story y && y.Result == Outcome.Won) return y.info.index + 1 < SoloSave.Missions ? MissionInfo.Of(y.info.index + 1).level : ""; if (alone.contract != null && (s == null ? !InMatch : s is Expedition && s.Result == Outcome.Won)) return alone.contract.Where.level; return InMatch ? "" : MissionInfo.Of(alone.going?.mission ?? Math.Min(alone.Reached, SoloSave.Missions - 1)).level; } }
+        bool Holds(string level, bool all, bool one = false) { if (Fetched(level) >= 1 && (!one || Fetched("bodies") >= 1)) return false; coming = level; comingAll = all; return true; }
+        void Come() { if (coming == "") return; if (InMatch && wish == null || Lobby == null) { coming = ""; return; } if (Arrived < 1) return; coming = ""; if (wish != null) { SoloPlan p = wish; wish = null; if (CanDescend) Start(p); return; } if (comingAll) Begin(); else if (Mine != null && !Mine.ready) ToggleReady(); }
 
         public void ToggleReady() { Seat s = Mine; if (s == null || InMatch) return; if (Coming) { coming = ""; sound.Flat("ui_slide", 0.7f, 1, 0, Bus.Interface); return; } if (!s.ready && Holds(Lobby.rules.level, false)) { sound.Flat("ui_ok", 0.7f, 1, 0, Bus.Interface); return; } Client.SetReady(!s.ready); sound.Flat(s.ready ? "ui_slide" : "ui_ok", 0.7f, 1, 0, Bus.Interface); } public Seat Mine => Lobby != null && Seat >= 0 ? Lobby.seats[Seat] : null;
         /// <summary>The host may begin at once; bots take the places that are empty.</summary>
         public void Begin() => Begin(Lobby?.rules.level); void Begin(string level) { if (IsHost && !InMatch && !Holds(level, true)) Client.StartNow(); }
-        public void Solo(GameMode mode) { if (!IsHost || InMatch) return; MatchRules r = MatchRules.For(mode); Rules(r); session.Host.Open(false); Begin(r.level); }
+        public void Solo(GameMode mode) { if (!IsHost || InMatch || mode >= GameMode.Story) return; MatchRules r = MatchRules.For(mode); Rules(r); session.Host.Open(false); Begin(r.level); }
         public void Rules(MatchRules r) { if (IsHost && !InMatch) { r.Clean(); Client.SetRules(r); } }
         MatchRules before; public bool CanTrain => IsHost && Alone && !InMatch;
         public void Train() { if (!CanTrain) { Tell("Training is for one. Leave this lobby first.", true); return; } before = Lobby.rules.mode == GameMode.Training ? new MatchRules() : Lobby.rules; session.Host.Open(false); MatchRules r = MatchRules.For(GameMode.Training); Rules(r); Begin(r.level); }
+
+        // ---- alone
+
+        const string Descent = "descent.sav"; bool descended; SoloPlan plan, wish; float standsStill;
+        /// <summary>The run of somebody who plays alone, or null.</summary>
+        public Solo Run => live != null && session?.Host?.Match is Match m && m.state.seed == live.seed ? m.solo : null;
+        /// <summary>Playing alone needs no network and nobody else: only a lobby with nobody else in it.</summary>
+        public bool CanDescend => IsHost && Alone && (!InMatch || Run != null);
+        /// <summary>Something in the career of one who plays alone has changed.</summary>
+        public void Kept(float within = 0.5f) { descended = true; SaveSoon(within); }
+        void Lay(Match m) { if (m.rules.Solo && plan != null) plan.Attach(m); }
+        /// <summary>Goes down. From the holding area, or from the end of one run straight into the next.</summary>
+        public void Descend(SoloPlan p)
+        {
+            if (!CanDescend) { Tell("This is for one. Leave this lobby first.", true); return; } p.save = alone; if (p.seed <= 1) p.seed = (uint)Protocol.NewToken() | 2; alone.difficulty = (byte)p.difficulty; Kept(); if (Holds(p.level, true, true)) { wish = p; sound.Flat("ui_ok", 0.7f, 1, 0, Bus.Interface); return; } Start(p);
+        }
+        void Start(SoloPlan p)
+        {
+            if (before == null && !Lobby.rules.Solo) before = Lobby.rules; if (Shared) Close(); plan = p; HostSession h = session.Host; h.Open(false); MatchRules r = MatchRules.For(p.mode); r.level = p.level; h.lobby.rules = r; h.paused = false; standsStill = 0; h.StartMatch();
+        }
+        /// <summary>Back up: from the results, or in the middle of it.</summary>
+        public void Ascend() { Solo s = Run; if (s == null) return; if (live.phase != MatchPhase.Results) { s.Leave(); s.m.FinishSolo(); } Kept(0); session.Host.paused = false; rising = true; }
+        public bool Rising => rising; bool rising;
+
+        public void Go(int mission, Difficulty d, bool plus, bool fresh)
+        {
+            Checkpoint c = alone.going; if (!fresh && c != null && c.mission == mission) { d = (Difficulty)c.difficulty; plus = c.plus; } else { c = null; alone.going = null; } Descend(new SoloPlan { mode = GameMode.Story, mission = mission, level = MissionInfo.Of(mission).level, difficulty = d, plus = plus, from = c });
+        }
+        public void Go(Contract c) { alone.contract = c; Descend(new SoloPlan { mode = GameMode.Expedition, contract = c, level = c.Where.level, difficulty = (Difficulty)c.difficulty, seed = c.seed + c.depth }); }
+        public void Go(int arena, Difficulty d) => Descend(new SoloPlan { mode = GameMode.LastStand, arena = arena, level = Arena.All[arena].level, difficulty = d });
+        /// <summary>Comes up with what has been found.</summary>
+        public void Extract() { Contract c = alone.contract; if (c == null || c.finished == 0) return; c.Bank(alone, 1); alone.Count(SoloStat.Extractions); alone.contract = null; Kept(0); }
+        /// <summary>The same thing once more: a mission from the last place that was written down, an arena from the first wave.</summary>
+        public void Again(bool fresh) { if (plan == null) return; if (plan.mode == GameMode.LastStand) Go(plan.arena, plan.difficulty); else if (plan.mode == GameMode.Story) Go(plan.mission, plan.difficulty, plan.plus, fresh); }
+
+        /// <summary>What a run wants to be said, heard, shown and written down. While something is decided on a screen, it stands still.</summary>
+        void Attend(float dt)
+        {
+            Solo s = Run; sound.solo = s; body.solo = s; HostSession h = session.Host; if (h == null) return; if (s == null) { h.paused = false; body.still = false; sound.paused = false; rising = false; return; }
+            standsStill += dt; bool over = live.phase == MatchPhase.Results; if (over) { if (!descended && s.wantsSave) { s.wantsSave = false; Kept(0); } if (rising) h.SkipResults(); } h.paused = !rising && standsStill > 0.4f && (loading || over || screens.Paused); body.still = h.paused; sound.paused = h.paused; if (h.paused && !over || loading) return;
+            while (s.speeches.Count > 0) sound.Tell(s.speeches.Dequeue()); while (s.cues.Count > 0) { Cue c = s.cues.Dequeue(); sound.Play(c.sound, c.at, c.loud, c.range, c.pitch, c.delay); } while (s.news.Count > 0) { (string text, string icon) = s.news.Dequeue(); screens.News(text, icon); }
+            if (s.wantsSave) { s.wantsSave = false; Kept(0.2f); } if (s.Reading != null && s.ReadFor > 0) { s.ReadFor -= dt; if (s.director.Dread >= Dread.Threat) s.ReadFor = 0; }
+        }
 
         // ---- others
 
@@ -179,7 +229,7 @@ namespace Outbreak.Simulation
         }
         void Book()
         {
-            booked = true; if (Me == null || !Me.used) return; finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready && online.Keeps) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); }
+            booked = true; if (Me == null || !Me.used) return; if (live.mode >= GameMode.Story) { Kept(0); return; } finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready && online.Keeps) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); }
         }
 
         /// <summary>What happens in the very first moment arrives before the place has been entered.</summary>
@@ -195,7 +245,7 @@ namespace Outbreak.Simulation
         public void Update(float dt, in RigInput rig)
         {
             dt = Mathx.Clamp(dt, 0, 0.1f); time += dt; NoticeLeft = Math.Max(0, NoticeLeft - dt); online.Update(dt); Arrive(dt); if (!InMatch) { Seek(dt); SeekCode(dt); if (finder == null && files.network && (findIn -= dt) <= 0) { findIn = 5; try { finder = openFinder(""); } catch (SocketException) { } } finder?.Update(dt); } else if (finder != null) { finder.Dispose(); finder = null; }
-            if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); Come(); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
+            if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); Come(); Attend(dt); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
             sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
             particles.flashes = settings.reducedFlashes ? 0.25f : 1; particles.Update(me.head, live, dt); screens.Update(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
@@ -211,7 +261,7 @@ namespace Outbreak.Simulation
         static int Index(string name) { LevelDef l = Levels.Get("lobby"); for (int i = 0; i < l.devices.Count; i++) if (l.devices[i].name == name) return i; return 0; }
 
         /// <summary>The headset was taken off or put on. A career is written down before the system may close the game.</summary>
-        public void Pause(bool on) { if (on) Save(); else LookAgain(); }
+        public void Pause(bool on) { if (on) { if (Run != null && live.phase != MatchPhase.Results) screens.Pause(); Save(); } else LookAgain(); }
         /// <summary>Asks the network anew: it may be another one than before.</summary>
         public void LookAgain() { finder?.Dispose(); finder = null; findIn = 0; }
         public void Dispose() { Save(); pending?.Dispose(); finder?.Dispose(); codeFinder?.Dispose(); session?.Dispose(); online.Dispose(); }

@@ -35,7 +35,7 @@ ICON = dict(
 def letters(out):
     glyphs = []; info = []
     for name, file, size in FONTS:
-        f = ImageFont.truetype(os.path.join(HERE, 'fonts', file), size * UP); a, d = f.getmetrics(); info.append(f'f {name} {size} {a / UP:.2f} {(a + d) / UP:.2f}')
+        f = ImageFont.truetype(os.path.join(HERE, 'fonts', file), size * UP); a, d = f.getmetrics(); info.append(f'f {name} {size} {a / UP:.2f} {(a + d) / UP * (1.108 if name == "typed" else 1):.2f}')
         for c in CHARS:
             l, t, r, b = f.getbbox(c); w, h = r - l, b - t; adv = f.getlength(c) / UP
             if w <= 0 or h <= 0: glyphs.append((name, ord(c), None, 0, 0, adv)); continue

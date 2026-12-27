@@ -12,7 +12,7 @@ namespace Outbreak.Simulation
 
         public static LevelDef Build()
         {
-            var b = new LevelBuilder("under", "MAINTENANCE TUNNELS"); const Zone U = Zone.Tunnels, L = Zone.Reactor;
+            var b = new LevelBuilder("under", "MAINTENANCE TUNNELS") { glow = 2.4f }; const Zone U = Zone.Tunnels, L = Zone.Reactor;
             b.Room("STAIR", "FOOT OF THE STAIRS", U, RoomStyle.Industrial, -3, 3, 0, 6, 0, 4.4f, Concrete, Concrete, 0.6f);
             b.Room("WORKS", "WORKSHOP", U, RoomStyle.Industrial, -12, -3.4f, -1, 7, 0, 3.2f, Concrete, Concrete, 0.35f);
             b.Room("MAIN", "MAIN TUNNEL", U, RoomStyle.Tunnel, -3.2f, 3.2f, 6.4f, 36, 0, 3.8f, Wet, Concrete, 0.8f);

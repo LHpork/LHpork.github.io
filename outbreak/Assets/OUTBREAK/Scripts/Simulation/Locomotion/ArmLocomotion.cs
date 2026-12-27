@@ -86,7 +86,8 @@ namespace Outbreak.Simulation
         /// <summary>Makes short arms reach as far as long ones. Kept within fair limits.</summary>
         public float armScale = 1;
         /// <summary>Extra speed from an ability or the environment, multiplies the limits.</summary>
-        public float boost = 1;
+        public float boost = 1; /// <summary>How much harder this body pushes off than others.</summary>
+        public float spring = 1;
         /// <summary>Seconds during which hands and floors do not brake the body, after being thrown or pouncing.</summary>
         public float airborneLock;
         /// <summary>A place where it stood safely a moment ago.</summary>
@@ -304,7 +305,7 @@ namespace Outbreak.Simulation
             HandState lead = hands[0].touching || hands[0].holding ? hands[0] : hands[1]; int leadIndex = lead == hands[0] ? 0 : 1;
             if ((hands[1].touching || hands[1].holding) && hands[1].contactTime < lead.contactTime) { lead = hands[1]; leadIndex = 1; }
             SurfaceInfo info = lead.solid != null ? world.Surface(lead.solid.surface) : world.surfaces[0];
-            float launch = T.launch * Mathx.Lerp(info.launch, Math.Max(1, info.launch), body.sureGrip) * (1 + 0.12f * assist);
+            float launch = T.launch * Mathx.Lerp(info.launch, Math.Max(1, info.launch), body.sureGrip) * (1 + 0.12f * assist) * spring;
             bool wall = lead.touching && Math.Abs(lead.normal.y) < 0.4f;
 
             // Rhythm: a fresh push with the other hand while already fast.

@@ -18,8 +18,10 @@ export class Picture {
     const gl = this.gl; await Promise.all([
       this.#sheets('env_albedo', 16, 1024).then((t) => { this.albedo = t; }), this.#sheets('env_surface', 16, 1024).then((t) => { this.surface = t; }),
       this.#flat('Look/decals.png', true).then((t) => { this.decals = t; }), this.#flat('Look/puffs.png', true).then((t) => { this.puffs = t; }), this.#flat('Look/letters.png', false).then((t) => { this.letters = t; }),
-      each(BODIES, 5, async (n, i) => { const [b, A, B] = await Promise.all([get(`Bodies/${n}.bytes`), this.#flat(`Bodies/${n}_a.png`, true), this.#flat(`Bodies/${n}_b.png`, true)]); this.bodies[i] = { ...mesh(gl, b, true), A, B }; })]);
+      each(BODIES, 5, (n, i) => this.body(n, i))]);
   }
+  /** Fetches a body. Gives back its file. */
+  async body(n, i) { const [b, A, B] = await Promise.all([get(`Bodies/${n}.bytes`), this.#flat(`Bodies/${n}_a.png`, true), this.#flat(`Bodies/${n}_b.png`, true)]); this.bodies[i] = { ...mesh(this.gl, b, true), A, B }; return b; }
   #finish(kind, t, o) { const gl = this.gl; if (o.mips === true) gl.generateMipmap(kind); gl.texParameteri(kind, gl.TEXTURE_MIN_FILTER, o.mips ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR); gl.texParameteri(kind, gl.TEXTURE_MAG_FILTER, gl.LINEAR); const w = o.wrap ? gl.REPEAT : gl.CLAMP_TO_EDGE; gl.texParameteri(kind, gl.TEXTURE_WRAP_S, w); gl.texParameteri(kind, gl.TEXTURE_WRAP_T, w); if (o.mips && this.aniso) gl.texParameterf(kind, this.aniso.TEXTURE_MAX_ANISOTROPY_EXT, o.sharp || 4); gl.bindTexture(kind, null); return t; }
   async #flat(path, mips) { return this.#plain(await picture(path), mips); }
   #plain(im, mips) { const gl = this.gl, t = gl.createTexture(), K = gl.TEXTURE_2D; gl.bindTexture(K, t); gl.texStorage2D(K, mips ? 1 + Math.floor(Math.log2(Math.max(im.width, im.height))) : 1, gl.RGBA8, im.width, im.height); gl.texSubImage2D(K, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, im); im.close(); return this.#finish(K, t, { mips }); }
@@ -99,7 +101,7 @@ export class Picture {
   #far(at, f) { return Math.hypot(f[at + 2] - this.eye[0], f[at + 3] - this.eye[1], f[at + 4] - this.eye[2]); }
   #thing(u, at, f, i, lamp) { const gl = this.gl, k = Math.max(0, i[at + 1]); this.#room(u, k, lamp(k)); gl.uniform3fv(u.uCube, f, at + 15, 18); if (u.uOwn) gl.uniform3fv(u.uOwn, f, at + 12, 3); }
   #body(a, f, i, lamp) {
-    const kind = i[a], b = this.bodies[kind], gl = this.gl; if (!b || !this.#sees(f[a + 3], f[a + 4], f[a + 5], kind === 3 ? 2.6 : 1.9)) return; const u = this.#use('figure'), k = Math.max(0, i[a + 2]); this.#room(u, k, lamp(k)); gl.uniform3fv(u.uCube, f, a + 6, 18); let p = a + 24; for (const n of ['uSuit', 'uTrim', 'uGlow', 'uGloveL', 'uGloveR']) { gl.uniform3fv(u[n], f, p, 3); p += 3; } gl.uniform4fv(u.uFace, f, p, 4); gl.uniform4fv(u.uFace2, f, p + 4, 4); p += 8; for (const n of ['uPulse', 'uInfected', 'uPattern', 'uFlash', 'uSolid']) gl.uniform1f(u[n], f[p++]); gl.uniform4fv(u.uBone, f, p, 480); gl.uniform1f(u.uMask, kind === 0 ? 1 : 0);
+    const kind = i[a], b = this.bodies[kind], gl = this.gl; if (!b || !this.#sees(f[a + 3], f[a + 4], f[a + 5], kind === 6 ? 20 : kind === 3 || kind === 5 ? 2.6 : 1.9)) return; const u = this.#use('figure'), k = Math.max(0, i[a + 2]); this.#room(u, k, lamp(k)); gl.uniform3fv(u.uCube, f, a + 6, 18); let p = a + 24; for (const n of ['uSuit', 'uTrim', 'uGlow', 'uGloveL', 'uGloveR']) { gl.uniform3fv(u[n], f, p, 3); p += 3; } gl.uniform4fv(u.uFace, f, p, 4); gl.uniform4fv(u.uFace2, f, p + 4, 4); p += 8; for (const n of ['uPulse', 'uInfected', 'uPattern', 'uFlash', 'uSolid']) gl.uniform1f(u[n], f[p++]); gl.uniform4fv(u.uBone, f, p, 480); gl.uniform1f(u.uMask, kind === 0 ? 1 : 0);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, b.A); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, b.B); this.#draw(b, i[a + 1] ? b.arms : b.count);
   }
   /** The drawings on the screens that have changed. Has to be done once for every step of the game, whether or not it is drawn. */

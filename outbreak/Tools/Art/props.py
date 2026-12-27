@@ -294,6 +294,64 @@ def bigtank(m):
 def screen_(m): m.box((0, 0, .03), (1.8, 1.05, .06), P['charcoal'], .015, skip='z'); screen(m, (0, 0, .09), 1.6, .9, 'map')
 T['screen'] = T.pop('screen_')
 @prop
+def dish(m):
+    """An aerial that nobody has turned for nine days."""
+    m.box((0, .06, 0), (1.4, .12, 1.4), P['concrete'], .03, skip='y'); m.lathe((0, .12, 0), [(.56, 0), (.56, .10), (.44, .22), (.30, .70), (.24, .86), (1e-3, .88)], P['grey'], 20); bolts(m, [(math.sin(a) * .50, .24, math.cos(a) * .50) for a in np.linspace(0, 2 * pi, 10, endpoint=False)], r=.022); m.cyl((0, .96, 0), .16, 1.5, P['steel'], 14); m.lathe((0, 1.9, 0), [(.19, 0), (.21, .03), (.21, .13), (.19, .16)], P['yellow'], 14); m.box((0, 2.62, -.06), (.34, .5, .30), P['dark'], .03)
+    led(m, (.12, 2.72, .10), 0xFF5030, r=.014, circuit=ALWAYS); m.tube([(.2, .3, .3), (.24, 1.0, .16), (.15, 1.8, .14), (.12, 2.5, .10)], .022, P['hose'], 6)
+    n = 28; c = np.array((0, 3.42, -.02)); prof = [(.10, -.10), (.45, -.075), (.85, .02), (1.24, .19)]
+    for (r0, z0), (r1, z1) in zip(prof, prof[1:]):
+        for i in range(n):
+            a, b = i * 2 * pi / n, (i + 1) * 2 * pi / n; q = [c + (math.cos(t) * r, math.sin(t) * r * .96, z) for t, r, z in ((a, r0, z0), (b, r0, z0), (b, r1, z1), (a, r1, z1))]; k = P['light'].of(1.05 if i % 4 else .78); d = np.array((-math.cos((a + b) / 2) * .3, -math.sin((a + b) / 2) * .3, 1.)); m.quad(*q, k, normal=d); m.quad(*[x - (0, 0, .02) for x in q], P['grey'], normal=-d)
+    m.tube([c + (math.cos(t) * 1.25, math.sin(t) * 1.2, .19) for t in np.linspace(0, 2 * pi, 29)], .022, P['steel'], 6); [m.tube([c + (math.cos(t) * .8, math.sin(t) * .77, .03), c + (0, 0, .24)], .013, P['steel'], 6) for t in (pi / 2, pi * 7 / 6, pi * 11 / 6)]; m.cyl(c + (0, 0, .15), .06, .12, P['charcoal'], 10, (0, 0, 1), .01); m.box(c + (0, 0, -.16), (.5, .16, .10), P['dark'], .02); m.decal((0, .72, .33), .22, .14, 'label:serial', (0, .1, 1))
+@prop
+def table(m):
+    m.box((0, .735, 0), (2.4, .045, .9), P['wood'], .014); m.box((0, .70, 0), (2.2, .03, .7), P['iron'], .004)
+    for x in (-.95, .95): [m.box((x, .36, z), (.05, .70, .05), P['dark'], .008) for z in (-.30, .30)]; m.box((x, .06, 0), (.06, .05, .70), P['dark'], .008); m.box((x, .5, 0), (.03, .04, .56), P['dark'], .004)
+    m.decal((.3, .759, .1), .7, .6, 'stain', (0, 1, 0), (0, 0, 1)); m.lathe((-.62, .757, .1), [(1e-3, 0), (.085, 0), (.105, .012), (.10, .012), (.08, .004), (1e-3, .004)], P['white'], 16); m.lathe((-.36, .757, -.12), [(1e-3, 0), (.033, 0), (.037, .085), (.033, .085), (.031, .01), (1e-3, .01)], P['cyan'], 12); m.box((.62, .762, -.16), (.36, .012, .26), P['amber'].of(.8), .004, yaw=.2)
+@prop
+def bunk(m):
+    for x in (-.44, .44):
+        for z in (-.97, .97): m.box((x, .95, z), (.055, 1.9, .055), P['iron'], .010); m.box((x, 1.905, z), (.065, .02, .065), P['black'], .006)
+    for y, c in ((.35, 'clothblue'), (1.5, 'cloth')):
+        m.box((0, y - .07, 0), (.88, .05, 1.94), P['iron'], .008); m.box((0, y + .02, 0), (.84, .14, 1.90), P['sheet'], .05); m.box((0, y + .11, -.72), (.52, .09, .32), P['sheet'].of(1.1), .042); m.box((.01, y + .085, .22), (.89, .05, 1.34), P[c], .024); m.box((-.03, y + .115, -.40), (.80, .03, .20), P['sheet'], .014)
+    for z in (-.97, .97): [m.tube([(-.44, y, z), (.44, y, z)], .015, P['iron'], 6) for y in (.62, .95, 1.80)]
+    [m.tube([(.455, .50 + i * .30, .52), (.455, .50 + i * .30, .90)], .014, P['steel'], 6) for i in range(4)]; [m.tube([(.455, .35, z), (.455, 1.72, z)], .014, P['steel'], 6) for z in (.52, .90)]; m.decal((.1, .489, .3), .5, .5, 'stain', (0, 1, 0), (0, 0, 1)); m.box((-.41, 1.12, -.55), (.01, .26, .20), P['white'], .002)
+@prop
+def suitcases(m):
+    def case(c, w, h, d, k, yaw=0, strap=True):
+        R = roty(yaw); q = lambda x, y, z: np.asarray(c, float) + R @ np.array((x, y, z)); m.box(c, (w, h, d), P[k], .035, rot=R); [m.box(q(x, 0, 0), (.045, h + .012, d + .012), P['wooddark'] if strap else P['iron'], .008, rot=R) for x in (-w * .3, w * .3)]; [m.box(q(sx * (w / 2 - .02), sy * (h / 2 - .02), sz * (d / 2 - .02)), (.07, .07, .07), P['brass'] if strap else P['iron'], .012, rot=R) for sx in (-1, 1) for sy in (-1, 1) for sz in (-1, 1)]; handle(m, q(-.08, h / 2, 0), q(.08, h / 2, 0), (0, .04, 0), .011, 'black')
+    case((-.45, .26, .02), .56, .50, .20, 'clothred', .12); case((-.38, .20, -.20), .62, .38, .18, 'clothblue', -.05, False); case((.32, .30, 0), .78, .58, .24, 'wooddark', -.06); case((.24, .12, .20), .60, .22, .17, 'green', .02, False); case((.2, .69, -.02), .62, .19, .40, 'cloth', .16)
+    m.box((.56, .23, -.18), (.20, .22, .16), M('fabric', 0x9A7F62), .07); m.box((.56, .37, -.17), (.14, .12, .12), M('fabric', 0x9A7F62), .055); [m.box((.56 + s * .05, .435, -.17), (.045, .045, .03), M('fabric', 0x8A6F54), .014) for s in (-1, 1)]; [m.cyl((.56 + s * .028, .38, -.108), .009, .006, P['black'], 6, (0, 0, 1)) for s in (-1, 1)]
+@prop
+def washer(m):
+    m.box((0, .48, -.01), (.74, .95, .66), P['white'], .025, skip='y'); m.box((0, .88, .322), (.72, .13, .012), P['light'], .004); m.lathe((0, .44, .318), [(.21, 0), (.24, .008), (.24, .030), (.20, .038), (.17, .030)], P['steel'], 22, (0, 0, 1)); m.lathe((0, .44, .325), [(.17, .02), (.13, -.02), (1e-3, -.035)], M('plastic', 0x1C2A2E), 20, (0, 0, 1)); m.box((.225, .44, .35), (.035, .09, .02), P['dark'], .008)
+    [m.cyl((x, .885, .328), .027, .022, P['dark'], 12, (0, 0, 1), .004) for x in (.12, .24)]; m.box((-.17, .885, .330), (.22, .06, .006), P['black'], .002); led(m, (-.24, .885, .335), 0xF0B050); m.box((0, .04, .315), (.70, .07, .012), P['grey'], .003); m.decal((0, .30, .324), .5, .5, 'drips'); m.box((.02, .966, -.02), (.42, .02, .34), P['cloth'], .010, yaw=.2)
+@prop
+def stem(m):
+    """What grows here instead of trees. There is a lamp in every blossom, and nobody planted it."""
+    r = np.random.default_rng(41); bark = 'growthdark'; vines(m, [[(math.cos(a) * .42, .02, math.sin(a) * .42), (math.cos(a + .5) * .17, .6, math.sin(a + .5) * .17), (math.cos(a + 1.3) * .13, 1.6, math.sin(a + 1.3) * .13), (math.cos(a + 2.2) * .12, 2.7, math.sin(a + 2.2) * .12), (math.cos(a + 2.8) * .34, 3.45, math.sin(a + 2.8) * .34), (math.cos(a + 3.0) * .72, 3.60, math.sin(a + 3.0) * .72)] for a in np.linspace(0, 2 * pi, 7, endpoint=False)], .075, bark)
+    blob(m, [((0, .10, 0), .26), ((.24, .05, .1), .17), ((-.2, .05, -.16), .18), ((0, .9, 0), .13), ((.03, 1.7, .02), .11), ((0, 2.5, 0), .12), ((0, 3.3, 0), .20)], 42, 'growth', .075, 0x9A6258)
+    for i in range(9):                                                              # the leaves of the crown
+        a = i * 2 * pi / 9 + r.uniform(-.1, .1); d, u = np.array((math.cos(a), 0, math.sin(a))), np.array((-math.sin(a), 0, math.cos(a))); l = r.uniform(.70, .84); p = [np.array((0, 3.40, 0)) + d * l * k + np.array((0, y, 0)) for k, y in ((.10, 0), (.40, .14), (.75, .15), (1.0, .02))]; w = (.05, .19, .17, .02); c = Mat('growth', [0x7A3E46, 0x8A4A44, 0x6A3A50][i % 3])
+        for j in range(3): [m.quad(p[j] - u * w[j], p[j] + u * w[j], p[j + 1] + u * w[j + 1], p[j + 1] - u * w[j + 1], c, normal=np.cross(u, p[j + 1] - p[j]) * s) for s in (1, -1)]
+    for i in range(5):
+        a = i * 2 * pi / 5 + .4; q = np.array((math.cos(a) * r.uniform(.42, .60), 3.40, math.sin(a) * r.uniform(.42, .60))); y = r.uniform(.22, .46); m.tube([q + (0, .08, 0), q + (.02, -y * .5, 0), q + (0, -y, 0)], .008, P[bark], 5); m.lathe(q + (0, -y - .13, 0), [(1e-3, 0), (.028, .012), (.05, .05), (.045, .10), (.02, .13), (1e-3, .135)], Mat('growth', 0xFFC27A, 3.4, ALWAYS), 8, smooth=True)
+    m.decal((0, .004, 0), 2.6, 2.6, 'creep', (0, 1, 0), (0, 0, 1))
+@prop
+def root(m):
+    r = np.random.default_rng(43); blob(m, [((r.uniform(-.06, .06), .12 + .03 * math.sin(z * 2), z), .20 - .03 * abs(z) / 2 + .03 * math.sin(z * 3)) for z in np.linspace(-1.85, 1.85, 15)], 44, 'growth', .075, 0x7A4A42, True, squash=(1.2, 1, 1), floor=True)
+    vines(m, [[(s * r.uniform(.08, .2), r.uniform(.15, .28), z0), (s * r.uniform(.2, .32), .10, z0 + .5), (s * r.uniform(.05, .2), .26, z0 + 1.0), (s * .34, .03, z0 + 1.5)] for s, z0 in ((1, -1.9), (-1, -1.6), (1, -.9), (-1, -.3), (1, .3), (-1, .4))], .035, 'growthdark'); m.decal((0, .004, 0), 1.8, 4.2, 'creep', (0, 1, 0), (0, 0, 1))
+@prop
+def vat(m):
+    """The big one: three metres across, and what hangs in it has turned round to look."""
+    m.lathe((0, 0, 0), [(1.5, 0), (1.5, .24), (1.42, .34), (1.36, .60), (1.12, .60), (1e-3, .60)], P['charcoal'], 36); rings(m, 1.49, (.05, .20), 'iron', .04, .03, 36); m.lathe((0, 4.6, 0), [(1e-3, 0), (1.12, 0), (1.34, .08), (1.48, .22), (1.48, .52), (1.2, .6), (1e-3, .6)], P['charcoal'], 36); m.lathe((0, .60, 0), [(1.04, 0), (1.04, .03), (1e-3, .03)], Mat('plastic', 0x8FFFE8, 5, ALWAYS), 28); m.lathe((0, 4.59, 0), [(1e-3, 0), (1.0, 0)], Mat('plastic', 0x8FFFE8, 3, ALWAYS), 28)
+    for i in range(5): a = i * 2 * pi / 5 + .3; d = np.array((math.sin(a), 0, math.cos(a))); m.box(d * 1.19 + (0, 2.6, 0), (.09, 4.0, .08), P['iron'], .015, yaw=a); m.box(d * 1.44 + (0, .42, 0), (.44, .03, .03), Mat('plastic', 0x7DF0FF, 4, MAINS), .004, yaw=a)
+    blob(m, [((0, 2.2, 0), .42), ((.1, 2.8, .04), .34), ((-.06, 3.3, .05), .24), ((-.2, 1.7, .08), .30), ((.24, 1.4, -.06), .22), ((-.36, 2.5, .22), .17), ((.38, 2.4, .22), .17), ((-.48, 2.15, .38), .11), ((.52, 2.0, .38), .11), ((0, 3.55, .16), .18), ((-.26, 1.1, .1), .15), ((.28, .95, 0), .13)], 51, 'growth', .06, 0xB28A88, True); sacs(m, [(.02, 2.55, .34, .10), (-.10, 3.45, .24, .035), (.10, 3.45, .24, .035)])
+    r = np.random.default_rng(4); vines(m, [[(r.uniform(-.6, .6), 4.58, r.uniform(-.6, .6)), (r.uniform(-.7, .7), 4.1, r.uniform(-.7, .7)), (r.uniform(-.2, .2), 3.6, r.uniform(-.2, .2))] for _ in range(6)] + [[(r.uniform(-.7, .7), .64, r.uniform(-.7, .7)), (r.uniform(-.6, .6), 1.0, r.uniform(-.6, .6)), (r.uniform(-.2, .2), 1.6, r.uniform(-.2, .2))] for _ in range(5)], .032, 'growthdark'); [m.tube([(math.sin(a) * .9, 5.15, math.cos(a) * .9), (math.sin(a) * 1.0, 5.7, math.cos(a) * 1.0)], .07, P['hose' if i % 2 else 'steel'], 8) for i, a in enumerate(np.linspace(0, 2 * pi, 6, endpoint=False))]; screen(m, (0, .30, 1.50), .36, .20, 'wave')
+@prop
+def seat(m):
+    m.box((0, .43, .01), (.56, .10, .56), P['clothblue'], .04); m.box((0, .90, -.27), (.56, .86, .075), P['clothblue'], .035, rot=rotx(-.02)); m.box((0, 1.24, -.225), (.34, .16, .05), P['clothblue'].of(1.15), .024); [m.box((s * .285, .60, -.02), (.045, .05, .40), P['black'], .014) for s in (-1, 1)]; [m.box((s * .285, .50, -.12), (.035, .16, .05), P['iron'], .008) for s in (-1, 1)]; m.box((0, .19, 0), (.12, .38, .12), P['iron'], .012); m.box((0, .025, 0), (.48, .05, .48), P['dark'], .012); bolts(m, [(x, .05, z) for x in (-.18, .18) for z in (-.18, .18)]); m.decal((.05, .483, .05), .4, .4, 'stain', (0, 1, 0), (0, 0, 1))
+@prop
 def hideaway(m):
     [m.box(c, s, P['deep'], .01) for c, s in (((0, .95, -.46), (1.2, 1.9, .04)), ((-.58, .95, 0), (.04, 1.9, .96)), ((.58, .95, 0), (.04, 1.9, .96)), ((0, 1.88, 0), (1.2, .04, .96)))]; m.box((0, .02, 0), (1.12, .04, .92), P['charcoal'], .006); m.box((0, 1.62, -.2), (1.12, .025, .5), P['iron'], .004); m.tube([(-.56, 1.5, .1), (.56, 1.5, .1)], .013, P['steel'], 6); m.box((-.3, 1.2, .08), (.05, .55, .34), P['cloth'], .02); [m.box((s * .6, .95, .49), (.05, 1.9, .03), P['blue'], .006) for s in (-1, 1)]; m.box((0, 1.9, .5), (1.26, .05, .05), P['iron'], .008); m.box((0, .01, .5), (1.26, .02, .05), P['iron'], .004); [m.decal((.602 * s, 1.2, 0), .5, .13, 'label:serial', (s, 0, 0)) for s in (-1, 1)]
 def extra(m): pass

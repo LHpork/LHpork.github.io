@@ -86,7 +86,7 @@ namespace Outbreak.Simulation
                     case DeviceKind.Button: if (time - n.held > 0.4f) n.value = Math.Max(0, n.value - dt * 4); break;
                     case DeviceKind.HoldPad:
                         if (n.Has(DeviceFlags.Done)) { n.value = 1; break; } bool on = n.holder >= 0 && state.actors[n.holder].Up && state.actors[n.holder].Survivor && Vec3.Distance(d.position, Nearer(state.actors[n.holder].pose, d.position)) < 0.55f; if (!on) n.holder = -1;
-                        float latch = state.Count(a => a.Survivor && a.Up) <= 1 ? 32 : 14; n.value = on ? Math.Min(1, n.value + dt * 1.2f) : Math.Max(0, n.value - dt / latch); break;
+                        float latch = state.Count(a => a.Survivor && a.Up) <= 1 ? 32 : 14; n.value = on ? Math.Min(1, n.value + dt * (solo != null && solo.save.Rank(Skill.Hacker) > 0 ? 2.4f : 1.2f)) : Math.Max(0, n.value - dt / latch); break;
                     case DeviceKind.Platform:
                         bool weight = false; foreach (Actor o in state.actors) if (o.InPlay) { Vec3 q = o.pose.head - DevicePlace(i); if (Math.Abs(q.x) < d.half.x && Math.Abs(q.z) < d.half.z && q.y > 0 && q.y < 1.5f) weight = true; } n.value = Mathx.MoveTowards(n.value, weight ? 1 : 0, dt * (weight ? 0.22f : 0.4f)); break;
                 }

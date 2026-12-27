@@ -8,7 +8,7 @@ namespace Outbreak.Simulation
     {
         Action<Ui> Machine(string name) => name switch
         {
-            "term_play" => Play, "term_modes" => Modes, "term_friends" => People, "term_custom" => Custom, "term_settings" => u => { Frame(u, "SETTINGS", "These change nothing for anyone else.", "gear"); SettingsBody(u, 24, 108, u.width - 48, u.height - 190); Foot(u); }, "term_training" => Training, "term_credits" => Credits, "term_cosmetics" => Clothes, "term_records" => Records, "term_board" => Board,
+            "term_play" => Play, "term_solo" => Descent, "term_modes" => Modes, "term_friends" => People, "term_custom" => Custom, "term_settings" => u => { Frame(u, "SETTINGS", "These change nothing for anyone else.", "gear"); SettingsBody(u, 24, 108, u.width - 48, u.height - 190); Foot(u); }, "term_training" => Training, "term_credits" => Credits, "term_cosmetics" => Clothes, "term_records" => Records, "term_board" => Board,
             "synth_screen" => Formula, "lockdown_board" => Breakers, "board_start" => Orders, "board_hall" => Orders, _ => null
         };
 

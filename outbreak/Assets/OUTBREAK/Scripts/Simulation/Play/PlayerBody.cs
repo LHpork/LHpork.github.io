@@ -41,6 +41,8 @@ namespace Outbreak.Simulation
         public int Winding { get; private set; } = -1; public bool Ready { get; private set; } public Vec3 Aim { get; private set; }
         public bool ReachesWrongWay { get; private set; }
         public bool Spectating { get; private set; } public int watched = -1;
+        /// <summary>The run of somebody who plays alone, and whether it stands still: then the head can look round and the hands can point, but nothing moves.</summary>
+        public Solo solo; public bool still; bool stickWas; public bool AtBelt(int h) => solo != null && solo.Result == Outcome.None && Vec3.Distance(Real(h), arms.head + Vec3.Down * 0.34f + Vec3.FromYaw(arms.headRotation.Yaw) * 0.03f) < 0.23f;
 
         MatchWorld place; MatchState state; int me = -1; float time; readonly Grasp[] grasps = { new Grasp(), new Grasp() }; Creature shape; Life was; float standing, vignette;
         sealed class Grasp
@@ -64,15 +66,25 @@ namespace Outbreak.Simulation
         public void Update(float dt, in RigInput rig, MatchState s, int seat)
         {
             time += dt; state = s; me = seat; Actor a = Me; Dark = Mathx.MoveTowards(Dark, 0, dt * 3); Spectating = a != null && !a.InPlay && s.phase != MatchPhase.Lobby && s.phase != MatchPhase.Results; Shape(a);
-            Turn(rig, dt); TrackedInput t = rig.body; Vec3 raise = Vec3.Zero; for (int h = 0; h < 2; h++) { bool free = grasps[h].device < 0 && !(a != null && a.Item(h) >= 0) && grasps[h].wanted < 0; bool grip = t.Grip(h) && free; if (h == 0) t.leftGrip = grip; else t.rightGrip = grip; arms.hands[h].busy = grasps[h].device >= 0; }
+            if (still) { Still(rig, dt); return; } Turn(rig, dt); TrackedInput t = rig.body; Vec3 raise = Vec3.Zero; for (int h = 0; h < 2; h++) { bool free = grasps[h].device < 0 && !(a != null && a.Item(h) >= 0) && grasps[h].wanted < 0; bool grip = t.Grip(h) && free; if (h == 0) t.leftGrip = grip; else t.rightGrip = grip; arms.hands[h].busy = grasps[h].device >= 0; }
             // Ducking in the room ducks here; whoever sits has a button for it.
             float y = rig.body.head.y; standing = standing == 0 ? y : Math.Max(y, standing - dt * 0.02f * Math.Max(0, standing - y - 0.1f)); t.tuck = Math.Max(rig.Low(1 - Main) ? 1 : 0, settings.seated ? 0 : Mathx.Clamp01((standing - y - 0.22f) / 0.3f));
             arms.assist = settings.assist; arms.armScale = settings.armScale; arms.boost = Pace(a); if (charge > 0) Charge(dt);
             if (Spectating) Watch(rig, dt); else arms.Update(dt, t);
             for (int h = 0; h < 2; h++) { Grasp g = grasps[h]; g.touched = arms.hands[h].touching ? 0.15f : g.touched - dt; g.k = (g.k + 1) % g.trail.Length; g.trail[g.k] = arms.hands[h].target; g.steps[g.k] = dt; }
-            Listen(a, dt); if (a != null && a.Up && s.phase != MatchPhase.Results && s.phase != MatchPhase.Lobby) { for (int h = 0; h < 2; h++) Hand(h, a, rig, dt); if (a.Infected) Hunt(a, rig, dt); else Help(a, dt); } else { for (int h = 0; h < 2; h++) { Let(h); focus[h] = Focus.None; } if (Winding >= 0) Stop(); if (state == null || s.phase == MatchPhase.Lobby) for (int h = 0; h < 2; h++) Idle(h, rig); }
+            Listen(a, dt); if (a != null && a.Up && s.phase != MatchPhase.Results && s.phase != MatchPhase.Lobby) { for (int h = 0; h < 2; h++) Hand(h, a, rig, dt); if (a.Infected) Hunt(a, rig, dt); else { Help(a, dt); Alone(rig); } } else { for (int h = 0; h < 2; h++) { Let(h); focus[h] = Focus.None; } if (Winding >= 0) Stop(); if (state == null || s.phase == MatchPhase.Lobby) for (int h = 0; h < 2; h++) Idle(h, rig); }
             for (int h = 0; h < 2; h++) { grasps[h].gripWas = rig.body.Grip(h); grasps[h].triggerWas = rig.Trigger(h); } Compose(); Comfort(rig, dt); last = rig;
         }
+        void Still(in RigInput rig, float dt)
+        {
+            for (int h = 0; h < 2; h++) { Let(h); focus[h] = Focus.None; arms.hands[h].position = arms.hands[h].target = arms.head + Quat.FromYaw(arms.yaw) * (rig.body.Hand(h) - rig.body.head); grasps[h].gripWas = rig.body.Grip(h); grasps[h].triggerWas = rig.Trigger(h); } arms.velocity = Vec3.Zero; arms.headRotation = arms.ToWorld(rig.body.headRot); if (Winding >= 0) Stop(); last = rig; Compose(); Comfort(rig, dt);
+        }
+        /// <summary>What the infection has given somebody who plays alone: a stick pressed in sets it off, where that hand points.</summary>
+        void Alone(in RigInput rig)
+        {
+            if (solo == null) return; int h = rig.leftStick ? 0 : rig.rightStick ? 1 : -1; bool now = h >= 0; if (now && !stickWas && solo.Result == Outcome.None) Unleash(h); stickWas = now;
+        }
+        public void Unleash(int h) { if (solo == null) return; if (solo.Unleash(HandAt(h), pose.HandRot(h).Forward)) Shake(-1, 0.8f, 0.18f); else Shake(h, 0.2f, 0.12f); }
         /// <summary>The hand that aims and turns: 1 = right.</summary>
         public int Main => settings.leftHanded ? 0 : 1;
 
@@ -82,8 +94,8 @@ namespace Outbreak.Simulation
             Life l = a?.life ?? Life.Active; Creature c = a != null && a.life == Life.Active ? a.creature : Creature.None; if (l == was && c == shape && arms.body != null) { Height(); return; } was = l; shape = c; Winding = -1;
             arms.body = l == Life.Downed ? BodyProfile.Downed() : l == Life.Turning ? new BodyProfile { speed = 0.3f, lift = 0.2f, pull = 0.5f, canGrip = false } : c switch { Creature.Stalker => BodyProfile.Stalker(), Creature.Howler => BodyProfile.Howler(), Creature.Brute => BodyProfile.Brute(), Creature.Spore => BodyProfile.Spore(), _ => BodyProfile.Survivor() }; drop = arms.body.bodyDrop; Height(); if (l == Life.Downed) { arms.LetGo(0); arms.LetGo(1); }
         }
-        float drop; void Height() => arms.body.bodyDrop = drop * (1 + Mathx.Clamp(settings.height, -0.5f, 0.5f) * 0.3f);
-        float Pace(Actor a) { if (a == null) return 1; float v = a.Has(Upgrade.LongLimbs) && a.Infected ? 1.07f : 1; if (a.Infected && a.Has(Upgrade.ThickHide)) v *= 0.96f; if (a.slow > 0) v *= 0.6f; if (a.act == Act.Stunned) v *= 0.25f; return v; }
+        float drop; void Height() { arms.body.bodyDrop = drop * (1 + Mathx.Clamp(settings.height, -0.5f, 0.5f) * 0.3f); arms.spring = solo != null ? 1 + 0.04f * solo.save.Rank(Skill.Leap) : 1; if (solo != null && shape == Creature.None && solo.save.Rank(Skill.Grip) > 0) arms.body.sureGrip = 0.85f; }
+        float Pace(Actor a) { if (a == null) return 1; float v = a.Has(Upgrade.LongLimbs) && a.Infected ? 1.07f : 1; if (a.Infected && a.Has(Upgrade.ThickHide)) v *= 0.96f; if (a.slow > 0) v *= 0.6f; if (a.act == Act.Stunned) v *= 0.25f; if (solo != null) v *= solo.Pace; return v; }
 
         float snapped; void Turn(in RigInput rig, float dt)
         {
@@ -155,7 +167,7 @@ namespace Outbreak.Simulation
             if (holds >= 0) { focus[h] = Focus.None; Carry(h, a, state.items[holds], grip, pressed, rig.Trigger(h) && !atScreen[h], dt); return; } if (ProgressHand == h) { ProgressHand = -1; Progress = 0; }
             if (g.device >= 0) { if (!grip || !Work(h, a, dt)) Let(h); return; }
             focus[h] = Look(h, a); Focus f = focus[h]; if (f.device >= 0) { DeviceKind k = place.level.devices[f.device].kind; if (k == DeviceKind.Button && f.distance < (g.touched > 0 ? 0.15f : 0.035f) && g.hitIn <= 0) { g.hitIn = 0.7f; send(new Command { kind = CommandKind.Hit, hand = h, target = f.device, value = Math.Max(1, Swing(h).Length), position = HandAt(h) }); Shake(h, 0.6f, 0.04f); return; } if (k == DeviceKind.HoldPad && f.distance < 0.07f) { if (!state.devices[f.device].Has(DeviceFlags.Done)) { if (g.hitIn <= 0) { g.hitIn = 0.6f; send(new Command { kind = CommandKind.Grip, hand = h, target = f.device }); } Shake(h, 0.1f + 0.3f * state.devices[f.device].value, 0.02f); } return; } }
-            if (!pressed || g.wanted >= 0) return;
+            if (!pressed || g.wanted >= 0) return; if (!f.Any && !arms.hands[h].holding && solo != null && solo.belt.Count > 0 && AtBelt(h)) { int i = solo.belt.FindIndex(b => b.kind == solo.Brings); if (solo.Draw(h, i >= 0 ? i : solo.belt.Count - 1)) { g.itemQuiet = 0.3f; Shake(h, 0.6f, 0.05f); Drawn?.Invoke(h); } return; }
             if (f.item >= 0) { g.wanted = f.item; g.wantedFor = 0.7f; arms.LetGo(h); send(new Command { kind = CommandKind.Take, hand = h, target = f.item }); Shake(h, 0.3f, 0.025f); }
             else if (f.device >= 0 && !arms.hands[h].holding) { g.device = f.device; g.from = Real(h); g.start = g.value = state.devices[f.device].value; g.sendIn = 0; g.wrong = 0; g.last = Angle(f.device, Real(h)); send(new Command { kind = CommandKind.Grip, hand = h, target = f.device }); Shake(h, 0.4f, 0.03f); }
         }
@@ -189,11 +201,11 @@ namespace Outbreak.Simulation
             int near = SocketFor(it, HandAt(h), 0.12f); if (near >= 0 && !g.plugged) { g.plugged = true; Plug(h, near); return; } if (near < 0) g.plugged = false;
             if (let)
             {
-                g.itemQuiet = 0.35f; int s = SocketFor(it, HandAt(h), 0.42f); if (s >= 0) { Plug(h, s); return; } Vec3 v = Swing(h); if (v.Length > 1.7f) { send(new Command { kind = CommandKind.Throw, hand = h, target = -1, direction = (v * 1.2f).ClampLength(11) }); Shake(h, 0.4f, 0.04f); } else send(new Command { kind = CommandKind.Drop, hand = h, target = -1 }); return;
+                if (solo != null && AtBelt(h) && Swing(h).Length < 1.7f && solo.Stow(h)) { g.itemQuiet = 0.35f; Shake(h, 0.5f, 0.06f); Drawn?.Invoke(h); return; } g.itemQuiet = 0.35f; int s = SocketFor(it, HandAt(h), 0.42f); if (s >= 0) { Plug(h, s); return; } Vec3 v = Swing(h); if (v.Length > 1.7f) { send(new Command { kind = CommandKind.Throw, hand = h, target = -1, direction = (v * 1.2f).ClampLength(11) }); Shake(h, 0.4f, 0.04f); } else send(new Command { kind = CommandKind.Drop, hand = h, target = -1 }); return;
             }
-            bool shot = trigger && !g.triggerWas; if (it.kind == ItemKind.Stabiliser || it.kind == ItemKind.Medkit)
+            bool shot = trigger && !g.triggerWas; if (it.kind == ItemKind.Stabiliser || it.kind == ItemKind.Medkit || it.kind == ItemKind.Serum)
             {
-                float need = it.kind == ItemKind.Stabiliser ? balance.stabiliserTime : balance.bandageTime; int who = Patient(h, a, it.kind); if (!trigger || who < 0) { if (g.using_) { g.using_ = false; ProgressHand = -1; Progress = 0; } if (shot) Shake(h, 0.2f, 0.02f); return; }
+                float need = (it.kind == ItemKind.Medkit ? balance.bandageTime : balance.stabiliserTime) * (solo != null && solo.save.Rank(Skill.Hands) > 0 ? 0.67f : 1); int who = it.kind == ItemKind.Serum ? a.index : Patient(h, a, it.kind); if (!trigger || who < 0) { if (g.using_) { g.using_ = false; ProgressHand = -1; Progress = 0; } if (shot) Shake(h, 0.2f, 0.02f); return; }
                 if (!g.using_) { g.using_ = true; g.useFor = 0; send(new Command { kind = CommandKind.Use, hand = h, target = who, value = 0 }); } g.useFor += dt; ProgressHand = h; Progress = Mathx.Clamp01(g.useFor / need); Shake(h, 0.15f + 0.35f * Progress, 0.02f); if (g.useFor >= need) { send(new Command { kind = CommandKind.Use, hand = h, target = who, value = 1 }); g.useFor = -0.6f; Shake(h, 0.8f, 0.08f); }
                 return;
             }
@@ -278,6 +290,7 @@ namespace Outbreak.Simulation
 
         /// <summary>In the holding area there is one button to press.</summary>
         void Idle(int h, in RigInput rig) { focus[h] = Focus.None; if (place == null) return; grasps[h].hitIn -= 1 / 72f; for (int i = 0; i < place.level.devices.Count; i++) if (place.level.devices[i].kind == DeviceKind.Button && To(i, HandAt(h)) < 0.05f) { focus[h] = new Focus { item = -1, actor = -1, device = i }; if (grasps[h].hitIn <= 0) { grasps[h].hitIn = 0.8f; Shake(h, 0.7f, 0.05f); Pressed?.Invoke(place.level.devices[i].name); } } }
-        public event Action<string> Pressed;
+        public event Action<string> Pressed; /// <summary>Something went to the belt or came from it.</summary>
+        public event Action<int> Drawn;
     }
 }

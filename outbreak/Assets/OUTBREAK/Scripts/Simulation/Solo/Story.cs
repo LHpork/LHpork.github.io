@@ -94,7 +94,7 @@ namespace Outbreak.Simulation
         void Lay(params string[] spots) { var l = Outbreak.Simulation.Find.In(info.index); for (int i = 0; i < l.Count && i < spots.Length; i++) { Spot s = SpotOf(spots[i]) ?? throw new ArgumentException(level.id + " has no spot " + spots[i]); Item it = m.Spawn(l[i].Shape, s.position + Vec3.Up * 0.03f, s.yaw, (byte)l[i].id); if (it != null && save.Found(l[i].id) && l[i].kind != FindKind.Document && l[i].kind != FindKind.Recording) { it.where = ItemWhere.Gone; it.kind = ItemKind.None; } } }
         protected override void Read(int find, Vec3 at) { readHere.Add(find); base.Read(find, at); if (save.Found(find) && FoundHere == FindsHere) News("Everything here has been found", "star"); }
         /// <summary>A room that nobody has to go into.</summary>
-        void Secret(string room) => When(() => In(room), () => { if ((save.secrets & 1u << info.index) == 0) { save.secrets |= 1u << info.index; save.Count(SoloStat.Secrets); save.xp += 120; wantsSave = true; } News("A hidden place", "star"); m.Say(EventKind.Awarded, me.index, -1, me.pose.head, 0, 1); });
+        void Secret(string room) { secret = level.Find(room).id; When(() => In(room), () => { secret = -1; if ((save.secrets & 1u << info.index) == 0) { save.secrets |= 1u << info.index; save.Count(SoloStat.Secrets); save.xp += 120; wantsSave = true; } News("A hidden place", "star"); m.Say(EventKind.Awarded, me.index, -1, me.pose.head, 0, 1); }); }
 
         protected override void Happened(in GameEvent e)
         {

@@ -28,7 +28,13 @@ STYLE = dict(
     Reactor=Style([B(3.0, 'slab', 2.75, 1.5, .02), B(3.6, 'teal', 2.75, 0, .012), B(99, 'concrete', 2.75, 2.2, .018)], 'wet', 'corrdark', 0, 0, skirt=None, stripe=None, rib=5.5, rib_mat='slab', conduit=0),
     Industrial=Style([B(1.3, 'dark', 1.6, 0, .014), B(99, 'corr')], 'floor', 'corrdark', 2.4, 0, stripe='yellow', stripe_at=1.32, conduit=2),
     Freight=Style([B(1.6, 'concrete', 3.0, 0, .02), B(99, 'corr')], 'floor', 'corrdark', 4.0, 0, stripe='yellow', stripe_at=1.62, rib=4.8, rib_mat='iron', conduit=1),
-    Gym=Style([B(1.3, 'blue', 1.2, 0, .02), B(99, 'plaster', 2.4, 0, .01)], 'rubber', 'corrdark', 0, 0, stripe='orange', stripe_at=1.32, conduit=1))
+    Gym=Style([B(1.3, 'blue', 1.2, 0, .02), B(99, 'plaster', 2.4, 0, .01)], 'rubber', 'corrdark', 0, 0, stripe='orange', stripe_at=1.32, conduit=1),
+    # what lies below
+    Ward=Style([B(1.25, M('plastic', 0x6F9A92), 1.2, 0, .008), B(99, M('plaster', 0xB4B7A8), 2.4, 0, .008)], M('plastic', 0x66797A), 'ceiling', 1.2, 1.2, skirt='dark', stripe='wood', stripe_at=1.27, cornice='light'),
+    Relay=Style([B(1.5, 'charcoal', 1.0, 0, .016), B(3.4, M('paint', 0x55636A), 1.5, 1.7, .016), B(99, 'corr')], 'tread', 'corrdark', 1.5, 0, stripe='orange', stripe_at=1.52, conduit=2),
+    Garden=Style([B(.9, 'wet'), B(3.2, M('tile', 0x6E8A78)), B(99, M('paint', 0x3C4E46), 1.6, 1.6, .016)], 'wet', 'corrdark', 0, 0, skirt=None, stripe='rust', stripe_at=3.2, rib=3.2, rib_mat='iron', conduit=1),
+    Quarters=Style([B(1.0, M('wood', 0x6E5440), .8, 0, .010), B(99, M('plaster', 0xB9A98C))], M('fabric', 0x4E5348), 'ceiling', 0, 1.2, skirt='wooddark', stripe='wooddark', stripe_at=1.02, cornice='light'),
+    Core=Style([B(6.0, 'slab', 3.0, 1.5, .03), B(12.0, 'dark', 3.0, 3.0, .024), B(18.0, 'slab', 3.0, 3.0, .03), B(99, 'charcoal', 3.0, 3.0, .024)], 'wet', 'corrdark', 0, 0, skirt=None, stripe=None, rib=6.0, rib_mat='slab', conduit=0))
 SIDES = {'West': (0, -1), 'East': (0, 1), 'South': (2, -1), 'North': (2, 1)}
 def cut(rect, holes):
     """The parts of a rectangle that no hole covers."""
@@ -73,7 +79,7 @@ class Level:
             z = 2 - ax; L = hi[z] - lo[z]; o = lo.copy(); o[ax] = hi[ax] if sg > 0 else lo[ax]; n = np.zeros(3); n[ax] = -sg; u = np.zeros(3); u[z] = 1; f = Face(m, o, u, (0, 1, 0), n, L, H); hs = [(h['min'][z] - lo[z], h['min'][1] - lo[1], h['max'][z] - lo[z], h['max'][1] - lo[1]) for h in r['holes'] if h['side'] == side]; s.wall(r, f, st, hs); s.trims(r, f, st, hs, side)
             for h, q in zip([h for h in r['holes'] if h['side'] == side], hs): s.frame(r, f, q, h, st)
         F = Face(m, (lo[0], lo[1], lo[2]), (1, 0, 0), (0, 0, 1), (0, 1, 0), hi[0] - lo[0], hi[2] - lo[2]); C = Face(m, (lo[0], hi[1], lo[2]), (1, 0, 0), (0, 0, 1), (0, -1, 0), hi[0] - lo[0], hi[2] - lo[2], .6)
-        surf = {'Wood': 'wood', 'Grating': 'tread', 'Metal': 'tread' if r['style'] != 'Duct' else st.floor, 'Rubber': 'rubber', 'Plastic': st.floor, 'Ice': st.floor, 'WetConcrete': 'wet', 'Concrete': st.floor}[r['floor']]; surf = 'wet' if r['name'] == 'PRE' else surf
+        surf = {'Wood': 'wood', 'Grating': 'tread', 'Metal': 'tread' if r['style'] != 'Duct' else st.floor, 'Rubber': st.floor if r['style'] in ('Ward', 'Relay') else 'rubber', 'Fabric': st.floor if r['style'] == 'Quarters' else 'cloth', 'Organic': 'growthdark', 'Plastic': st.floor, 'Ice': st.floor, 'WetConcrete': 'wet', 'Concrete': st.floor}[r['floor']]; surf = 'wet' if r['name'] == 'PRE' else surf
         for f, mat, tile, side, deep in ((F, surf, st.floor_tile if r['floor'] not in ('Wood', 'Grating') else 0, 'Floor', .008), (C, st.ceiling, st.ceil_tile, 'Ceiling', .012)):
             mat = P[mat] if isinstance(mat, str) else mat; hs = [(h['min'][0] - lo[0], h['min'][2] - lo[2], h['max'][0] - lo[0], h['max'][2] - lo[2]) for h in r['holes'] if h['side'] == side]; X, Y = steps(0, f.w, tile), steps(0, f.h, tile)
             for i in range(len(X) - 1):
@@ -164,6 +170,7 @@ class Level:
         elif k == 'frame': q.box((0, 0, 0), size, P['cyan'], .012)
         elif k == 'hatch': q.box((0, 0, 0), size, P['rust'], .02); [q.box(at(0, y), sz(L * .98, .08, T + .06), P['iron'], .01) for y in (-h[1] * .7, h[1] * .7)]; [q.decal(Z * sg * (T / 2) + (0, 0, 0), L * .8, min(t * .4, .5), 'hazardband', Z * sg) for sg in (-1, 1)]
         elif k == 'ledge': q.box((0, 0, 0), size, P['concrete'], .03, top=P['floor']); [q.decal(at(0, h[1], sg * (T / 2 - .12)), L - .1, .2, 'hazard', (0, 1, 0), Z) for sg in (-1, 1)]
+        elif k == 'carpet': q.box((0, 0, 0), size, P['clothred'], .008, skip='y'); [q.box(at(0, h[1] - .001, sg * (T / 2 - .06)), sz(L - .02, .008, .05), P['amber'], .003) for sg in (-1, 1)]
         elif k == 'mat': q.box((0, 0, 0), size, P['growthdark'] if o['surface'] == 'Organic' else P['rubber'], .006, skip='y')
         elif k == 'puddle': m.decal(c + (0, h[1], 0), w * 1.5, l * 1.5, 'chemspill', (0, 1, 0), (0, 0, 1), rough=.12); return
         elif k in ('core', 'corering'):
@@ -207,6 +214,7 @@ class Level:
         n = np.array(d['normal'], float); m = s.mesh[d['room']]; t = d['type']; key = f"{t}:{d['text']}" if d.get('text') else t; flat = abs(n[1]) > .9; a = d['yaw']
         if flat: up = np.array((math.sin(a), 0, math.cos(a)))
         else: u = np.cross((0, 1, 0), n); up = np.cross(n, u) * math.cos(a) + u * math.sin(a)
+        if key not in kit.SHEET['rects'] and not d.get('text'): some = sorted(k for k in kit.SHEET['rects'] if k.startswith(t + ':')); key = some[int(abs(d['position'][0]) * 7 + abs(d['position'][2]) * 13) % len(some)] if some else key  # any of them will do
         if key not in kit.SHEET['rects']: print('no decal', key); return
         m.decal(d['position'], d['width'], d['height'], key, n, up, rough=.25 if 'blood' in t else .12 if t in ('chemspill', 'oil') else .7)
     def device(s, d):

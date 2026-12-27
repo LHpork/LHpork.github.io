@@ -14,7 +14,7 @@ namespace Outbreak.Simulation
 
         public static LevelDef Build()
         {
-            var b = new LevelBuilder("core", "THE CORE"); const Zone A = Zone.Labs, D = Zone.Containment; const string C = "CORE"; b.level.rise = Rise;
+            var b = new LevelBuilder("core", "THE CORE") { glow = 2f }; const Zone A = Zone.Labs, D = Zone.Containment; const string C = "CORE"; b.level.rise = Rise;
             b.Room("CAGE", "FREIGHT LIFT", A, RoomStyle.Containment, -3, 3, -13, -7, 0, 3.8f, Metal, Metal, 0.4f);
             b.Room("BED9", "WARD ONE", A, RoomStyle.Ward, -6, 6, -6.6f, 8.6f, 0, 3.6f, Rubber, Plastic, 0.3f);
             b.Room("NOOK", "RECORDS", A, RoomStyle.Office, 6.4f, 10, -5, 0, 0, 2.8f, Rubber, Concrete, 0.1f); b["NOOK"].secret = true;

@@ -136,8 +136,8 @@ class Figure:
     def path(s, pts, r, /, **k):
         r = np.linspace(r[0], r[1], len(pts)) if not np.isscalar(r) else [r] * len(pts)
         for i in range(len(pts) - 1): s.limb(pts[i], pts[i + 1], r[i], r[i + 1], **k)
-    def build(s, out, name, tris=8000, cell=.008, size=1024, first=(), mask=False, parts=None):
-        """first: bones whose triangles come first in the file, so that they can be drawn alone (one's own arms)."""
+    def build(s, out, name, tris=8000, cell=.008, size=1024, first=(), mask=False, parts=None, scale=1.):
+        """scale: how many times larger it is written than it was sculpted. first: bones whose triangles come first in the file, so that they can be drawn alone (one's own arms)."""
         from skimage.measure import marching_cubes
         import pyfqmr, xatlas
         t0 = time.time(); Q = np.array(s.q); C = np.array(s.c); B = np.array(s.b); lo, hi = [], []
@@ -164,7 +164,7 @@ class Figure:
         A = np.concatenate([np.sqrt(np.clip(c[:, :3], 0, 1)) if not mask else np.clip(c[:, :3], 0, 1), np.clip(c[:, 3:4], 0, 1)], 1); BB = np.stack([(g * tx).sum(1) * .5 + .5, (g * bt).sum(1) * .5 + .5, np.clip(c[:, 4], 0, 1), c[:, 5]], 1); yy, xx = ok // size, ok % size; a[yy, xx] = np.round(A * 255); b[yy, xx] = np.round(np.clip(BB, 0, 1) * 255); done = np.zeros((size, size), bool); done[yy, xx] = True
         for _ in range(6):      # colours run over the edges of the charts, for the smaller mip levels
             for dy, dx in ((0, 1), (0, -1), (1, 0), (-1, 0)): s2 = np.roll(done, (dy, dx), (0, 1)) & ~done; a[s2] = np.roll(a, (dy, dx), (0, 1))[s2]; b[s2] = np.roll(b, (dy, dx), (0, 1))[s2]; done |= s2
-        os.makedirs(out, exist_ok=True); Image.fromarray(a[::-1]).save(os.path.join(out, name + '_a.png')); Image.fromarray(b[::-1]).save(os.path.join(out, name + '_b.png')); write(os.path.join(out, name + '.obfig'), pos, nr, tan, uv, top, ww, ti, s.nb, arm); print(f'{name}: {len(ti)} triangles, {len(pos)} points, {len(s.nb)} bones, {len(Q)} solids, {time.time() - t0:.1f}s', flush=True)
+        os.makedirs(out, exist_ok=True); Image.fromarray(a[::-1]).save(os.path.join(out, name + '_a.png')); Image.fromarray(b[::-1]).save(os.path.join(out, name + '_b.png')); write(os.path.join(out, name + '.obfig'), pos * scale, nr, tan, uv, top, ww, ti, [(b, tuple(np.array(q) * scale), k) for b, q, k in s.nb], arm); print(f'{name}: {len(ti)} triangles, {len(pos)} points, {len(s.nb)} bones, {len(Q)} solids, {time.time() - t0:.1f}s', flush=True)
 @nb.njit(cache=True)
 def ones(q, P):
     o = np.empty(len(P))

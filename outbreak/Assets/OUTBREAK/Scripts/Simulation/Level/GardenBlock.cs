@@ -13,7 +13,7 @@ namespace Outbreak.Simulation
 
         public static LevelDef Build()
         {
-            var b = new LevelBuilder("bloom", "BIOLOGICAL GARDENS"); const Zone A = Zone.Labs, D = Zone.Containment;
+            var b = new LevelBuilder("bloom", "BIOLOGICAL GARDENS") { glow = 2.2f }; const Zone A = Zone.Labs, D = Zone.Containment;
             b.Room("LOCK", "GARDEN LOCK", A, RoomStyle.Containment, -3, 3, 0, 6, 0, 3.4f, Grate, Metal, 0.35f);
             b.Room("POT", "POTTING SHED", A, RoomStyle.Industrial, 3.4f, 12, 0, 6, 0, 3.2f, Wet, Concrete, 0.3f);
             b.Room("BED", "BED A", D, RoomStyle.Garden, -13, 13, 6.4f, 25, 0, 7, Wet, Concrete, 0.6f);

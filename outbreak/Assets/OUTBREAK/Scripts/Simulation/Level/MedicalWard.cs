@@ -13,7 +13,7 @@ namespace Outbreak.Simulation
 
         public static LevelDef Build()
         {
-            var b = new LevelBuilder("ward", "MEDICAL CONTAINMENT"); const Zone Z = Zone.Security, L = Zone.Labs, D = Zone.Containment;
+            var b = new LevelBuilder("ward", "MEDICAL CONTAINMENT") { glow = 1.6f }; const Zone Z = Zone.Security, L = Zone.Labs, D = Zone.Containment;
             b.Room("CHAMBER", "CHAMBER NINE", Z, RoomStyle.Ward, -3, 3, 0, 6, 0, 3.6f, Rubber, Plastic, 0.3f);
             b.Room("DUCT", "DUCT", Z, RoomStyle.Duct, 3.4f, 7, 4, 5.1f, 2.4f, 3.4f, Metal, Metal, 0.5f);
             b.Room("PROC", "PROCEDURE", Z, RoomStyle.Ward, 7.4f, 13.4f, 1, 9, 0, 3.6f, Rubber, Plastic, 0.35f);

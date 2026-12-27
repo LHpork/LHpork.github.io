@@ -11,7 +11,7 @@ namespace Outbreak.Tests
 public sealed class Headset : IDisposable
 {
     public readonly Game g; public RigInput rig; public float dt = 1 / 60f; public Func<bool> with; public readonly HashSet<string> missing = new HashSet<string>(); public Vec3[] hand = { new Vec3(-0.25f, -0.3f, 0.3f), new Vec3(0.25f, -0.3f, 0.3f) }; static readonly Vec3 Head = new Vec3(0, 1.6f, 0);
-    static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>(); static readonly string[] Names = { "subject", "stalker", "howler", "brute", "spore" };
+    static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>(); static readonly string[] Names = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" };
     public static Bone[] Bones(Creature c) { lock (bones) { if (!bones.TryGetValue(c, out Bone[] b)) bones[c] = b = FigureFile.Read(File.ReadAllBytes(Path.Combine(Baked.Resources, "Bodies", Names[(int)c] + ".bytes"))).bones; return b; } }
     public static GameFiles Files(string folder = "") => new GameFiles { folder = folder, letters = Letters.Parse(File.ReadAllText(Path.Combine(Baked.Resources, "Look", "letters.txt"))), bank = SoundBank.Parse(File.ReadAllText(Path.Combine(Baked.Resources, "Sound", "bank.txt"))), bones = Bones };
     public Headset(string folder = "", Balance balance = null, IOnline online = null) { g = new Game(Files(folder), balance, online); foreach (Panel p in g.screens.panels) p.ui.log = new List<Ui.Mark>(); rig.body.head = Head; rig.body.headRot = rig.body.leftRot = rig.body.rightRot = Quat.Identity; Frame(); }
@@ -35,6 +35,8 @@ public sealed class Headset : IDisposable
         Panel p = Panel(panel); Assert.IsTrue(Has(panel, id), $"{panel} has no button {id} just now. It has {string.Join(", ", p.ui.log.Where(m => m.kind != 't').Select(m => m.kind + ":" + m.id))}. It reads {Reads(panel)}"); Ui.Mark b = p.ui.log.First(m => m.id == id && m.kind == 'b'); Vec3 At() => p.at + p.turn * new Vec3((b.x + b.w * part - p.width / 2) * p.ui.unit, (p.height / 2 - b.y - b.h / 2) * p.ui.unit, 0);
         for (int i = 0; i < 8; i++) { Turned(h, Aim(h, At() - (g.body.pose.HandRot(h).Forward * 0))); Frame(); } Assert.IsTrue(g.screens.Holds(h), $"the ray meets {panel} ({p.at} from {g.body.arms.hands[h].target})"); Assert.IsTrue(g.body.atScreen[h], "the trigger belongs to the screen"); Pull(h, true); Frame(); Pointer pt = p.ui.pointers[h]; Assert.IsTrue(pt.on && pt.x > b.x && pt.x < b.x + b.w && pt.y > b.y && pt.y < b.y + b.h, $"the ray is at {pt.x:0},{pt.y:0} of {panel} and not on {id} at {b.x:0},{b.y:0} {b.w:0}x{b.h:0}; down {pt.down} held {pt.held}"); Frame(); Pull(h, false); Frame(); Turned(h, Quat.Identity); Frame();
     }
+    /// <summary>Lifts the band on the left wrist before the eyes, or lets the arm hang again.</summary>
+    public void Wrist(bool up) { if (up) { rest = hand[0]; other = hand[1]; hand[1] = new Vec3(0.2f, -0.12f, 0.2f); hand[0] = new Vec3(-0.06f, -0.22f, 0.36f); rig.body.leftRot = Quat.Look(new Vec3(0.9f, 0, 0.1f).Normalized, new Vec3(0.06f, 0.22f, -0.36f).Normalized); } else { hand[0] = rest; hand[1] = other; rig.body.leftRot = Quat.Identity; } Run(0.4f); } Vec3 rest, other;
     public void Dispose() => g.Dispose();
 }
 
@@ -139,8 +141,8 @@ public static class Layout
     public static void Check(Panel p, string page, List<string> wrong)
     {
         if (p.ui.log == null) return; Keep(p, page); void Say(string w) { w = p.id + " (" + page + "): " + w; if (wrong.Count < 200 && !wrong.Contains(w)) wrong.Add(w); } List<Ui.Mark> b = p.ui.log.Where(m => m.kind != 't').ToList();
-        foreach (Ui.Mark m in p.ui.log) { float e = m.kind == 't' ? 2 : 0; if (m.x < -e || m.y < -4 || m.x + m.w > p.width + e || m.y + m.h > p.height + (m.kind == 't' ? 8 : 0)) Say($"'{m.id}' sticks out: {m.x:0},{m.y:0} {m.w:0}x{m.h:0} of {p.width}x{p.height}"); }
-        for (int i = 0; i < b.Count; i++) for (int k = i + 1; k < b.Count; k++) if (Meet(b[i], b[k], 1)) Say($"{b[i].id} and {b[k].id} overlap"); List<Ui.Mark> t = p.ui.log.Where(m => m.kind == 't').ToList(); for (int i = 0; i < t.Count; i++) for (int k = i + 1; k < t.Count; k++) if (Meet(t[i], t[k], Math.Min(t[i].h, t[k].h) * 0.36f)) Say($"the words '{t[i].id}' and '{t[k].id}' overlap");
+        foreach (Ui.Mark m in p.ui.log) { float e = m.kind == 't' ? 2 : 0; if (m.x < -e || m.y < -4 || m.x + m.w > p.width + e || m.y + m.h > p.height) Say($"'{m.id}' sticks out: {m.x:0},{m.y:0} {m.w:0}x{m.h:0} of {p.width}x{p.height}"); }
+        for (int i = 0; i < b.Count; i++) for (int k = i + 1; k < b.Count; k++) if (Meet(b[i], b[k], 1)) Say($"{b[i].id} and {b[k].id} overlap"); List<Ui.Mark> t = p.ui.log.Where(m => m.kind == 't').ToList(); for (int i = 0; i < t.Count; i++) for (int k = i + 1; k < t.Count; k++) if (Meet(t[i], t[k], 1)) Say($"the words '{t[i].id}' and '{t[k].id}' overlap");
     }
     /// <summary>If OUTBREAK_PAGES names a folder, every page is also written there, for Tools/Art/pages.py to make a picture of.</summary>
     static void Keep(Panel p, string page)
