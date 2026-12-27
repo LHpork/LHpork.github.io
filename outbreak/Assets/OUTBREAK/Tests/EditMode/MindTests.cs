@@ -37,8 +37,8 @@ public class MindTests
         var kind = new Mind { temper = Temper.Make(50, 20, 80, 50, 20, 80, 50, 50, 50, 80, 50, 50) }; var hard = new Mind { temper = Temper.Make(50, 80, 10, 50, 80, 20, 50, 50, 50, 20, 50, 50) }; foreach (Mind m in new[] { kind, hard }) { m.Feel(You, Tie.Fear, 0.3f); m.Feel(You, Tie.Loyalty, 0.3f); m.Feel(You, Tie.Trust, 0.2f); } Assert.That(hard.With(You)[Tie.Fear], Is.GreaterThan(kind.With(You)[Tie.Fear])); Assert.That(kind.With(You)[Tie.Loyalty], Is.GreaterThan(hard.With(You)[Tie.Loyalty])); Assert.That(kind.With(You)[Tie.Loyalty], Is.GreaterThan(0), "afraid and loyal at once"); Assert.That(kind.With(You)[Tie.Fear], Is.GreaterThan(0)); float t = kind.With(You)[Tie.Trust]; kind.Feel(You, Tie.Trust, -0.3f); Assert.That(kind.With(You)[Tie.Trust], Is.LessThan(t));
     }
 
-    static byte[] Written(SoloSave a) { Wire w = Wire.Writer(64); a.Io(w); return w.ToArray(); }
-    static SoloSave ReadBack(byte[] d) { var b = new SoloSave(); Wire r = Wire.Reader(d); b.Io(r); Assert.IsFalse(r.Bad); return b; }
+    internal static byte[] Written(SoloSave a) { Wire w = Wire.Writer(64); a.Io(w); return w.ToArray(); }
+    internal static SoloSave ReadBack(byte[] d) { var b = new SoloSave(); Wire r = Wire.Reader(d); b.Io(r); Assert.IsFalse(r.Bad); return b; }
     static SoloSave Lived()
     {
         var a = new SoloSave { xp = 777 }; Soul s = a.book.Person(Mara); s.fate = Fate.Refuge; s.mind.Live(Deed.Freed, 50, You, Mara, At(), 95, 70, 3); s.mind.Feel(You, Tie.Gratitude, 0.6f); s.mind.Say("m_x", 60); s.mind.Believe(Known.IsAlive, Ines, At(4), 0.8f, 61); Soul b = a.book.Beast(Creature.Stalker, Variant.None, "site09"); b.maim = (byte)Maim.LostLeft; b.whole = 40; b.met = 3; b.mind.Live(Deed.Hid, 70, You, b.id, At(), 60); a.book.Site("site09").Set(Change.Broken, 7, new Vec3(1, 2, 3), 80); a.book.clock = 90; return a;
@@ -64,14 +64,14 @@ public class MindTests
 
     // ---- one creature, one player, one kitchen
 
-    static Match Kitchen(SoloSave save = null, uint seed = 0, Difficulty d = Difficulty.Normal)
+    internal static Match Kitchen(SoloSave save = null, uint seed = 0, Difficulty d = Difficulty.Normal)
     {
         var c = new Contract { route = Route.Containment, depth = 1, seed = 1 }; while (c.Where.level != "quarters") c.seed++; c.seed += 0; var plan = new SoloPlan { mode = GameMode.Expedition, contract = c, seed = c.seed + seed, difficulty = d, level = "quarters", save = save ?? new SoloSave() }; MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; rules.botSkill = 1; var m = new Match(rules, null, plan.seed); plan.Attach(m); Actor a = m.Join(0, "YOU", true); a.connected = true; m.Begin(Array.Empty<int>()); m.brains[0] = null; m.Step(1 / 30f); m.solo.director.cast.Clear(); m.solo.director.pressure = 0; m.solo.director.relentless = true; m.solo.director.ambient = false; return m;
     }
-    static void Put(Match m, Vec3 head, float yaw = 0) { Actor a = m.solo.me; a.pose = Pose.At(head, yaw); a.history.Clear(); }
-    static void Run(Match m, float seconds, Action each = null, Func<bool> until = null) { for (float t = 0; t < seconds && (until == null || !until()); t += 1 / 30f) { m.solo.me.health = 100; m.solo.me.infection = 0; m.solo.me.immune = 1; m.Step(1 / 30f); each?.Invoke(); m.solo.speeches.Clear(); m.solo.cues.Clear(); m.solo.news.Clear(); m.events.Clear(); } }
+    internal static void Put(Match m, Vec3 head, float yaw = 0) { Actor a = m.solo.me; a.pose = Pose.At(head, yaw); a.history.Clear(); }
+    internal static void Run(Match m, float seconds, Action each = null, Func<bool> until = null) { for (float t = 0; t < seconds && (until == null || !until()); t += 1 / 30f) { m.solo.me.health = 100; m.solo.me.infection = 0; m.solo.me.immune = 1; m.Step(1 / 30f); each?.Invoke(); m.solo.speeches.Clear(); m.solo.cues.Clear(); m.solo.news.Clear(); m.events.Clear(); } }
     static int Dev(Match m, string n) => m.level.Device(n).id;
-    static string Thoughts(HunterBrain h) => string.Join(" | ", h.Reasons.Select(r => $"{r.at:0.0} {r.text}")) + " // " + string.Join(", ", h.soul.mind.episodes) + " // " + string.Join(", ", h.soul.mind.facts);
+    internal static string Thoughts(HunterBrain h) => string.Join(" | ", h.Reasons.Select(r => $"{r.at:0.0} {r.text}")) + " // " + string.Join(", ", h.soul.mind.episodes) + " // " + string.Join(", ", h.soul.mind.facts);
 
     /// <summary>It sees somebody get into a locker, looks there, and they are gone through the duct. What it finds out, it finds out by looking; and the next time it knows what to look for.</summary>
     [Test] public void It_Remembers_The_Locker_And_The_Duct()
