@@ -118,7 +118,7 @@ namespace Outbreak.Simulation
         public bool Wanted(int device) { if (solo != null) return solo.Wants(device); for (int i = 0; i < state.taskCount; i++) if (!state.tasks[i].done && state.tasks[i].open) foreach (int d in DevicesOf(state.tasks[i])) if (d == device) return true; return rules.mode == GameMode.Training; }
 
         void CardRead(int i) { if (solo == null && level.devices[i].name == "reader_teal") { int s = Dev("shutter_cells"); if (s >= 0) { state.devices[s].Set(DeviceFlags.Locked, false); state.devices[s].goal = 1; } } }
-        bool CrankReady(int crank) { foreach (DeviceDef d in level.Group(level.devices[crank].group)) if (d.kind == DeviceKind.Socket) return state.devices[d.id].Has(DeviceFlags.Done); return true; }
+        bool CrankReady(int crank) { if (level.devices[crank].group < 0) return true; foreach (DeviceDef d in level.Group(level.devices[crank].group)) if (d.kind == DeviceKind.Socket) return state.devices[d.id].Has(DeviceFlags.Done); return true; }
 
         void Pulled(Actor a, int i)
         {

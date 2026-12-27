@@ -29,7 +29,8 @@ namespace Outbreak.Simulation
         public Actor me { get; private set; }
         /// <summary>What there is to do now, and a second line that helps.</summary>
         public string Order { get; protected set; } = ""; public string Help { get; protected set; } = ""; /// <summary>Where that is, if it is a place and not a machine.</summary>
-        public Vec3? Mark { get; protected set; } public float Progress { get; protected set; } = -1;
+        public Vec3? Mark { get; protected set; } /// <summary>What has to be put down there, if anything.</summary>
+        public ItemKind Brings { get; protected set; } public float Progress { get; protected set; } = -1;
         public Outcome Result { get; protected set; } public string Reason { get; protected set; } = ""; public float Since { get; private set; }
         public readonly Queue<Speech> speeches = new Queue<Speech>(); public readonly Queue<Cue> cues = new Queue<Cue>(); /// <summary>Short lines for the player: what was found, what was learned.</summary>
         public readonly Queue<(string text, string icon)> news = new Queue<(string, string)>(); readonly List<GameEvent> inbox = new List<GameEvent>(), read = new List<GameEvent>();
@@ -48,9 +49,9 @@ namespace Outbreak.Simulation
         public void Saw(in GameEvent e) => inbox.Add(e);
         public void Step(float dt)
         {
-            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); if (me.life == Life.Active) director.Step(dt); Run(dt);
+            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
         }
-        protected abstract void Run(float dt);
+        protected abstract void Run(float dt); protected virtual void Ticks() { }
         protected virtual void Over(float dt) { }
 
         protected virtual void Happened(in GameEvent e)
@@ -183,6 +184,13 @@ namespace Outbreak.Simulation
 
         // ---- helpers for whoever writes a run
 
+        protected float held, hold = 1; string holding;
+        /// <summary>A hand on a screen, for so many seconds.</summary>
+        protected bool Touch(string terminal, float seconds, float dt)
+        {
+            if (Done(terminal)) return true; int i = Dev(terminal); DeviceDef d = level.devices[i]; if (holding != terminal) { holding = terminal; held = 0; } hold = seconds; bool on = false; for (int h = 0; h < 2; h++) { Vec3 p = me.pose.Hand(h) - d.position; Vec3 q = Quat.FromYaw(-d.yaw) * p; if (Math.Abs(q.x) < d.half.x + 0.18f && Math.Abs(q.y) < d.half.y + 0.2f && Math.Abs(q.z) < 0.42f) on = true; }
+            float was = held; held = on ? held + dt : Math.Max(0, held - dt * 2); if (on && (int)(was * 4) != (int)(held * 4)) Sound("key", d.position, 0.6f, 12, 0.9f + held * 0.2f); if (held < seconds) return false; held = 0; holding = null; S.devices[i].Set(DeviceFlags.Done, true); Sound("device_ok", d.position); return true;
+        }
         public int Dev(string name) { DeviceDef d = level.Device(name); if (d == null) throw new ArgumentException(level.id + " has no " + name); return d.id; }
         public DeviceNow Now(string name) => S.devices[Dev(name)]; public Vec3 At(string name) => level.devices[Dev(name)].position; public bool Done(string name) => Now(name).Has(DeviceFlags.Done); public float Value(string name) => Now(name).value;
         public Vec3 Mid(string room, float up = 1) { Box b = level.Find(room).box; return b.Center.WithY(b.min.y + up); } public bool In(params string[] rooms) { Room r = level.RoomAt(me.pose.head); if (r == null) return false; foreach (string n in rooms) if (r.name == n) return true; return false; } public bool Near(Vec3 p, float d) => Vec3.Distance(me.pose.head, p) < d;

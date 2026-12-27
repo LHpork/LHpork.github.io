@@ -84,14 +84,6 @@ namespace Outbreak.Simulation
         void After(float seconds, Action a) => timers.Add((clock + seconds, a)); void When(Func<bool> f, Action a) => triggers.Add((f, a));
         public override void Pulled(string name) { pulled.Add(name); int i = Dev(name); if (Wants(i)) S.devices[i].Set(DeviceFlags.Done, true); }
         public override void Pressed(string name) => pressed.Add(name);
-        float held, hold = 1; string holding;
-        /// <summary>A hand on a screen, for so many seconds.</summary>
-        bool Touch(string terminal, float seconds, float dt)
-        {
-            if (Done(terminal)) return true; int i = Dev(terminal); DeviceDef d = level.devices[i]; if (holding != terminal) { holding = terminal; held = 0; } hold = seconds; bool on = false; for (int h = 0; h < 2; h++) { Vec3 p = me.pose.Hand(h) - d.position; Vec3 q = Quat.FromYaw(-d.yaw) * p; if (Math.Abs(q.x) < d.half.x + 0.18f && Math.Abs(q.y) < d.half.y + 0.2f && Math.Abs(q.z) < 0.42f) on = true; }
-            float was = held; held = on ? held + dt : Math.Max(0, held - dt * 2); if (on && (int)(was * 4) != (int)(held * 4)) Sound("key", d.position, 0.6f, 12, 0.9f + held * 0.2f); if (held < seconds) return false; held = 0; holding = null; S.devices[i].Set(DeviceFlags.Done, true); Sound("device_ok", d.position); return true;
-        }
-
         // ---- things
 
         protected override Item Place(ItemKind k, Vec3 at, float yaw = 0, int charge = -1) { int o = placed++; if (o < 128 && !Match.Precious(k) && (taken[o >> 5] & 1u << (o & 31)) != 0) return null; Item i = base.Place(k, at, yaw, charge); if (i != null) origin[i.index] = o; return i; }

@@ -21,6 +21,9 @@ static class Program
             case "play": Play.Run(args); return 0;
             case "film": Film.Run(args); return 0;
             case "story": Alone.Run(args); return 0;
+            case "run": Alone.Expeditions(args); return 0;
+            case "stand": Alone.Stands(args); return 0;
+            case "rooms": Alone.Rooms(args[1]); return 0;
             case "reach": Alone.Reach(args[1], args[2], args.Length > 3 && args[3] == "small" ? 0.45f : 0.7f); return 0;
             default: Console.WriteLine("outbreak-cli export <level> <file.json>"); return 1;
         }
