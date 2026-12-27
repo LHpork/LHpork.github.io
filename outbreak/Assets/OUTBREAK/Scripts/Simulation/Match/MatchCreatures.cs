@@ -6,7 +6,7 @@ namespace Outbreak.Simulation
     {
         // ---- what creatures do
 
-        CreatureSpec Spec(Actor a) => balance.Of(a.creature);
+        CreatureSpec Spec(Actor a) => balance.Of(a);
         public bool Dazed(Actor a) => a.act == Act.Stunned;
         static ref float Cooldown(Actor a, int slot) { if (slot == 0) return ref a.cool0; if (slot == 1) return ref a.cool1; return ref a.cool2; }
 
@@ -26,7 +26,7 @@ namespace Outbreak.Simulation
         public static float ToBody(Vec3 p, in Pose body) { Vec3 a = body.head + Vec3.Up * 0.05f, d = Vec3.Down * 0.62f; float t = Mathx.Clamp01(Vec3.Dot(p - a, d) / d.SqrLength); return Math.Max(0, Vec3.Distance(p, a + d * t) - 0.17f); }
 
         /// <summary>Whether something that flies meets this body. The largest of them can be hit on the head and on the hands.</summary>
-        static bool Touches(Vec3 p, Actor v) => v.creature != Creature.Origin ? ToBody(p, v.pose) < 0.22f : Vec3.Distance(p, v.pose.head) < 1.3f || Vec3.Distance(p, v.pose.left) < 0.9f || Vec3.Distance(p, v.pose.right) < 0.9f;
+        static bool Touches(Vec3 p, Actor v) => v.creature != Creature.Origin ? ToBody(v.pose.head + (p - v.pose.head) / v.Size, v.pose) < 0.22f : Vec3.Distance(p, v.pose.head) < 1.3f || Vec3.Distance(p, v.pose.left) < 0.9f || Vec3.Distance(p, v.pose.right) < 0.9f;
 
         bool Blocked(Vec3 a, Vec3 b) => W.Raycast(a, b, out Hit h, ColliderFlags.Minor) && (h.solid.device >= 0 || !h.solid.Has(ColliderFlags.SeeThrough));
 
@@ -92,7 +92,7 @@ namespace Outbreak.Simulation
                     if (a.actTime >= a.actLength || a.actTime > 0.25f && (a.pose.Has(16) || a.pose.velocity.Length < 1.5f)) { a.act = Act.Stunned; a.actTime = 0; a.actLength = balance.pounceMiss * 0.6f; }      // a miss leaves it open for a moment
                     break;
                 case Act.Charge:
-                    foreach (Actor v in state.actors) if (v.Up && v.Survivor && !a.struck.Contains(v.index) && ToBody(a.pose.Chest, v.pose) < 0.8f && !Blocked(a.pose.head, v.pose.Chest)) { a.struck.Add(v.index); Hurt(v, a, balance.chargeDamage, a.actAim * 7 + Vec3.Up * 2.5f); }
+                    foreach (Actor v in state.actors) if (v.Up && v.Survivor && !a.struck.Contains(v.index) && ToBody(a.pose.Chest, v.pose) < 0.8f * a.Size && !Blocked(a.pose.head, v.pose.Chest)) { a.struck.Add(v.index); Hurt(v, a, balance.chargeDamage, a.actAim * 7 + Vec3.Up * 2.5f); }
                     for (int i = 0; i < level.devices.Count; i++) { DeviceKind k = level.devices[i].kind; if (!MatchWorld.Passage(k) || k == DeviceKind.BlastDoor || !place.panels[i].enabled || state.devices[i].value > 0.8f && k != DeviceKind.GrowthNode) continue; Solid p = place.panels[i]; if (p.Distance(a.pose.Chest + a.actAim * 0.3f, out _) < 0.75f && !a.struck.Contains(100 + i)) { a.struck.Add(100 + i); Break(i, a, 5); } }
                     if (a.actTime > 0.35f && a.pose.velocity.FlatLength < 2.2f) crash[a.index] += dt; else crash[a.index] = 0;
                     if (crash[a.index] > 0.12f) { a.act = Act.None; bool hit = false; foreach (int i in a.struck) if (i < 100) hit = true; Say(EventKind.ChargeCrash, a.index, -1, a.pose.head + a.actAim * 0.5f, hit ? 0 : 1); MakeNoise(a.pose.head, 26, a.index); if (!hit) { a.act = Act.Stunned; a.actTime = 0; a.actLength = balance.chargeStun; } }
@@ -126,10 +126,10 @@ namespace Outbreak.Simulation
 
         void Slam(Actor a, Vec3 at)
         {
-            Vec3 mid = (a.pose.left + a.pose.right) * 0.5f; if (Vec3.Distance(at, mid) > 1.2f) at = mid; a.act = Act.Slam; a.actLength = 0.55f; Say(EventKind.Slam, a.index, -1, at, balance.slamOuter); MakeNoise(at, 32, a.index);
+            float z = a.Size; Vec3 mid = (a.pose.left + a.pose.right) * 0.5f; if (Vec3.Distance(at, mid) > 1.2f * z) at = mid; a.act = Act.Slam; a.actLength = 0.55f; Say(EventKind.Slam, a.index, -1, at, balance.slamOuter * z); MakeNoise(at, 32, a.index);
             foreach (Actor v in state.actors)
             {
-                if (!v.Up || !v.Survivor) continue; float d = Math.Min(ToBody(at, v.pose), ToBody(at + Vec3.Up * 0.8f, v.pose)); if (d > balance.slamOuter || Blocked(a.pose.head, v.pose.Chest)) continue; Vec3 away = (v.pose.head - at).Flat.Normalized;
+                if (!v.Up || !v.Survivor) continue; float d = Math.Min(ToBody(at, v.pose), ToBody(at + Vec3.Up * 0.8f, v.pose)); if (d > balance.slamOuter * z || Blocked(a.pose.head, v.pose.Chest)) continue; Vec3 away = (v.pose.head - at).Flat.Normalized;
                 Hurt(v, a, d < balance.slamInner ? balance.slamDamage : balance.slamEdge, away * (d < balance.slamInner ? 3 : 5.5f) + Vec3.Up * 2.6f);
             }
             for (int i = 0; i < level.devices.Count; i++) if (place.panels[i] != null && place.panels[i].enabled && level.devices[i].breakable && place.panels[i].Distance(at, out _) < 1.3f) Break(i, a, a.Has(Upgrade.Siege) ? 4 : 2);

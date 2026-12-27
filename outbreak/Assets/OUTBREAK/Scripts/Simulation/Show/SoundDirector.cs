@@ -132,6 +132,11 @@ namespace Outbreak.Simulation
             if (speech.Count == 0) return; var q = speech.Dequeue(); if (time - q.asked > 9) return; float wait = 0; if (q.chime && speaking < -4) { Flat("pa_chime", 0.35f); wait = 0.9f; }
             SoundVoice v = Flat(q.line, q.chime ? 0.62f : 0.9f, 1, wait, Bus.Effects); if (v == null) return; v.pitch = 1; speaking = v.clip.seconds + wait + 0.5f; captions.Add(new Caption { text = q.text, speech = true, left = v.clip.seconds + wait + 1.2f });
         }
+        /// <summary>A sound the story asks for. What it means is written down for whoever cannot hear it.</summary>
+        public void Told(in Cue c)
+        {
+            Play(c.sound, c.at, c.loud, c.range, c.pitch, c.delay); if (c.delay > 0.1f || Vec3.Distance(c.at, ear.head) > c.range) return; string t = c.sound switch { "mimic" => "[a voice, almost]", "scratch" => "[scratching inside the wall]", "crawl" => "[something crawls overhead]", "breath_near" => "[breathing, close]", "metal_fall" => "[metal falls]", "steps_far" => "[footsteps, somewhere]", "radio_wrong" => "[the radio says something that is not a word]", "wet_move" => "[something wet is dragged]", "far_scream" => "[a scream, far away]", _ => null }; if (t != null) Note(t, c.at, 2.6f);
+        }
         void Note(string text, Vec3 at, float seconds = 2.2f) { foreach (Caption c in captions) if (c.text == text && Vec3.Distance(c.at, at) < 6) { c.left = seconds; c.at = at; return; } if (captions.Count < 6) captions.Add(new Caption { text = text, at = at, placed = true, left = seconds }); }
 
         /// <summary>A dead one comes down; a piece of one lands.</summary>
@@ -229,7 +234,7 @@ namespace Outbreak.Simulation
             }
         }
         float lockSaid = -99;
-        float cried = -9; static float Deep(Actor a) => a == null ? 1 : a.creature == Creature.Origin ? 0.6f : a.creature == Creature.Warden ? 0.85f : 1;
+        float cried = -9; static float Deep(Actor a) => a == null ? 1 : a.creature == Creature.Origin ? 0.6f : a.creature == Creature.Warden ? 0.85f * Breed.Of(a.variant).voice : a.Infected ? Breed.Of(a.variant).voice : 1;
         static string Roar(Creature c) => c switch { Creature.Howler => "howler_scream", Creature.Brute => "brute_roar", Creature.Warden => "brute_roar", Creature.Origin => "howler_scream", Creature.Spore => "spore_burst", _ => "stalker_leap" };
         DeviceKind Kind(int device) => place != null && device >= 0 && device < place.level.devices.Count ? place.level.devices[device].kind : DeviceKind.Door;
         /// <summary>The detector is held by somebody: only they and those next to them hear it tick; a find rings from its own place in the picture, not in the room.</summary>
@@ -301,7 +306,7 @@ namespace Outbreak.Simulation
                     if (h == 0) { s.left = p; s.on0 = on; } else { s.right = p; s.on1 = on; }
                 }
                 if (a.burn > 0) Keep("burn" + a.index, "burn_loop", a.pose.Chest, 0.8f, 22);
-                if (a.Up && a.Infected && a.creature != Creature.None && a.act != Act.Stunned && (s.call -= dt * (1 + Chase)) <= 0) { s.call = rng.Range(3.5f, 9f); Play(Call(a.creature) + "_idle", a.pose.head, a.hidden > 0.6f ? 0.18f : 0.8f, a.creature == Creature.Brute ? 30 : 20); if (a.hidden < 0.6f && far < 16) Note(a.creature switch { Creature.Stalker => "[clicking]", Creature.Howler => "[rattling breath]", Creature.Brute => "[heavy grunting]", _ => "[bubbling]" }, a.pose.head); }
+                if (a.Up && a.Infected && a.creature != Creature.None && a.act != Act.Stunned && a.Kin != Variant.Mimic && !(a.Kin == Variant.Lurker && a.pose.velocity.Length < 0.3f) && (s.call -= dt * (1 + Chase)) <= 0) { s.call = rng.Range(3.5f, 9f) * (a.Kin == Variant.Crawler ? 0.35f : 1); if (a.Kin == Variant.Crawler) { Play("crawl", a.pose.head, 0.8f, 26, 1.1f); if (far < 18) Note("[many hands, running]", a.pose.head); } else Play(Call(a.creature) + "_idle", a.pose.head, a.hidden > 0.6f ? 0.18f : 0.8f, a.creature == Creature.Brute ? 30 : 20, Deep(a)); if (a.hidden < 0.6f && far < 16) Note(a.creature switch { Creature.Stalker => "[clicking]", Creature.Howler => "[rattling breath]", Creature.Brute => "[heavy grunting]", _ => "[bubbling]" }, a.pose.head); }
                 if (a.life == Life.Downed && (s.call -= dt) <= 0) { s.call = rng.Range(3f, 6f); Play("grunt", a.pose.head, 0.5f, 16, 0.9f); Play("cough", a.pose.head, 0.4f, 16, 0.9f, 0.7f); }
             }
         }

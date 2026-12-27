@@ -17,13 +17,13 @@ namespace Outbreak.Simulation
     /// An infected creature that nobody plays. It knows only what it has seen, heard and remembers. It gets things wrong: it goes to where a sound
     /// seemed to come from, it loses people in the dark, and it can be led astray.
     /// </summary>
-    public sealed class HunterBrain : Brain
+    public sealed partial class HunterBrain : Brain
     {
         sealed class Memory { public Vec3 at, going; public float seen = -99, heard = -99, awareness, lit, litAt = -9; public bool visible; public float distance; }
         readonly Memory[] minds = new Memory[MatchState.Actors]; public HunterState State { get; private set; } = HunterState.Patrol; public int Target { get; private set; } = -1;
         float stateTime, heardUpTo, senseIn, react, patience, strikeWind = -1, dodge; int goal = -1; Vec3 lead; float leadTime = -99, leadTrust; int searchLeft; readonly List<(Vec3 at, float until)> fooled = new List<(Vec3, float)>(); readonly List<int> searched = new List<int>(); Vec3 aim; int plan = -1; bool sneaking;
         /// <summary>The rooms it belongs to (null: everywhere); whether it only watches. For somebody who plays alone.</summary>
-        public HashSet<int> Grounds; public bool passive; public Actor Body => me; public float SeenAgo => m.solo == null ? 99 : now - minds[m.solo.me.index].seen; public float Awareness => m.solo == null ? 0 : minds[m.solo.me.index].awareness; float calmUntil, tired; Vec3? errand; float errandSpeed; Action errandDone; float noticeIn; Solo Solo => m.solo;
+        public HashSet<int> Grounds; public bool passive, stares; public Actor Body => me; public float SeenAgo => m.solo == null ? 99 : now - minds[m.solo.me.index].seen; public float Awareness => m.solo == null ? 0 : minds[m.solo.me.index].awareness; float calmUntil, tired; Vec3? errand; float errandSpeed; Action errandDone; float noticeIn; Solo Solo => m.solo;
         /// <summary>Whether a creature that belongs elsewhere may be in that room at all.</summary>
         bool Barred(int room) => Solo != null && Solo.director.Taboo(room);
         /// <summary>Loses interest and goes far away from there.</summary>
@@ -37,27 +37,28 @@ namespace Outbreak.Simulation
         public void Send(Vec3 to, float speed, Action then = null) { errand = to; errandSpeed = speed; errandDone = then; goal = -1; } public bool OnErrand => errand != null;
         /// <summary>It knows exactly where somebody is, and comes.</summary>
         public void Set(Actor on) { Memory k = minds[on.index]; k.seen = now; k.at = on.pose.head; k.awareness = 1.3f; calmUntil = 0; passive = false; Target = on.index; react = 0.2f; Go(HunterState.Chase); }
-        Creature kind = Creature.None; Maim maimed; Pack Pack => m.pack; CreatureSpec Spec => m.balance.Of(me.creature);
+        Creature kind = Creature.None; Maim maimed; Pack Pack => m.pack; CreatureSpec Spec => m.balance.Of(me);
 
         public HunterBrain(Match m, Actor a) : base(m, a) { for (int i = 0; i < minds.Length; i++) minds[i] = new Memory(); heardUpTo = m.time; Shape(); }
         public override string Mood => State + (Target >= 0 ? "@" + Target : "");
 
         void Shape()
         {
-            kind = me.creature; body.legs.climbsAnything = kind == Creature.Stalker && (me.maim & (Maim.LostLeft | Maim.LostRight)) == 0; body.legs.radius = kind == Creature.Brute ? 0.4f : 0.2f; body.legs.height = kind == Creature.Brute ? 1.15f : 0.7f; if (kind == Creature.Warden) { body.legs.climbsAnything = true; body.legs.radius = 0.34f; body.legs.height = 1.05f; } body.stand = kind == Creature.Warden ? 1.12f : kind == Creature.Brute ? 1.08f : kind == Creature.Stalker ? 0.62f : kind == Creature.Howler ? 0.98f : 0.88f;
+            kind = me.creature; float z = body.size = me.Size; body.legs.climbsAnything = kind == Creature.Stalker && (me.maim & (Maim.LostLeft | Maim.LostRight)) == 0; body.legs.radius = kind == Creature.Brute ? 0.4f : 0.2f; body.legs.height = kind == Creature.Brute ? 1.15f : 0.7f; if (kind == Creature.Warden) { body.legs.climbsAnything = true; body.legs.radius = 0.34f; body.legs.height = 1.05f; } body.stand = kind == Creature.Warden ? 1.12f : kind == Creature.Brute ? 1.08f : kind == Creature.Stalker ? 0.62f : kind == Creature.Howler ? 0.98f : 0.88f; body.stand *= z; if (z > 1.2f) { body.legs.radius = 0.46f; body.legs.height = 1.35f; } if (Kin == Variant.Crawler || Kin == Variant.Spawn) { body.legs.climbsAnything = false; body.legs.height = 0.45f; body.legs.radius = 0.16f; }
         }
-        float Fast => (kind == Creature.Stalker ? 4.75f : kind == Creature.Howler ? 4.35f : kind == Creature.Brute ? 4.05f : kind == Creature.Warden ? 4.3f : 3.9f) * (0.88f + skill * 0.07f) * (me.Has(Upgrade.LongLimbs) ? 1.07f : 1) * (me.Has(Upgrade.ThickHide) ? 0.96f : 1) * (Solo != null ? Solo.hard.pace : 1) * ((me.maim & Maim.HurtLegs) != 0 ? 0.68f : 1) * ((me.maim & (Maim.LostLeft | Maim.LostRight)) != 0 ? 0.88f : 1) * (me.fury > 0 ? 1.12f : 1);
+        float Fast => Breed.Of(me.variant).pace * (kind == Creature.Stalker ? 4.75f : kind == Creature.Howler ? 4.35f : kind == Creature.Brute ? 4.05f : kind == Creature.Warden ? 4.3f : 3.9f) * (0.88f + skill * 0.07f) * (me.Has(Upgrade.LongLimbs) ? 1.07f : 1) * (me.Has(Upgrade.ThickHide) ? 0.96f : 1) * (Solo != null ? Solo.hard.pace : 1) * ((me.maim & Maim.HurtLegs) != 0 ? 0.68f : 1) * ((me.maim & (Maim.LostLeft | Maim.LostRight)) != 0 ? 0.88f : 1) * (me.fury > 0 ? 1.12f : 1);
         void Go(HunterState s) { if (State == s) return; State = s; stateTime = 0; goal = -1; body.Unperch(); body.look = null; body.reach = null; sneaking = false; if (s != HunterState.Attack) { plan = -1; strikeWind = -1; } }
 
         protected override void Mind(float dt)
         {
             if (kind != me.creature || maimed != me.maim) { maimed = me.maim; Shape(); } stateTime += dt; dodge -= dt; body.grip = false; if (!me.Up) { body.speed = 0; body.Stop(); return; }
-            if (me.act == Act.Stunned) { if (State != HunterState.Recover) { Go(HunterState.Recover); body.Stop(); } body.headLow = true; body.speed = 0; return; } body.headLow = false; Grow();
+            if (me.act == Act.Stunned) { if (State != HunterState.Recover) { Go(HunterState.Recover); body.Stop(); } body.headLow = true; body.speed = 0; return; } body.headLow = false; Grow(); if (me.variant != 0) { Kind_(dt); if (!me.Up) return; }
             if (m.state.phase == MatchPhase.HeadStart) { body.speed = 1; if (stateTime > 3 && !body.Moving) { stateTime = 0; Room r = m.level.RoomAt(me.pose.head); if (r != null) goal = NodeNear(new Vec3(rng.Range(r.box.min.x + 1, r.box.max.x - 1), r.box.min.y + 0.8f, rng.Range(r.box.min.z + 1, r.box.max.z - 1))); } if (goal >= 0) GoTo(goal, 1.2f, 99); return; }
-            if (errand != null) { MindDoor(dt); if (goal < 0) goal = NodeNear(errand.Value); if (GoTo(goal, errandSpeed, 4) || Lost && stateTime > 6) { errand = null; goal = -1; Action f = errandDone; errandDone = null; f?.Invoke(); } return; }
+            if (errand != null) { MindDoor(dt); if (goal < 0) goal = NodeNear(errand.Value); if (stares && Solo != null) body.look = Solo.me.pose.head; if (GoTo(goal, errandSpeed, 4) || Lost && stateTime > 6) { errand = null; goal = -1; Action f = errandDone; errandDone = null; f?.Invoke(); } return; }
             if (passive) { body.speed = 0; if (Solo != null && SeesPoint(Solo.me.pose.head, 18)) body.look = Solo.me.pose.head; return; }
-            if ((senseIn -= dt) <= 0) { See(0.13f); senseIn = 0.13f; } if (now < calmUntil) heardUpTo = now; else Hear(); tired -= dt; if (Solo != null) Notice(dt); Flares(); MindDoor(dt); if (body.stuckAt < 0 && State != HunterState.Attack) body.reach = null;
+            if ((senseIn -= dt) <= 0) { See(0.13f); senseIn = 0.13f; } if (now < calmUntil || Notices < 50) heardUpTo = now; else Hear(); tired -= dt; if (Solo != null) Notice(dt); Flares(); MindDoor(dt); if (body.stuckAt < 0 && State != HunterState.Attack) body.reach = null;
             int best = now < calmUntil ? -1 : Choose(); if (best >= 0) { if (Target != best) { Target = best; react = 0.55f - skill * 0.12f + (Solo != null && Solo.plan.difficulty == Difficulty.Story ? 0.35f : 0); } if (State != HunterState.Chase && State != HunterState.Attack && State != HunterState.Recover && State != HunterState.Retreat) Go(HunterState.Chase); }
+            if (Kin == Variant.Lurker && State > HunterState.Patrol && State < HunterState.Chase) Go(HunterState.Patrol);
             switch (State)
             {
                 case HunterState.Idle: if (stateTime > 1.5f) Go(HunterState.Patrol); break;
@@ -82,12 +83,12 @@ namespace Outbreak.Simulation
                 {
                     float angle = d > 0.01f ? Vec3.Dot(to / d, dir) : 1; if (now - k.litAt > 0.4f) { k.litAt = now; k.lit = m.place.Light(v.pose.head); }
                     // Light, movement, distance and the corner of the eye: all of it decides how quickly somebody is noticed.
-                    float range = Mathx.Lerp(5.5f, 24, k.lit) * sight, cone = angle > 0.62f ? 1 : angle > 0.1f ? 0.45f : d < 1.6f ? 0.8f : 0;
+                    float range = Mathx.Lerp(5.5f, 24, k.lit) * sight, cone = angle > 0.62f ? 1 : angle > 0.1f ? 0.45f : d < 1.6f ? 0.8f : 0; if (Kin == Variant.Lurker && den >= 0 && d < 4.4f) { cone = 1; range = 6; }
                     if (d < range && cone > 0 && (W.CanSee(eye, v.pose.head) || W.CanSee(eye, v.pose.Chest))) { float move = 0.45f + Mathx.Clamp01(v.pose.velocity.Length / 3); float rate = cone * move * (1.15f - d / range) * (1.6f + skill * 0.9f) * (0.4f + k.lit * 0.8f); if (Target == v.index && now - k.seen < 3) rate *= 3; k.awareness = Math.Min(1.4f, k.awareness + rate * dt * (d < 3 ? 3 : 1.6f)); seen = k.awareness >= 1; if (!seen && k.awareness > 0.45f && State <= HunterState.Listen) body.look = v.pose.head; }
                     else k.awareness = Math.Max(0, k.awareness - dt * 0.5f);
                 }
                 else k.awareness = Math.Max(0, k.awareness - dt * 0.5f);
-                k.visible = seen; if (seen) { k.seen = now; k.at = v.pose.head; k.going = v.pose.velocity; Pack.Tell(v.index, v.pose.head, now, me.index); }
+                if (seen && d > Notices) { seen = false; k.awareness = 0.9f; } k.visible = seen; if (seen) { k.seen = now; k.at = v.pose.head; k.going = v.pose.velocity; Pack.Tell(v.index, v.pose.head, now, me.index); }
                 else if (v.marked > 0) { k.heard = now; k.at = v.pose.head; }
             }
         }
@@ -115,7 +116,7 @@ namespace Outbreak.Simulation
 
         void Flares()
         {
-            if (dodge > 0 || State == HunterState.Retreat) return; if (kind == Creature.Warden && Solo != null && now < calmUntil) return; foreach (Item i in S.items) if (i.kind == ItemKind.Flare && i.active && Vec3.Distance(i.position, me.pose.head) < m.balance.flareRadius + 0.6f && (kind != Creature.Brute || rng.Chance(0.02f)) && SeesPoint(i.position + Vec3.Up * 0.2f)) { lead = i.position; Go(HunterState.Retreat); patience = 3; dodge = 7; return; }
+            if (dodge > 0 || State == HunterState.Retreat) return; if (kind == Creature.Warden && Solo != null && now < calmUntil) return; foreach (Item i in S.items) if (i.kind == ItemKind.Flare && i.active && Vec3.Distance(i.position, me.pose.head) < m.balance.flareRadius + 0.6f && !Breed.Of(me.variant).boss && (kind != Creature.Brute || rng.Chance(0.02f)) && SeesPoint(i.position + Vec3.Up * 0.2f)) { lead = i.position; Go(HunterState.Retreat); patience = 3; dodge = 7; return; }
         }
 
         /// <summary>Who is worth going after: near, seen just now, hurt; and not always whoever the others are after.</summary>
@@ -132,8 +133,9 @@ namespace Outbreak.Simulation
 
         void Patrol(float dt)
         {
-            if (kind == Creature.Howler && me.cool1 <= 0 && stateTime > 4 && plan < 0 && me.act == Act.None && m.rules.abilities) { plan = 1; Do(CommandKind.Charge, 1, 1); } if (plan == 1 && me.act == Act.Pulse && me.actTime >= me.actLength) { Do(CommandKind.Ability, 1); plan = -1; }
-            Downed(); if (State != HunterState.Patrol) return; if (kind == Creature.Spore && m.rules.abilities && me.act == Act.None && plan < 0 && stateTime > 6 && !body.Moving) { if (me.cool2 <= 0 && NearGrowth()) plan = 2; else if (me.cool1 <= 0) plan = 1; if (plan > 0) Do(CommandKind.Charge, plan, 1); } if (kind == Creature.Spore && plan > 0) { if (me.act != Act.None && me.actTime >= me.actLength) { Do(CommandKind.Ability, plan); plan = -1; } else if (me.act == Act.None) plan = -1; body.speed = 0; return; }
+            if (me.variant != 0 && Own(dt)) return;
+            if (kind == Creature.Howler && me.cool1 <= 0 && Spec.cool[1] > 0 && stateTime > 4 && plan < 0 && me.act == Act.None && m.rules.abilities) { plan = 1; Do(CommandKind.Charge, 1, 1); } if (plan == 1 && me.act == Act.Pulse && me.actTime >= me.actLength) { Do(CommandKind.Ability, 1); plan = -1; }
+            Downed(); if (State != HunterState.Patrol) return; if (kind == Creature.Spore && m.rules.abilities && me.act == Act.None && plan < 0 && stateTime > 6 && !body.Moving) { if (me.cool2 <= 0 && Spec.cool[2] > 0 && NearGrowth()) plan = 2; else if (me.cool1 <= 0 && Spec.cool[1] > 0) plan = 1; if (plan > 0) Do(CommandKind.Charge, plan, 1); } if (kind == Creature.Spore && plan > 0) { if (me.act != Act.None && me.actTime >= me.actLength) { Do(CommandKind.Ability, plan); plan = -1; } else if (me.act == Act.None) plan = -1; body.speed = 0; return; }
             if (goal < 0) { goal = Somewhere(); patience = rng.Range(0.6f, 2.2f); if (kind == Creature.Stalker) patience = rng.Range(3f, 9f); return; }
             if (GoTo(goal, Fast * (kind == Creature.Stalker ? 0.55f : 0.66f), 6) || Lost) { patience -= dt; if (kind == Creature.Stalker && !body.Perched && patience > 2.5f) body.Perch(); if (patience <= 0) { if (rng.Chance(0.35f)) Go(HunterState.Listen); else { goal = -1; body.Unperch(); } } }
         }
@@ -157,7 +159,7 @@ namespace Outbreak.Simulation
 
         void Listen()
         {
-            body.speed = 0; body.Stop(); body.look = me.pose.head + Vec3.FromYaw(body.yaw + (float)Math.Sin(stateTime * 1.4f) * 1.1f) * 3; if (kind == Creature.Howler && me.cool1 <= 0 && me.act == Act.None && m.rules.abilities && stateTime > 0.5f) Do(CommandKind.Charge, 1, 1); if (me.act == Act.Pulse && me.actTime >= me.actLength) Do(CommandKind.Ability, 1); if (stateTime > (kind == Creature.Howler ? 3.2f : 2)) Go(HunterState.Patrol);
+            body.speed = 0; body.Stop(); body.look = me.pose.head + Vec3.FromYaw(body.yaw + (float)Math.Sin(stateTime * 1.4f) * 1.1f) * 3; if (kind == Creature.Howler && Spec.cool[1] > 0 && me.cool1 <= 0 && me.act == Act.None && m.rules.abilities && stateTime > 0.5f) Do(CommandKind.Charge, 1, 1); if (me.act == Act.Pulse && me.actTime >= me.actLength) Do(CommandKind.Ability, 1); if (stateTime > (kind == Creature.Howler ? 3.2f : 2)) Go(HunterState.Patrol);
         }
 
         void BeginSearch(Vec3 around, int places) { lead = around; searchLeft = places; searched.Clear(); Go(HunterState.Search); }
@@ -199,16 +201,16 @@ namespace Outbreak.Simulation
         /// <summary>-1 = claws, 0..2 = an ability, -2 = nothing yet.</summary>
         int Pick(float d, Actor v)
         {
-            bool can = m.rules.abilities, level = Math.Abs(v.pose.head.y - me.pose.head.y) < 1.4f; if (body.Flying) return -2;
+            bool can = m.rules.abilities && Spec.cool[0] > 0, level = Math.Abs(v.pose.head.y - me.pose.head.y) < 1.4f * Math.Max(1, me.Size); if (body.Flying) return -2;
             switch (kind)
             {
                 case Creature.Stalker: if (can && me.cool0 <= 0 && d > 2 && d < 6.6f && v.pose.head.y - me.pose.head.y < 2.2f && Clear(v)) return 0; break;
                 case Creature.Howler: if (can && me.cool0 <= 0 && d > 2 && d < m.balance.screamRange * 0.8f && Clear(v)) return 0; break;
-                case Creature.Brute: if (can && me.cool0 <= 0 && d < 2.3f && level) return 0; if (can && me.cool1 <= 0 && d > 4 && d < 11 && level && Clear(v)) return 1; break;
-                case Creature.Warden: if (can && me.cool0 <= 0 && d < 2.3f && level) return 0; if (can && me.cool1 <= 0 && d > 3 && d < 7 && v.pose.head.y - me.pose.head.y < 2.2f && Clear(v)) return 1; break;
+                case Creature.Brute: if (can && me.cool0 <= 0 && d < 2.3f * me.Size && level) return 0; if (can && me.cool1 <= 0 && d > 4 && d < 11 && level && Clear(v)) return 1; break;
+                case Creature.Warden: if (can && me.cool0 <= 0 && d < 2.3f * me.Size && level) return 0; if (can && me.cool1 <= 0 && d > 3 && d < 7 && v.pose.head.y - me.pose.head.y < 2.2f && Clear(v)) return 1; break;
                 case Creature.Spore: if (can && me.cool0 <= 0 && d > 1.8f && d < 6 && Clear(v)) return 0; break;
             }
-            return d < 1.55f + me.pose.velocity.Length * 0.06f ? -1 : -2;
+            return d < 1.55f * (1 + (me.Size - 1) * 0.6f) + me.pose.velocity.Length * 0.06f ? -1 : -2;
         }
         bool Clear(Actor v) => !W.SphereCast(me.pose.Chest, v.pose.Chest, 0.14f, out _, ColliderFlags.Minor);
 
@@ -218,7 +220,7 @@ namespace Outbreak.Simulation
             if (plan == -1)
             {   // claws: draw back, then strike where the other one is, not where it will be
                 strikeWind += dt; float wind = 0.34f - skill * 0.05f; body.speed = Fast * 0.8f; GoTo(NodeNear(v.pose.head), Fast * 0.85f, 0.3f); Vec3 side = new Vec3(me.pose.headRot.Forward.z, 0, -me.pose.headRot.Forward.x) * 0.35f; int claw = (me.maim & Maim.LostRight) != 0 ? 0 : 1; if (claw == 0) side *= -1; body.reachHand = claw; body.reach = strikeWind < wind ? me.pose.head + side + Vec3.Up * 0.25f : v.pose.Chest;
-                if (strikeWind > wind + 0.08f) { Do(CommandKind.Strike, Target, 0, claw); if (me.lastStrike < 0.05f || strikeWind > wind + 0.35f) { lastAttack = now; react = me.lastStrike < 0.05f ? 0.55f : 0.15f; Go(HunterState.Chase); react = 0.35f; } } if (d > 3) Go(HunterState.Chase); return;
+                if (strikeWind > wind + 0.08f) { Do(CommandKind.Strike, Target, 0, claw); if (me.lastStrike < 0.05f || strikeWind > wind + 0.35f) { lastAttack = now; react = me.lastStrike < 0.05f ? 0.55f : 0.15f; Go(HunterState.Chase); react = 0.35f; if (Kin == Variant.Crawler) Escape(v.pose.head, 0.9f); } } if (d > 3) Go(HunterState.Chase); return;
             }
             Act wound = Match.WindUpOf(kind, plan); if (me.act == Act.Charge) { body.speed = m.balance.chargeSpeed; if (!charging) { charging = true; Vec3 to = Mathx.Clamp01(1) * 12f * me.actAim + me.pose.head; int n = ChargeEnd(to); if (n >= 0 && m.Finder.Find(body.StartNode, n, body.legs, way, 40)) body.Follow(way); } if (!body.Moving) { charging = false; lastAttack = now; } return; } charging = false;
             if (me.act == Act.Pounce || me.act == Act.Scream || me.act == Act.Slam) { body.speed = 0; return; }
@@ -244,7 +246,7 @@ namespace Outbreak.Simulation
 
         protected override float DoorCost(int i)
         {
-            DeviceNow n = S.devices[i]; DeviceDef d = m.level.devices[i]; if (n.Has(DeviceFlags.Broken)) return 0; if (Solo != null && Solo.Firm(i)) return n.value > 0.6f && d.kind != DeviceKind.GrowthNode ? 0 : float.PositiveInfinity; if (d.name == "shutter_alpha" || d.name == "hatch_alpha") return n.value > 0.6f ? 0 : float.PositiveInfinity; if (d.kind == DeviceKind.BlastDoor) return n.value > 0.6f ? 0 : float.PositiveInfinity; if (d.kind == DeviceKind.GrowthNode) return n.value > 0.35f ? 60 : 0; if (d.kind == DeviceKind.Pane) return 2.5f; if (d.kind == DeviceKind.VentCover) return 2; if (d.kind == DeviceKind.Cabinet) return 0;
+            DeviceNow n = S.devices[i]; DeviceDef d = m.level.devices[i]; if (n.Has(DeviceFlags.Broken)) return 0; if ((Kin == Variant.Crawler || Kin == Variant.Spawn) && n.value < 0.5f && d.kind != DeviceKind.VentCover && d.kind != DeviceKind.GrowthNode) return float.PositiveInfinity; if (Solo != null && Solo.Firm(i)) return n.value > 0.6f && d.kind != DeviceKind.GrowthNode ? 0 : float.PositiveInfinity; if (d.name == "shutter_alpha" || d.name == "hatch_alpha") return n.value > 0.6f ? 0 : float.PositiveInfinity; if (d.kind == DeviceKind.BlastDoor) return n.value > 0.6f ? 0 : float.PositiveInfinity; if (d.kind == DeviceKind.GrowthNode) return n.value > 0.35f ? 60 : 0; if (d.kind == DeviceKind.Pane) return 2.5f; if (d.kind == DeviceKind.VentCover) return 2; if (d.kind == DeviceKind.Cabinet) return 0;
             if (n.Has(DeviceFlags.Locked) || n.Has(DeviceFlags.Bolted) || n.Has(DeviceFlags.Jammed)) return kind == Creature.Brute || kind == Creature.Warden ? 6 : 24; return n.value > 0.62f ? 0 : 1;
         }
         protected override void Force(int d, Vec3 at)
@@ -252,12 +254,12 @@ namespace Outbreak.Simulation
             if ((kind == Creature.Brute || kind == Creature.Warden) && m.rules.abilities) { DeviceNow n = S.devices[d]; if (n.Has(DeviceFlags.Locked) || n.Has(DeviceFlags.Bolted) || n.Has(DeviceFlags.Jammed)) { if (me.act == Act.None && me.cool0 <= 0) { Do(CommandKind.Charge, 0, 1); return; } if (me.act == Act.RaiseFists) { if (me.actTime >= me.actLength) Do(CommandKind.Ability, 0, 0, 1, at); return; } } }
             base.Force(d, at);
         }
-        protected override float Extra(int node) { if (Solo != null) { int r = Nav.nodes[node].room; if (Barred(r)) return 400; if (Grounds != null && !Grounds.Contains(r) && State < HunterState.Search) return 12; } if (kind != Creature.Stalker || State != HunterState.Patrol) return 0; ref NavNode n = ref Nav.nodes[node]; return Math.Min(1, n.always + (S.Powered(m.level.rooms[n.room].zone) ? n.mains : n.emergency)) * 0.35f; }
+        protected override float Extra(int node) { if (Solo != null) { if ((Kin == Variant.Lurker || Kin == Variant.Mimic) && State == HunterState.Patrol && Vec3.SqrDistance(Nav.nodes[node].position, Solo.me.pose.head) < 49) return 60; int r = Nav.nodes[node].room; if (Barred(r)) return 400; if (Grounds != null && !Grounds.Contains(r) && State < HunterState.Search) return 12; } if (kind != Creature.Stalker || State != HunterState.Patrol) return 0; ref NavNode n = ref Nav.nodes[node]; return Math.Min(1, n.always + (S.Powered(m.level.rooms[n.room].zone) ? n.mains : n.emergency)) * 0.35f; }
         /// <summary>It has been hit and knows it: from where, and if it can see who, by whom.</summary>
         public override void Hit(Actor by, Vec3 at)
         {
             if (by == null || !by.Survivor || me.act != Act.None || State == HunterState.Retreat && stateTime < 5) return; passive = false; calmUntil = 0; Memory k = minds[by.index]; k.awareness = Math.Max(k.awareness, 0.9f); k.heard = now; k.at = by.pose.head; lead = by.pose.head; leadTime = now; leadTrust = 1; body.Unperch();
-            if (kind == Creature.Stalker && State < HunterState.Chase && rng.Chance(0.45f)) { Escape(by.pose.head, 4); return; } if (SeesPoint(by.pose.head, 20) && me.blind <= 0) { k.seen = now; Target = by.index; react = 0.25f; if (State != HunterState.Attack) Go(HunterState.Chase); } else if (State < HunterState.Chase) Go(HunterState.Investigate);
+            if (kind == Creature.Stalker && me.variant == 0 && State < HunterState.Chase && rng.Chance(0.45f)) { Escape(by.pose.head, 4); return; } if (SeesPoint(by.pose.head, 20) && me.blind <= 0) { k.seen = now; Target = by.index; react = 0.25f; if (State != HunterState.Attack) Go(HunterState.Chase); } else if (State < HunterState.Chase) Go(HunterState.Investigate);
         }
         /// <summary>Away from here, for so long, to a place where it can lick its wounds.</summary>
         public void Escape(Vec3 from, float seconds) { errand = null; lead = from; Target = -1; Go(HunterState.Retreat); patience = seconds; dodge = seconds; }

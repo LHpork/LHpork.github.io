@@ -17,6 +17,8 @@ namespace Outbreak.Simulation
 
         public Expedition(Match m, SoloPlan plan) : base(m, plan) { contract = plan.contract ?? new Contract(); sector = contract.Where; tasks = contract.Tasks; rng = new Rng(contract.seed * 7 + contract.depth * 977u + 11); }
 
+        protected override float Odd(Director.Role r) => contract.Has(Modifier.Unknown) && r == director.cast[0] ? 1 : contract.depth < 2 ? 0 : Math.Min(0.7f, 0.15f + 0.08f * contract.depth + 0.06f * contract.difficulty);
+
         // ---- laying it out
 
         public override void Prepare() { base.Prepare(); S.tasks[0].code = 20; if (contract.Has(Modifier.Blackout)) S.power = 0; }

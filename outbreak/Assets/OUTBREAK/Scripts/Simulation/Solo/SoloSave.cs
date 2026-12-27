@@ -51,7 +51,7 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed class SoloSave
     {
-        public const int Version = 1, Missions = 10, Beasts = 7, Arenas = 5, BoardSize = 5;
+        public const int Version = 2, Missions = 10, Kinds = 7, Beasts = 13, Arenas = 5, BoardSize = 5;
         public int xp, spent; public readonly byte[] skills = new byte[32]; public byte abilities, ability; public readonly int[] materials = new int[6]; public uint recipes = 0b11, cosmetics; public readonly MissionRecord[] missions = new MissionRecord[Missions]; public Checkpoint going; /// <summary>An expedition that has not come up yet.</summary>
         public Contract contract;
         /// <summary>1 bit per document, recording, specimen, design and file on a person; per secret room.</summary>
@@ -78,7 +78,8 @@ namespace Outbreak.Simulation
         public void Count(SoloStat s, int n = 1) => stats[(int)s] = Math.Max(0, stats[(int)s] + n);
 
         /// <summary>Learns something about a creature. Returns true if it is new.</summary>
-        public bool Learn(Creature c, Insight i) { int k = (int)c; if (k <= 0 || k >= Beasts || (insights[k] & 1 << (int)i) != 0) return false; insights[k] |= (byte)(1 << (int)i); return true; }
+        public bool Learn(Creature c, Insight i) => Learn((int)c, i);
+        public bool Learn(int k, Insight i) { if (k <= 0 || k >= Beasts || (insights[k] & 1 << (int)i) != 0) return false; insights[k] |= (byte)(1 << (int)i); return true; }
 
         /// <summary>Puts a result on the board of its arena if it is good enough. Returns its place, 0 = the best, or -1.</summary>
         public int Enter(StandRecord r)
@@ -89,10 +90,11 @@ namespace Outbreak.Simulation
         public void Io(Wire w)
         {
             int v = Version; w.Count(ref v); if (v < 1 || v > Version) { w.Fail(); return; } w.Int(ref xp); w.Int(ref spent); for (int i = 0; i < skills.Length; i++) w.Byte(ref skills[i]); w.Byte(ref abilities); w.Byte(ref ability); for (int i = 0; i < materials.Length; i++) w.Int(ref materials[i]); w.UInt(ref recipes); w.UInt(ref cosmetics); foreach (MissionRecord m in missions) m.Io(w);
-            bool on = going != null; w.Bool(ref on); if (on) { going ??= new Checkpoint(); going.Io(w); } else going = null; on = contract != null; w.Bool(ref on); if (on) { contract ??= new Contract(); contract.Io(w); } else contract = null; for (int i = 0; i < finds.Length; i++) w.UInt(ref finds[i]); w.UInt(ref secrets); for (int i = 0; i < Beasts; i++) { w.Byte(ref insights[i]); w.UShort(ref met[i]); w.UShort(ref escaped[i]); w.UShort(ref stunned[i]); } w.UShort(ref variants);
+            bool on = going != null; w.Bool(ref on); if (on) { going ??= new Checkpoint(); going.Io(w); } else going = null; on = contract != null; w.Bool(ref on); if (on) { contract ??= new Contract(); contract.Io(w); } else contract = null; for (int i = 0; i < finds.Length; i++) w.UInt(ref finds[i]); w.UInt(ref secrets); for (int i = 0; i < Kinds; i++) Beast_(w, i); w.UShort(ref variants);
             w.UInt(ref decisions); w.Byte(ref endings); w.Byte(ref last); w.Int(ref plus); w.Byte(ref difficulty); w.UInt(ref modifiers); int n = board.Count; w.Count(ref n); if (n < 0 || n > 200) { w.Fail(); return; } if (!w.writing) board.Clear(); for (int i = 0; i < n && !w.Bad; i++) { StandRecord r = w.writing ? board[i] : new StandRecord(); r.Io(w); if (!w.writing) board.Add(r); }
-            n = stats.Length; w.Count(ref n); if (n < 0 || n > 200) { w.Fail(); return; } for (int i = 0; i < n; i++) { int s = i < stats.Length ? stats[i] : 0; w.Int(ref s); if (i < stats.Length) stats[i] = s; }
+            n = stats.Length; w.Count(ref n); if (n < 0 || n > 200) { w.Fail(); return; } for (int i = 0; i < n; i++) { int s = i < stats.Length ? stats[i] : 0; w.Int(ref s); if (i < stats.Length) stats[i] = s; } if (v > 1) for (int i = Kinds; i < Beasts; i++) Beast_(w, i);
         }
+        void Beast_(Wire w, int i) { w.Byte(ref insights[i]); w.UShort(ref met[i]); w.UShort(ref escaped[i]); w.UShort(ref stunned[i]); }
     }
 
     /// <summary>What playing alone brings to wear, down there and among others. It is looks only.</summary>

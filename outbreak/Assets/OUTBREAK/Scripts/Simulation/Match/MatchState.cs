@@ -74,6 +74,8 @@ namespace Outbreak.Simulation
         public bool Up => used && life == Life.Active; public bool InPlay => used && (life == Life.Active || life == Life.Downed || life == Life.Turning || life == Life.Dying);
         public int Item(int hand) => hand == 0 ? item0 : item1;
         public void Hold(int hand, int item) { if (hand == 0) item0 = item; else item1 = item; }
+        /// <summary>How large it is, compared with an ordinary one.</summary>
+        public float Size => variant == 0 || !Infected ? 1 : Breed.Of(variant).size; public Variant Kin => Infected ? (Variant)variant : Variant.None;
         public bool Has(Upgrade u) => (upgrades & 1 << (int)u) != 0;
 
         public void Io(Wire w)

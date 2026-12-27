@@ -63,7 +63,15 @@ namespace Outbreak.Simulation
         /// <summary>Forgets where the body was. Call it when somebody appears somewhere else.</summary>
         public void Reset() => started = false;
 
+        /// <summary>How large it is, compared with what its bones say. It moves as if it were not, in a world that is as much smaller.</summary>
+        public float size = 1; float was = 1;
         public void Update(in Pose given, in BodyLook look, float dt)
+        {
+            if (size == 1 && was == 1) { Move(given, look, dt); return; } if (size != was) { started = false; was = size; for (int i = 0; i < scale.Length; i++) scale[i] = Vec3.One * size; } float k = 1 / size; for (int i = 0; i < place.Length; i++) { place[i] *= k; scale[i] *= k; }
+            Pose p = given; p.head *= k; p.left *= k; p.right *= k; p.velocity *= k; BodyLook l = look; l.lookAt *= k; Func<Vec3, float, float> real = floor; if (real != null) floor = (at, down) => real(at * size, down * size) / size; Move(p, l, dt); floor = real; for (int i = 0; i < place.Length; i++) { place[i] *= size; scale[i] *= size; }
+        }
+
+        void Move(in Pose given, in BodyLook look, float dt)
         {
             if (!given.IsFinite) return; dt = Math.Min(dt, 0.1f); time += dt; Pose pose = Hurts(given, look, dt); if (started && fallen > 0 && !look.dies) started = false; Vec3 f = pose.headRot * Vec3.Forward; float yaw = Math.Abs(f.y) > 0.97f ? bodyYaw : (float)Math.Atan2(f.x, f.z); bool down = look.life == Life.Downed || fallen > 0.35f;
             if (!started || (pose.head - place[head]).SqrLength > 9) { started = true; bodyYaw = yaw; lean = style.lean; hip = Vec3.Zero; hipSpeed = Vec3.Zero; for (int s = 0; s < 2; s++) { stepping[s] = 1; sole[s] = from[s] = pose.head + Quat.FromYaw(yaw) * (Rest(foot[s]) - eye); } }

@@ -180,7 +180,7 @@ namespace Outbreak.Simulation
         {
             Solo s = Run; sound.solo = s; body.solo = s; HostSession h = session.Host; if (h == null) return; if (s == null) { h.paused = false; body.still = false; sound.paused = false; rising = false; return; } s.director.gentle = settings.gentle;
             standsStill += dt; bool over = live.phase == MatchPhase.Results; if (over) { if (!descended && s.wantsSave) { s.wantsSave = false; Kept(0); } if (rising) h.SkipResults(); } h.paused = !rising && standsStill > 0.4f && (loading || over || screens.Paused); body.still = h.paused; sound.paused = h.paused; if (h.paused && !over || loading) return;
-            while (s.speeches.Count > 0) sound.Tell(s.speeches.Dequeue()); while (s.cues.Count > 0) { Cue c = s.cues.Dequeue(); sound.Play(c.sound, c.at, c.loud, c.range, c.pitch, c.delay); } while (s.news.Count > 0) { (string text, string icon) = s.news.Dequeue(); screens.News(text, icon); }
+            while (s.speeches.Count > 0) sound.Tell(s.speeches.Dequeue()); while (s.cues.Count > 0) { Cue c = s.cues.Dequeue(); sound.Told(c); } while (s.news.Count > 0) { (string text, string icon) = s.news.Dequeue(); screens.News(text, icon); }
             if (s.wantsSave) { s.wantsSave = false; Kept(0.2f); } if (s.Reading != null && s.ReadFor > 0) { s.ReadFor -= dt; if (s.director.Dread >= Dread.Threat) s.ReadFor = 0; }
         }
 

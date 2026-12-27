@@ -223,7 +223,7 @@ namespace Outbreak.Simulation
         void Live(Item it, int h, bool fires, float dt) { if (it.kind != ItemKind.Baton) return; bool on = (it.mode & Match.ModeLive) != 0; quietFor = fires ? 0 : quietFor + dt; if (fires && !on && it.charge > 9 || on && quietFor > 5) { quietFor = 0; Send(CommandKind.Fire, h, -1); } }
         float quietFor;
         /// <summary>The point the middle of the picture is on.</summary>
-        Vec3 Sighted(Vec3 e) { Vec3 to = e + Look * 40; if (g.place.world.Raycast(e, to, out Hit h, ColliderFlags.SeeThrough | ColliderFlags.Minor)) to = h.position; foreach (Actor v in g.State.actors) if (v.Up && v.Infected && Hitbox.Meets(e, to, 0.05f, v.creature, v.pose, v.maim, out _, out Vec3 p)) to = p; return to; }
+        Vec3 Sighted(Vec3 e) { Vec3 to = e + Look * 40; if (g.place.world.Raycast(e, to, out Hit h, ColliderFlags.SeeThrough | ColliderFlags.Minor)) to = h.position; foreach (Actor v in g.State.actors) if (v.Up && v.Infected && Hitbox.Meets(e, to, 0.05f, v, v.pose, out _, out Vec3 p)) to = p; return to; }
 
         // R: open, a round out of the pouch, in with it, until it is full, and shut. The other hand does it, and has to be free.
         int loading = -1; float loadFor; int loadStep; bool reloads;

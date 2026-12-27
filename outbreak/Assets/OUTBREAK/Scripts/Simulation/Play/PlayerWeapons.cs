@@ -61,7 +61,7 @@ namespace Outbreak.Simulation
             Arm m = armed[h]; if (m.quiet > 0 || it.active && it.kind != ItemKind.Baton) return; float speed = swing.Length; bool live = it.kind == ItemKind.Baton && (it.mode & Match.ModeLive) != 0; float need = 1.7f; if (speed < need && !live) return;
             foreach (Actor v in state.actors)
             {
-                if (!v.Up || !v.Infected || Vec3.SqrDistance(v.pose.Chest, tip) > 6) continue; if (!Hitbox.Meets(before, tip, 0.05f + settings.assist * 0.04f, v.creature, v.pose, v.maim, out _, out Vec3 where) && !Hitbox.Meets(hand, tip, 0.04f + settings.assist * 0.04f, v.creature, v.pose, v.maim, out _, out where)) continue;
+                if (!v.Up || !v.Infected || Vec3.SqrDistance(v.pose.Chest, tip) > 6) continue; if (!Hitbox.Meets(before, tip, 0.05f + settings.assist * 0.04f, v, v.pose, out _, out Vec3 where) && !Hitbox.Meets(hand, tip, 0.04f + settings.assist * 0.04f, v, v.pose, out _, out where)) continue;
                 Vec3 off = where - hand; if (off.Length > w.length + 0.12f) where = hand + off.Normalized * (w.length + 0.1f); m.quiet = 0.32f + 0.1f * w.weight; send(new Command { kind = CommandKind.Swing, hand = h, target = v.index, position = where, direction = swing.ClampLength(12) }); Shake(h, Mathx.Clamp(speed / 7, 0.3f, 1), 0.05f + 0.03f * w.weight); return;
             }
             if (speed < 2.2f || !place.world.SphereCast(hand, tip, 0.015f, out Hit wall, ColliderFlags.Minor)) return; m.quiet = 0.35f; Vec3 p = wall.position; Shake(h, Mathx.Clamp(speed / 8, 0.25f, 0.9f), 0.045f); if (wall.solid.device >= 0 && wall.solid.device < state.devices.Length) send(new Command { kind = CommandKind.Hit, hand = h, target = wall.solid.device, value = Math.Min(12, speed + w.weight), position = p }); else moved(new MoveEvent { kind = MoveEventKind.Touch, hand = h, position = p, normal = wall.normal, speed = Math.Min(8, speed), surface = wall.solid.surface, device = -1 });
@@ -71,7 +71,7 @@ namespace Outbreak.Simulation
         public bool Blow(int h, Vec3 look)
         {
             Actor a = Me; int i = a?.Item(h) ?? -1; Weapon w = i >= 0 ? Weapon.Of(state.items[i].kind) : null; if (w == null) return false; Vec3 e = arms.head, hand = HandAt(h); float far = 1.0f + w.length, near = 99; int who = -1; Vec3 at = default;
-            foreach (Actor v in state.actors) if (v.Up && v.Infected && Vec3.Distance(v.pose.Chest, e) < far + 1 && Hitbox.Meets(e, e + look * far, 0.13f, v.creature, v.pose, v.maim, out _, out Vec3 p)) { float d = Vec3.Distance(p, e); if (d < near) { near = d; who = v.index; at = p; } }
+            foreach (Actor v in state.actors) if (v.Up && v.Infected && Vec3.Distance(v.pose.Chest, e) < far + 1 && Hitbox.Meets(e, e + look * far, 0.13f, v, v.pose, out _, out Vec3 p)) { float d = Vec3.Distance(p, e); if (d < near) { near = d; who = v.index; at = p; } }
             if (who < 0) return false; Vec3 off = at - hand; if (off.Length > w.length + 0.1f) at = hand + off.Normalized * (w.length + 0.1f); armed[h].quiet = 0.3f; send(new Command { kind = CommandKind.Swing, hand = h, target = who, position = at, direction = look * 6.5f }); Shake(h, 0.8f, 0.07f); return true;
         }
 

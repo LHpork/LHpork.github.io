@@ -38,6 +38,11 @@ namespace Outbreak.Simulation
             Vec3 u = b - a, v = d - c, w = a - c; float A = u.SqrLength, B = Vec3.Dot(u, v), C = v.SqrLength, D = Vec3.Dot(u, w), E = Vec3.Dot(v, w), det = A * C - B * B; s = A < 1e-9f ? 0 : det > 1e-7f ? Mathx.Clamp01((B * E - C * D) / det) : 0; float t = C < 1e-9f ? 0 : Mathx.Clamp01((B * s + E) / C); if (A > 1e-9f) s = Mathx.Clamp01((B * t - D) / A); return Vec3.Distance(a + u * s, c + v * t);
         }
 
+        /// <summary>The same for one that may be larger or smaller than its kind: everything is measured as if it were not.</summary>
+        public static bool Meets(Vec3 a, Vec3 b, float r, Actor v, in Pose p, out HitZone zone, out Vec3 at)
+        {
+            float k = v.Size; if (k == 1) return Meets(a, b, r, v.creature, p, v.maim, out zone, out at); Vec3 h = p.head; Pose q = p; q.left = h + (p.left - h) / k; q.right = h + (p.right - h) / k; bool hit = Meets(h + (a - h) / k, h + (b - h) / k, r / k, v.creature, q, v.maim, out zone, out at); at = h + (at - h) * k; return hit;
+        }
         /// <summary>Whether something of this thickness that goes from a to b meets the body, where first, and on which part.</summary>
         public static bool Meets(Vec3 a, Vec3 b, float r, Creature c, in Pose p, Maim gone, out HitZone zone, out Vec3 at)
         {

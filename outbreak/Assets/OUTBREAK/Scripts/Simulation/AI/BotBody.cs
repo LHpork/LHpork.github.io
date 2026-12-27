@@ -11,7 +11,7 @@ namespace Outbreak.Simulation
     {
         public readonly Match match; public readonly Actor actor; public readonly PathAgent legs = new PathAgent();
         /// <summary>Where the body stands, and how high the head is above that.</summary>
-        public Vec3 feet; public float yaw, stand = 0.86f, speed; public Vec3 velocity;
+        public Vec3 feet; public float yaw, stand = 0.86f, speed, size = 1; public Vec3 velocity;
         public bool Moving => index < path.Count - 1 || leap != null; public bool Flying => flying; public bool Perched => perch > 0.99f; public bool Arrived => !Moving && !flying;
         public Vec3? look, reach; public int reachHand = 1; public bool grip;
         /// <summary>A door that will not open.</summary>
@@ -97,22 +97,22 @@ namespace Outbreak.Simulation
         void Write(float dt)
         {
             Vec3 f = Vec3.FromYaw(yaw), r = new Vec3(f.z, 0, -f.x); float pace = velocity.Length; float high = stand; bool down = actor.life == Life.Downed; if (down) high = 0.42f; if (actor.pose.Has(64) || headLow) high *= 0.72f;
-            int node = Node; if (node >= 0) high = Math.Min(high, Math.Max(0.45f, Nav.nodes[node].headroom - 0.28f)); Vec3 head = feet + Vec3.Up * (high + perch * perchHeight - (perch > 0 ? perch * 0.35f : 0)) + f * Mathx.Clamp(pace * 0.05f, 0, 0.25f);
-            gait += pace * dt / 1.25f; head.y += (float)Math.Sin(gait * Mathx.Tau) * Mathx.Clamp01(pace / 3) * 0.045f; smoothHead = Vec3.Lerp(smoothHead, head, flying ? 1 : Mathx.Damp(0.03f, dt)); if (Vec3.Distance(smoothHead, head) > 0.8f) smoothHead = head; head = smoothHead;
+            int node = Node; if (node >= 0) high = Math.Min(high, Math.Max(Math.Min(0.45f, stand), Nav.nodes[node].headroom - 0.28f)); Vec3 head = feet + Vec3.Up * (high + perch * perchHeight - (perch > 0 ? perch * 0.35f : 0)) + f * Mathx.Clamp(pace * 0.05f, 0, 0.25f);
+            gait += pace * dt / (1.25f * size); head.y += (float)Math.Sin(gait * Mathx.Tau) * Mathx.Clamp01(pace / 3) * 0.045f; smoothHead = Vec3.Lerp(smoothHead, head, flying ? 1 : Mathx.Damp(0.03f, dt)); if (Vec3.Distance(smoothHead, head) > 0.8f) smoothHead = head; head = smoothHead;
             Vec3 want = look.HasValue ? look.Value - head : pace > 0.5f ? velocity : f; want.y = Mathx.Clamp(want.y, -2, 2); if (want.SqrLength < 0.01f) want = f; lookNow = Vec3.Lerp(lookNow, want.Normalized, Mathx.Damp(0.09f, dt)); if (lookNow.SqrLength < 0.01f) lookNow = f; Quat gaze = Quat.Look(lookNow.Normalized, Vec3.Up);
             bool climbing = leap != null && kind == EdgeKind.Climb, swims = leap != null && kind == EdgeKind.Swim || node >= 0 && Nav.nodes[node].water; byte flags = 0;
             for (int i = 0; i < 2; i++)
             {
-                float phase = gait + i * 0.5f; phase -= (float)Math.Floor(phase); Vec3 s = r * (i == 0 ? -0.26f : 0.26f), goal;
-                if (reach.HasValue && i == reachHand) goal = head + (reach.Value - head).ClampLength(0.82f);
+                float phase = gait + i * 0.5f; phase -= (float)Math.Floor(phase); Vec3 s = r * ((i == 0 ? -0.26f : 0.26f) * size), goal;
+                if (reach.HasValue && i == reachHand) goal = head + (reach.Value - head).ClampLength(0.82f * size);
                 else if (perch > 0.05f) { goal = head + s * 1.2f + f * (i == 0 ? 0.15f : -0.1f) + Vec3.Up * 0.42f; flags |= (byte)(4 << i); }
                 else if (flying) goal = head + s + f * 0.55f + Vec3.Up * 0.05f;
                 else if (climbing) { goal = head + s * 0.5f + f * 0.32f + Vec3.Up * ((float)Math.Sin((phase + 0.25f) * Mathx.Tau) * 0.3f + 0.12f); flags |= (byte)(4 << i); }
                 else if (swims) goal = head + s * (1.2f + (float)Math.Cos(phase * Mathx.Tau) * 0.5f) + f * (0.25f + (float)Math.Sin(phase * Mathx.Tau) * 0.4f) - Vec3.Up * 0.2f;
                 else if (pace < 0.35f) { goal = feet + s * 1.05f + f * 0.2f + Vec3.Up * 0.05f; if (!down && high > 0.7f && actor.Survivor) goal = Vec3.Lerp(goal, head + s + f * 0.2f + Vec3.Down * 0.45f, 0.75f); }
-                else if (phase < 0.5f) { if (Vec3.FlatDistance(plant[i], feet) > 0.95f || plant[i] == Vec3.Zero) plant[i] = feet + s + velocity * 0.12f + f * 0.32f + Vec3.Up * 0.05f; goal = plant[i]; goal.y = feet.y + 0.05f; }
-                else { float t = (phase - 0.5f) * 2; Vec3 next = feet + s + velocity * 0.1f + f * 0.4f; goal = Vec3.Lerp(plant[i], next, Mathx.Smooth(t)); goal.y = feet.y + 0.05f + (float)Math.Sin(t * Mathx.Pi) * 0.3f; if (t > 0.9f) plant[i] = next.WithY(feet.y + 0.05f); }
-                Vec3 off = goal - head; if (off.Length > 1.05f) goal = head + off.Normalized * 1.05f; hand[i] = Vec3.Lerp(hand[i], goal, Mathx.Damp(phase < 0.5f && pace > 1 ? 0.012f : 0.035f, dt)); if (Vec3.Distance(hand[i], head) > 1.4f) hand[i] = goal;
+                else if (phase < 0.5f) { if (Vec3.FlatDistance(plant[i], feet) > 0.95f * size || plant[i] == Vec3.Zero) plant[i] = feet + s + velocity * 0.12f + f * (0.32f * size) + Vec3.Up * 0.05f; goal = plant[i]; goal.y = feet.y + 0.05f; }
+                else { float t = (phase - 0.5f) * 2; Vec3 next = feet + s + velocity * 0.1f + f * (0.4f * size); goal = Vec3.Lerp(plant[i], next, Mathx.Smooth(t)); goal.y = feet.y + 0.05f + (float)Math.Sin(t * Mathx.Pi) * 0.3f; if (t > 0.9f) plant[i] = next.WithY(feet.y + 0.05f); }
+                Vec3 off = goal - head; if (off.Length > 1.05f * size) goal = head + off.Normalized * (1.05f * size); hand[i] = Vec3.Lerp(hand[i], goal, Mathx.Damp(phase < 0.5f && pace > 1 ? 0.012f : 0.035f, dt)); if (Vec3.Distance(hand[i], head) > 1.4f * size) hand[i] = goal;
             }
             if (grip) flags |= 3; if (swims) flags |= 32; else if (!flying && perch < 0.05f) flags |= 16; if (headLow) flags |= 64;
             Quat palms = Quat.Look((f + Vec3.Down * 0.4f).Normalized, Vec3.Up); actor.pose = new Pose { head = head, headRot = gaze, left = hand[0], right = hand[1], leftRot = palms, rightRot = palms, velocity = perch > 0.05f ? Vec3.Zero : velocity, flags = flags };

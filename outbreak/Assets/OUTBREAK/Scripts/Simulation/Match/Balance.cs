@@ -53,6 +53,9 @@ namespace Outbreak.Simulation
 
         public CreatureSpec Of(Creature c) { foreach (CreatureSpec s in creatures) if (s.kind == c) return s; return creatures[0]; }
 
+        /// <summary>The numbers of this one, which may belong to a kind of its own.</summary>
+        public CreatureSpec Of(Actor a) => a.variant != 0 && Breed.Of(a.variant).from == a.creature ? Breed.Of(a.variant).spec : Of(a.creature);
+
         static CreatureSpec[] Creatures() => new[]
         {
             new CreatureSpec { kind = Creature.Stalker, name = "STALKER", line = "Climbs anything. Waits. Leaps.", weakness = "Fragile. Light gives it away.", strikeDamage = 34, strikeEvery = 0.9f, stagger = 1.4f, tough = 115, poise = 22, interrupt = 9, breaks = 45, takes = new[] { 1.15f, 1, 1.4f, 1.2f, 1, 0.6f, 1, 1.5f }, cool = new[] { 6.5f, 0, 0 }, windup = new[] { 0.55f, 0, 0 }, ability = new[] { "POUNCE", "AMBUSH", "" } },

@@ -59,6 +59,10 @@ namespace Outbreak.Simulation
             m.place.Follow(S, true); foreach (Companion p in people) { Vec3 at = s.position - Vec3.FromYaw(s.yaw) * 1.4f; int n = m.place.nav.Nearest(at, 2.5f, 0.8f, 3); if (n >= 0 && p.Now == Companion.Aim.Follow) m.Warp(p.Body, m.place.nav.nodes[n].position + Vec3.Up * 0.9f, s.yaw); } Go(from);
         }
 
+        public override bool MayWatch => info.index >= 1 && info.index <= 8;
+        /// <summary>From the fifth mission on, what comes back after the first one is no longer always the same.</summary>
+        protected override float Odd(Director.Role r) => info.index < 4 || r.came == 0 && !plan.plus || r.from != null ? 0 : 0.18f + 0.05f * (info.index - 4) + 0.12f * (int)plan.difficulty * (plan.plus ? 1.4f : 1);
+
         // ---- step by step
 
         Beat B(string order, string help = "") { var b = new Beat { order = order, help = help }; beats.Add(b); return b; }

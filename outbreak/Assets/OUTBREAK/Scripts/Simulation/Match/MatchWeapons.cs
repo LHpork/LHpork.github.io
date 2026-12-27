@@ -23,7 +23,7 @@ namespace Outbreak.Simulation
         {
             if (!a.Survivor || target < 0 || target >= state.actors.Length) return; Item it = Armed(a, hand, out Weapon w); Actor v = state.actors[target]; if (w == null || !v.Up || !v.Infected || it.active || a.lastSwing < 0.3f + 0.1f * w.weight) return;
             Vec3 h = a.pose.Hand(hand); float slack = a.connected ? 0.4f : 0.2f; if (Vec3.Distance(at, h) > w.length + 0.15f + slack || Blocked(a.pose.head, h) || Blocked(h, at)) return; Pose then = v.history.At(Mathx.Clamp(seen, time - 0.35f, time), v.pose);
-            if (!Hitbox.Meets(h, at + (at - h).Normalized * 0.1f, 0.05f + slack * 0.4f, v.creature, then, v.maim, out HitZone zone, out Vec3 where)) return;
+            if (!Hitbox.Meets(h, at + (at - h).Normalized * 0.1f, 0.05f + slack * 0.4f, v, then, out HitZone zone, out Vec3 where)) return;
             float speed = Math.Min(swing.Length, 9); if (a.connected) { float real = 0; for (int k = 1; k <= 4; k++) real = Math.Max(real, Vec3.Distance(a.history.At(time - k * 0.05f, a.pose).Hand(hand) - a.history.At(time - k * 0.05f, a.pose).head, a.history.At(time - k * 0.05f - 0.05f, a.pose).Hand(hand) - a.history.At(time - k * 0.05f - 0.05f, a.pose).head) / 0.05f); speed = Math.Min(speed, real * 1.7f + 1.2f); }
             bool live = it.kind == ItemKind.Baton && (it.mode & ModeLive) != 0 && it.charge >= BatonCost; if (speed < 1.6f && !live) return; a.lastSwing = 0; float k_ = Mathx.Clamp01((speed - 1.2f) / 4.2f), full = 0.25f + 0.75f * k_; Vec3 push = swing.SqrLength > 0.01f ? swing.Normalized : (then.head - a.pose.head).Normalized;
             Say(EventKind.Swung, a.index, target, where, speed, (int)it.kind); MakeNoise(where, 5 + 9 * k_, a.index); if (live) { it.charge = (byte)(it.charge - BatonCost); Say(EventKind.Zap, a.index, target, where, it.charge); Wound(v, a, Harm.Shock, 9 + 7 * k_, 24, zone, where, push); }
@@ -62,7 +62,7 @@ namespace Outbreak.Simulation
         }
         bool Struck(Shot s, Vec3 from, Vec3 to)
         {
-            Actor a = state.actors[s.by]; Actor best = null; float near = 1e9f; HitZone zone = HitZone.Body; Vec3 at = to; foreach (Actor v in state.actors) { if (!v.Up || !v.Infected) continue; Pose then = s.lag > 0.02f ? v.history.At(time - s.lag, v.pose) : v.pose; if (!Hitbox.Meets(from, to, 0.04f, v.creature, then, v.maim, out HitZone z, out Vec3 p)) continue; float d = Vec3.Distance(from, p); if (d < near) { near = d; best = v; zone = z; at = p; } }
+            Actor a = state.actors[s.by]; Actor best = null; float near = 1e9f; HitZone zone = HitZone.Body; Vec3 at = to; foreach (Actor v in state.actors) { if (!v.Up || !v.Infected) continue; Pose then = s.lag > 0.02f ? v.history.At(time - s.lag, v.pose) : v.pose; if (!Hitbox.Meets(from, to, 0.04f, v, then, out HitZone z, out Vec3 p)) continue; float d = Vec3.Distance(from, p); if (d < near) { near = d; best = v; zone = z; at = p; } }
             if (best == null) return false; s.done = true; Vec3 way = s.velocity.Normalized; Say(EventKind.ShotHit, s.by, best.index, at, 0, (int)s.kind); if (s.kind == Ammo.Bolt) { Wound(best, a, Harm.Bolt, 64, 40, zone, at, way); return true; }
             Wound(best, a, Harm.Fire, 30, 22, zone, at, way); Ignite(best, a, 4.5f); best.flashed = 1; Burning(at - way * 0.2f, way * -1.2f, 7, s.by); return true;
         }

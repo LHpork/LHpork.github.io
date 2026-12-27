@@ -39,6 +39,8 @@ namespace Outbreak.Simulation
         }
         int Middle(string room) { Room r = level.Find(room); Vec3 c = r.box.Center.WithY(r.box.min.y); int best = 0; float d = 1e9f; for (int i = 0; i < Nav.Count; i++) if (Nav.nodes[i].room == r.id && Nav.nodes[i].headroom > 1) { float x = Vec3.SqrDistance(Nav.nodes[i].position, c); if (x < d) { d = x; best = i; } } return best; }
 
+        protected override float Odd(Director.Role r) => Math.Min(0.6f, 0.2f + 0.04f * Wave); public override bool MayWatch => false;
+
         // ---- waves
 
         /// <summary>What comes, and how it goes about it. The special ones are always the same, so that one can prepare for them.</summary>
@@ -99,7 +101,7 @@ namespace Outbreak.Simulation
         bool Enter(Creature c)
         {
             Vec3 e = me.pose.head; int at = -1; float top = -99; for (int k = 0; k < 60; k++) { int i = floor[rng.Range(0, floor.Count)]; Vec3 p = Nav.nodes[i].position + Vec3.Up * 0.8f; float d = Vec3.Distance(p, e); if (d < 9 || !Hidden(p) || c == Creature.Brute && (Nav.nodes[i].clear < 0.4f || Nav.nodes[i].headroom < 1.4f)) continue; float s = -Math.Abs(d - 20) * 0.2f + rng.Range(0f, 3f) + (Vec3.Dot((p - e).Normalized, me.pose.headRot.Forward) > -0.2f ? 2 : 0); if (s > top) { top = s; at = i; } } if (at < 0) return false;
-            Actor a = Release(c, Nav.nodes[at].position, rng.Range(0, 6f)); if (a == null) return false; a.look = Wave > 6 && rng.Chance(0.12f) ? (byte)rng.Range(1, 3) : (byte)0; tough[a.index] = c == Creature.Warden ? 3 : c == Creature.Brute || Wave > 6 ? 2 : 1; HunterBrain h = Brain(a); if (How == Manner.Rush || How == Manner.Pack || How == Manner.Siege && c == Creature.Brute) h?.Set(me); Sound(c == Creature.Brute ? "groan" : "vent", Nav.nodes[at].position, 1, 40); return true;
+            Variant kin = Wave < 5 || How == Manner.Warden ? Variant.None : Strange(new Director.Role { kind = c }); Actor a = Release(c, Nav.nodes[at].position, rng.Range(0, 6f), false, kin); if (a == null) return false; a.look = Wave > 6 && rng.Chance(0.12f) ? (byte)rng.Range(1, 3) : (byte)0; tough[a.index] = c == Creature.Warden ? 3 : c == Creature.Brute || Wave > 6 ? 2 : 1; HunterBrain h = Brain(a); if (How == Manner.Rush || How == Manner.Pack || How == Manner.Siege && c == Creature.Brute) h?.Set(me); Sound(c == Creature.Brute ? "groan" : "vent", Nav.nodes[at].position, 1, 40); return true;
         }
         protected override void Happened(in GameEvent e)
         {

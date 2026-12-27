@@ -74,7 +74,7 @@ public class DescentTests
     [Test] public void Nothing_In_The_Story_Is_Missing()
     {
         for (int i = 0; i < SoloSave.Missions; i++) { MissionInfo m = MissionInfo.Of(i); Assert.AreEqual(i, m.index); Assert.That(Levels.Ids, Does.Contain(m.level)); Assert.That(m.name, Is.Not.Empty); Assert.That(Finding.In(i).Count, Is.InRange(3, 8), m.name); } Assert.AreEqual(Finding.Total, Finding.All.Select(f => f.id).Distinct().Count()); Assert.That(Finding.Total, Is.LessThanOrEqualTo(128)); foreach (Finding f in Finding.All) { Assert.That(f.title, Is.Not.Empty); Assert.That(f.text.Length, Is.InRange(20, 900), f.title); }
-        foreach (var l in Script.All) { Assert.That(l.Value.who, Is.Not.Empty, l.Key); Assert.That(l.Value.text, Is.Not.Empty, l.Key); } Assert.AreEqual(3, Story.Endings.Length); for (int i = 1; i < SoloSave.Beasts; i++) for (int k = 0; k < 6; k++) Assert.That(Beast.Of((Creature)i).Text((Insight)k), Is.Not.Empty); Assert.AreEqual(5, AbilityInfo.All.Length); foreach (AbilityInfo a in AbilityInfo.All) Assert.That(a.cooldown, Is.GreaterThan(a.seconds), a.name);
+        foreach (var l in Script.All) { Assert.That(l.Value.who, Is.Not.Empty, l.Key); Assert.That(l.Value.text, Is.Not.Empty, l.Key); } Assert.AreEqual(3, Story.Endings.Length); for (int i = 1; i < SoloSave.Beasts; i++) for (int k = 0; k < 6; k++) Assert.That(Beast.All[i].Text((Insight)k), i >= SoloSave.Kinds && k == 5 ? Is.Not.Null : Is.Not.Empty); Assert.AreEqual(5, AbilityInfo.All.Length); foreach (AbilityInfo a in AbilityInfo.All) Assert.That(a.cooldown, Is.GreaterThan(a.seconds), a.name);
     }
 
     /// <summary>Recipes cost what they say, once.</summary>
