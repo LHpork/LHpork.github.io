@@ -121,6 +121,8 @@ namespace Outbreak.Simulation
             return n;
         }
 
+        /// <summary>Who takes turns. When few people play, some of the bots stand in line with them; otherwise one who plays alone would be the infected every time.</summary>
+        public static List<string> Line(IReadOnlyList<string> people, int bots, int alphas) { var l = new List<string>(people); for (int i = 0; i < bots && l.Count < 4 * alphas; i++) l.Add("bot " + (i + 1)); return l; }
         public List<string> Pick(IReadOnlyList<string> present, int count, uint seed)
         {
             var r = new Rng(seed ^ 0xA17Fu); var order = new List<(string id, float rank)>(); matches++;

@@ -20,6 +20,7 @@ namespace Outbreak.Simulation
         {
             types["desk"] = new[] { B(0, 0.735f, 0, 1.6f, 0.05f, 0.75f, Wood), B(-0.72f, 0.355f, 0, 0.1f, 0.71f, 0.7f), B(0.55f, 0.355f, 0, 0.44f, 0.71f, 0.7f) };
             types["console"] = new[] { B(0, 0.45f, 0, 1.6f, 0.9f, 0.7f), B(0, 1.02f, -0.2f, 1.6f, 0.3f, 0.3f) };
+            types["kiosk"] = new[] { B(0, 0.27f, -0.02f, 1.6f, 0.54f, 0.46f), B(0, 1.03f, -0.02f, 1.66f, 0.98f, 0.2f) };
             types["labbench"] = new[] { B(0, 0.87f, 0, 2.4f, 0.06f, 0.8f, Plastic), B(-0.85f, 0.42f, 0, 0.6f, 0.84f, 0.7f), B(0.85f, 0.42f, 0, 0.6f, 0.84f, 0.7f) };
             types["labisland"] = new[] { B(0, 0.87f, 0, 3f, 0.06f, 1.4f, Plastic), B(0, 0.42f, 0, 2.7f, 0.84f, 1.1f), B(0, 1.25f, 0, 2.6f, 0.05f, 0.35f, Metal, Hold), B(-1.25f, 1.05f, 0, 0.05f, 0.36f, 0.3f), B(1.25f, 1.05f, 0, 0.05f, 0.36f, 0.3f) };
             types["shelf"] = new[] { B(0, 0.12f, 0, 1.8f, 0.05f, 0.5f, Metal, Hold), B(0, 0.72f, 0, 1.8f, 0.05f, 0.5f, Metal, Hold), B(0, 1.32f, 0, 1.8f, 0.05f, 0.5f, Metal, Hold), B(0, 1.92f, 0, 1.8f, 0.05f, 0.5f, Metal, Hold), B(-0.88f, 1f, 0, 0.05f, 2f, 0.5f, Metal, Hold), B(0.88f, 1f, 0, 0.05f, 2f, 0.5f, Metal, Hold) };

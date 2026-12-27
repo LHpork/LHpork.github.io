@@ -48,13 +48,16 @@ namespace Outbreak.Simulation
         {
             forced = false; MatchRules rules = Chosen(); uint seed = rng.Next(); Match = new Match(rules, balance, seed); var ids = new List<string>(); foreach (Seat s in lobby.seats) { spectates[s.index] = false; if (s.taken && s.connected) { s.waiting = false; Match.Join(s.index, s.name, false, s.look, s.lookHead, s.lookBack); ids.Add(s.account); lobby.queue.Decline(s.account, s.declines); } }
             int bots = 0; if (rules.fillWithBots) for (int i = 0; i < MatchState.Players && ids.Count + bots < rules.fill; i++) if (!Match.Actors[i].used) { Match.Join(i, BotNames[(i + (int)(seed % 7)) % BotNames.Length], true, rng.Next()); bots++; }
-            var alphas = new List<int>(); foreach (string id in lobby.queue.Pick(ids, rules.alphas, seed)) foreach (Seat s in lobby.seats) if (s.taken && s.connected && s.account == id && Match.Actors[s.index].used && alphas.Count < rules.alphas) { alphas.Add(s.index); break; }
+            var alphas = new List<int>(); foreach (string id in lobby.queue.Pick(AlphaQueue.Line(ids, bots, rules.alphas), rules.alphas, seed)) if (id.StartsWith("bot ")) { int at = (int)(seed / 7 % MatchState.Players); for (int k = 0; k < MatchState.Players; k++) { int i = (at + k) % MatchState.Players; if (Match.Actors[i].used && Match.Actors[i].bot && !alphas.Contains(i)) { alphas.Add(i); break; } } } else foreach (Seat s in lobby.seats) if (s.taken && s.connected && s.account == id && Match.Actors[s.index].used && alphas.Count < rules.alphas) { alphas.Add(s.index); break; }
             for (int i = 0; i < MatchState.Players && alphas.Count < rules.alphas; i++) if (Match.Actors[i].used && !alphas.Contains(i)) alphas.Add(i); Match.Begin(alphas); if (ids.Count == 0) { Match = null; return; } lobby.phase = LobbyPhase.Playing; lobby.matches++; foreach (Seat s in lobby.seats) { s.ready = false; s.vote = -1; s.waits = lobby.queue.Of(s.account).wait; } lobbyChanged = true; Fresh(); byte[] start = StartMessage(); foreach (Peer p in peers.Values) if (p.seat >= 0) { Forget(p); p.channel.Queue(start); }
         }
         static readonly string[] BotNames = { "ASH", "BIRCH", "CLAY", "DUNE", "EMBER", "FLINT", "GROVE", "HOLLOW", "IRIS", "JUNIPER", "KELP" };
         byte[] StartMessage() => Protocol.Pack(Msg.Start, w => { Match.rules.Io(w); uint s = Match.state.seed; w.UInt(ref s); float t = Match.time; w.Float(ref t); });
         void Fresh() { int n = Match.state.RecordCount; records = new byte[n][]; versions = new ushort[n]; for (int i = 0; i < n; i++) { one.Reset(); Match.state.Record(i, one); records[i] = one.ToArray(); versions[i] = 1; } foreach (Peer p in peers.Values) Forget(p); }
         void Forget(Peer p) { p.sure = new ushort[records.Length]; p.sent = new ushort[records.Length]; p.sentAt = new float[records.Length]; p.anyPose = p.here = false; }
+
+        /// <summary>Nobody else is reading the results: straight back.</summary>
+        public void SkipResults() { if (Match != null && Match.Over && Humans <= 1) Match.state.phaseTime = Math.Min(Match.state.phaseTime, 0.1f); }
 
         /// <summary>In a public lobby the votes decide the mode; in a private one the host does.</summary>
         MatchRules Chosen()

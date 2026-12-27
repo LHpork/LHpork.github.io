@@ -32,7 +32,7 @@ namespace Outbreak.Simulation
 
     public static class Ink
     {
-        public const uint White = 0xFFF2F6F4, Grey = 0xFF9AA6A6, Dim = 0xFF5C6A6E, Cyan = 0xFF6FE6F4, Teal = 0xFF35CDB6, Amber = 0xFFFFB347, Red = 0xFFFF5A44, Green = 0xFF7CF08C, Toxic = 0xFFB8F04A, Back = 0xF00B1114, Plate = 0xFF162126, Plate2 = 0xFF1F2D33, Line = 0xFF2E434B, Black = 0xFF05080A;
+        public const uint White = 0xFFF2F6F4, Grey = 0xFF9AA6A6, Dim = 0xFF72828A, Cyan = 0xFF6FE6F4, Teal = 0xFF35CDB6, Amber = 0xFFFFB347, Red = 0xFFFF5A44, Green = 0xFF7CF08C, Toxic = 0xFFB8F04A, Back = 0xF00B1114, Plate = 0xFF162126, Plate2 = 0xFF1F2D33, Line = 0xFF2E434B, Black = 0xFF05080A;
         public static uint Of(Vec3 c, float a = 1) => (uint)(Mathx.Clamp01(a) * 255) << 24 | (uint)(Mathx.Clamp01(c.x) * 255) << 16 | (uint)(Mathx.Clamp01(c.y) * 255) << 8 | (uint)(Mathx.Clamp01(c.z) * 255);
         public static uint Fade(uint c, float a) => (uint)((c >> 24) * Mathx.Clamp01(a)) << 24 | c & 0xFFFFFF;
         public static uint Mix(uint a, uint b, float t) { uint r = 0; for (int s = 0; s < 32; s += 8) r |= (uint)Mathx.Lerp(a >> s & 255, b >> s & 255, Mathx.Clamp01(t)) << s; return r; }
@@ -81,7 +81,7 @@ namespace Outbreak.Simulation
             while (start < s.Length && lines < most)
             {
                 int end = start, space = -1; float w = 0, k = size / f.size; while (end < s.Length && s[end] != '\n') { float step = f.Of(s[end]).step * k; if (wrap > 0 && w + step > wrap && end > start && s[end] != ' ') { if (space > start) end = space; break; } if (s[end] == ' ') space = end; w += step; end++; }
-                int stop = end; while (stop > start && s[stop - 1] == ' ') stop--; if (draw) { float lw = align > 0 ? Measure(font, size, s, start, stop) : 0; Run(f, size, x - lw * align + (align > 0 && wrap > 0 ? wrap * align : 0), y, s, start, stop, c, z); } y += line; lines++; start = end; while (start < s.Length && s[start] == ' ') start++; if (start < s.Length && s[start] == '\n') start++;
+                int stop = end; while (stop > start && s[stop - 1] == ' ') stop--; if (draw) { float lw = align > 0 || log != null ? Measure(font, size, s, start, stop) : 0; if (log != null) Note('t', s.Substring(start, stop - start), x - lw * align + (align > 0 && wrap > 0 ? wrap * align : 0), y, lw, line); Run(f, size, x - lw * align + (align > 0 && wrap > 0 ? wrap * align : 0), y, s, start, stop, c, z); } y += line; lines++; start = end; while (start < s.Length && s[start] == ' ') start++; if (start < s.Length && s[start] == '\n') start++;
             }
             return y - y0;
         }
@@ -89,6 +89,10 @@ namespace Outbreak.Simulation
         public void Fit(string s, float x, float y, float size, float room, uint c, string font = "body", float align = 0, float z = 0) { float w = Measure(font, size * scale, s); if (w > room) { float k = room / w, was = scale; Text(s, x, y + size * scale * (1 - k) * 0.5f, size * k, c, font, align, 0, z); scale = was; } else Text(s, x, y, size, c, font, align, 0, z); }
         public void Icon(string name, float cx, float cy, float size, uint c, float turn = 0, float z = 0) { if (!letters.icons.TryGetValue(name, out Letters.Glyph g)) { Missing.Add(name); return; } float k = size / letters.iconSize, W = letters.width, H = letters.height; Quad(cx - g.w * k / 2, cy - g.h * k / 2, g.w * k, g.h * k, g.x / W, g.y / H, (g.x + g.w) / W, (g.y + g.h) / H, 0, 0, letters.spread * k, 0, c, z, turn); }
         public readonly HashSet<string> Missing = new HashSet<string>();
+
+        /// <summary>What was drawn and where, if somebody wants to know: b = can be pressed, d = cannot just now, t = text. For tests and for the pictures of the screens.</summary>
+        public struct Mark { public char kind; public string id; public float x, y, w, h; } public List<Mark> log;
+        void Note(char kind, string id, float x, float y, float w, float h) { if (log != null) log.Add(new Mark { kind = kind, id = id, x = x + ox, y = y + oy, w = w, h = h }); }
 
         // ---- what can be touched
 
@@ -99,17 +103,17 @@ namespace Outbreak.Simulation
         /// <summary>A button. look: 0 plain, 1 the one that matters, 2 dangerous, 3 only text.</summary>
         public bool Button(string id, float x, float y, float w, float h, string text, int look = 0, string icon = null, bool on = false, bool able = true, float size = 0)
         {
-            int key = Id(id); bool over = false; int hand = -1; if (able) over = Over(key, x, y, w, h, out hand); bool hit = hand >= 0; if (hit) felt("press", hand); uint tone = look == 2 ? Ink.Red : look == 1 ? Ink.Teal : Ink.Cyan, back = !able ? Ink.Fade(Ink.Plate, 0.5f) : on ? Ink.Mix(Ink.Plate, tone, 0.42f) : look == 1 ? Ink.Mix(Ink.Plate, tone, over ? 0.6f : 0.35f) : look == 2 ? Ink.Mix(Ink.Plate, tone, over ? 0.5f : 0.22f) : over ? Ink.Plate2 : Ink.Plate; float z = over ? -0.004f : 0;
+            Note(able && enabled ? 'b' : 'd', id, x, y, w, h); int key = Id(id); bool over = false; int hand = -1; if (able) over = Over(key, x, y, w, h, out hand); bool hit = hand >= 0; if (hit) felt("press", hand); uint tone = look == 2 ? Ink.Red : look == 1 ? Ink.Teal : Ink.Cyan, back = !able ? Ink.Fade(Ink.Plate, 0.5f) : on ? Ink.Mix(Ink.Plate, tone, 0.42f) : look == 1 ? Ink.Mix(Ink.Plate, tone, over ? 0.6f : 0.35f) : look == 2 ? Ink.Mix(Ink.Plate, tone, over ? 0.5f : 0.22f) : over ? Ink.Plate2 : Ink.Plate; float z = over ? -0.004f : 0;
             if (look != 3) { Box(x, y, w, h, back, 10, z); Edge(x, y, w, h, over || on ? tone : Ink.Line, 10, over ? 3 : 2, z); } uint ink = !able ? Ink.Dim : over ? Ink.White : look == 3 ? Ink.Grey : Ink.White; if (size == 0) size = Math.Min(34, h * 0.42f); float tw = string.IsNullOrEmpty(text) ? 0 : Measure("bold", size * scale, text), iw = icon != null ? size * 1.35f : 0, room = w - 20 - iw; if (tw > room) tw = room;
             float left = x + (w - tw - iw - (iw > 0 && tw > 0 ? 6 : 0)) / 2; if (icon != null) { Icon(icon, left + iw / 2, y + h / 2, size * 1.35f, !able ? Ink.Dim : on || over ? tone : ink, 0, z); left += iw + 6; } if (tw > 0) Fit(text, left, y + (h - size * scale * 1.2f) / 2, size, room, ink, "bold", 0, z); return hit;
         }
         public bool Toggle(string id, float x, float y, float w, float h, string text, ref bool value, bool able = true)
         {
-            int key = Id(id); bool over = false; int hand = -1; if (able) over = Over(key, x, y, w, h, out hand); if (hand >= 0) { value = !value; felt(value ? "on" : "off", hand); } Box(x, y, w, h, over ? Ink.Plate2 : Ink.Plate, 10); float size = Math.Min(30, h * 0.44f); Fit(text, x + 18, y + (h - size * scale * 1.2f) / 2, size, w - h * 1.6f - 40, able ? Ink.White : Ink.Dim); float sw = h * 1.1f, sh = h * 0.52f, sx = x + w - sw - 16, sy = y + (h - sh) / 2; Box(sx, sy, sw, sh, value ? Ink.Mix(Ink.Black, Ink.Teal, 0.7f) : Ink.Black, sh / 2); Box(value ? sx + sw - sh + 3 : sx + 3, sy + 3, sh - 6, sh - 6, able ? Ink.White : Ink.Dim, sh / 2, -0.002f); return hand >= 0;
+            Note(able && enabled ? 'b' : 'd', id, x, y, w, h); int key = Id(id); bool over = false; int hand = -1; if (able) over = Over(key, x, y, w, h, out hand); if (hand >= 0) { value = !value; felt(value ? "on" : "off", hand); } Box(x, y, w, h, over ? Ink.Plate2 : Ink.Plate, 10); float size = Math.Min(30, h * 0.44f); Fit(text, x + 18, y + (h - size * scale * 1.2f) / 2, size, w - h * 1.6f - 40, able ? Ink.White : Ink.Dim); float sw = h * 1.1f, sh = h * 0.52f, sx = x + w - sw - 16, sy = y + (h - sh) / 2; Box(sx, sy, sw, sh, value ? Ink.Mix(Ink.Black, Ink.Teal, 0.7f) : Ink.Black, sh / 2); Box(value ? sx + sw - sh + 3 : sx + 3, sy + 3, sh - 6, sh - 6, able ? Ink.White : Ink.Dim, sh / 2, -0.002f); return hand >= 0;
         }
         public bool Slider(string id, float x, float y, float w, float h, string text, ref float value, float lo, float hi, float step = 0, Func<float, string> show = null)
         {
-            int key = Id(id); bool over = Over(key, x, y, w, h, out int hand); if (hand >= 0) { drag[hand] = key; felt("press", hand); } float was = value; float bx = x + 18, bw = w - 36, by = y + h - 24; for (int i = 0; i < 2; i++) if (drag[i] == key && pointers[i].held) { float t = Mathx.Clamp01((pointers[i].x - ox - bx) / bw), v = lo + (hi - lo) * t; if (step > 0) v = (float)Math.Round(v / step) * step; if (Math.Abs(v - value) > 1e-4f) { value = v; if (step > 0) felt("slide", i); } }
+            Note(enabled ? 'b' : 'd', id, x, y, w, h); int key = Id(id); bool over = Over(key, x, y, w, h, out int hand); if (hand >= 0) { drag[hand] = key; felt("press", hand); } float was = value; float bx = x + 18, bw = w - 36, by = y + h - 24; for (int i = 0; i < 2; i++) if (drag[i] == key && pointers[i].held) { float t = Mathx.Clamp01((pointers[i].x - ox - bx) / bw), v = lo + (hi - lo) * t; if (step > 0) v = (float)Math.Round(v / step) * step; if (Math.Abs(v - value) > 1e-4f) { value = v; if (step > 0) felt("slide", i); } }
             Box(x, y, w, h, over ? Ink.Plate2 : Ink.Plate, 10); float size = Math.Min(28, h * 0.32f); Text(text, x + 18, y + 10, size, Ink.White); Text(show != null ? show(value) : ((int)Math.Round((value - lo) / (hi - lo) * 100)).ToString() + "%", x + w - 18, y + 10, size, Ink.Cyan, "bold", 1); float f = Mathx.InverseLerp(lo, hi, value); Box(bx, by, bw, 10, Ink.Black, 5); if (f > 0.01f) Box(bx, by, bw * f, 10, Ink.Teal, 5); Ring(bx + bw * f, by + 5, 14, 0, 1, Ink.White, -0.003f); return was != value;
         }
         /// <summary>One of several, side by side.</summary>
@@ -138,7 +142,7 @@ namespace Outbreak.Simulation
         public void Lose(int hand) { ref Pointer p = ref ui.pointers[hand]; if (!p.touch) { p.on = p.down = p.held = false; } }
         public bool Touched => ui.pointers[0].on || ui.pointers[1].on;
 
-        public void Update(float dt, float time) { if (!shown || draw == null) return; due -= dt; if (due > 0 && !Touched && !touched) return; touched = Touched; due = every; ui.Begin(width, height, time); draw(ui); ui.End(); version++; }
+        public void Update(float dt, float time) { if (!shown || draw == null) return; due -= dt; if (due > 0 && !Touched && !touched) return; touched = Touched; due = every; ui.log?.Clear(); ui.Begin(width, height, time); draw(ui); ui.End(); version++; }
         bool touched; public void Fresh() => due = 0;
     }
 }

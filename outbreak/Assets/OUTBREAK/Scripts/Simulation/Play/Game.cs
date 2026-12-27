@@ -151,15 +151,18 @@ namespace Outbreak.Simulation
         {
             MatchState now = Client?.State; if (now == live) return; bool was = live != null; live = now; if (now != null) { tally = new Tally(); booked = false; gain = null; arriving = 5; Go(now.level, now); if (now.mode == GameMode.Training) sound.Lesson(0, Match.Hint(Lesson.Push)); }
             else { arriving = 0; if (before != null) { if (IsHost) Rules(before); before = null; } Go("lobby", idle); if (was) screens.Home(); }
+            if (early.Count == 0) return; List<GameEvent> all = new List<GameEvent>(early); early.Clear(); foreach (GameEvent e in all) Event(e);
         }
         void Book()
         {
             booked = true; if (Me == null || !Me.used) return; finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); }
         }
 
+        /// <summary>What happens in the very first moment arrives before the place has been entered.</summary>
+        readonly List<GameEvent> early = new List<GameEvent>();
         void Event(GameEvent e)
         {
-            if (live == null) return; sound.Event(e); particles.Event(e, live); body.Event(e); cast.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
+            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); body.Event(e); cast.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
         }
 
         // ---- one frame
@@ -184,7 +187,9 @@ namespace Outbreak.Simulation
         static int Index(string name) { LevelDef l = Levels.Get("lobby"); for (int i = 0; i < l.devices.Count; i++) if (l.devices[i].name == name) return i; return 0; }
 
         /// <summary>The headset was taken off or put on. A career is written down before the system may close the game.</summary>
-        public void Pause(bool on) { if (on) Save(); }
+        public void Pause(bool on) { if (on) Save(); else LookAgain(); }
+        /// <summary>Asks the network anew: it may be another one than before.</summary>
+        public void LookAgain() { finder?.Dispose(); finder = null; findIn = 0; }
         public void Dispose() { Save(); pending?.Dispose(); finder?.Dispose(); codeFinder?.Dispose(); session?.Dispose(); online.Dispose(); }
     }
 }
