@@ -1,0 +1,70 @@
+# Tests OUTBREAK and builds its APK for Quest 3 and 3S. Started by hand: Actions > OUTBREAK > Run workflow.
+# The tests of the game's rules need nothing. The APK needs a Unity licence, given as three repository secrets (outbreak/docs/BUILD.md):
+#   UNITY_LICENSE, UNITY_EMAIL, UNITY_PASSWORD
+# Optional: secrets ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASS, ANDROID_KEYALIAS_NAME, ANDROID_KEYALIAS_PASS to sign for the store,
+# and the variable OUTBREAK_CLOUD_PROJECT_ID to switch on play over the internet (outbreak/docs/ONLINE.md).
+name: OUTBREAK
+on:
+  workflow_dispatch:
+    inputs:
+      apk:
+        description: Build the APK (needs the Unity licence)
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  rules:
+    name: Tests of the game itself
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: outbreak/Tools/Sim/t.sh
+  apk:
+    name: APK for Quest
+    needs: rules
+    if: inputs.apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Make room for Unity
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: outbreak/Library
+          key: outbreak-library-${{ hashFiles('outbreak/Packages/manifest.json') }}-${{ github.run_id }}
+          restore-keys: |
+            outbreak-library-${{ hashFiles('outbreak/Packages/manifest.json') }}-
+            outbreak-library-
+      - name: Build
+        uses: game-ci/unity-builder@v4
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        with:
+          projectPath: outbreak
+          targetPlatform: Android
+          buildMethod: Outbreak.EditorTools.Build.Android
+          buildName: outbreak
+          buildsPath: build
+          versioning: None
+          allowDirtyBuild: true
+          androidExportType: androidPackage
+          androidVersionCode: ${{ github.run_number }}
+          androidKeystoreName: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && 'outbreak.keystore' || '' }}
+          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
+          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          customParameters: ${{ vars.OUTBREAK_CLOUD_PROJECT_ID != '' && format('-outbreakCloudProject {0}', vars.OUTBREAK_CLOUD_PROJECT_ID) || '' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: outbreak-apk
+          path: build/Android/*.apk
+          if-no-files-found: error
