@@ -150,7 +150,7 @@ namespace Outbreak.Simulation
         /// <summary>The nearest thing within reach that this body can do something with.</summary>
         Focus Look(int h, Actor a)
         {
-            Focus f = Focus.None; Vec3 p = HandAt(h); float reach = 0.17f + settings.assist * 0.08f;
+            Focus f = Focus.None; Vec3 p = HandAt(h); float reach = 0.17f + settings.assist * 0.08f + settings.reach * 0.25f;
             if (a.Survivor) foreach (Item it in state.items) { if (it.kind == ItemKind.None || it.where != ItemWhere.World && it.where != ItemWhere.Socket) continue; if (it.where == ItemWhere.Socket && InDone(it)) continue; float d = Vec3.Distance(it.position + Vec3.Up * 0.04f, p) - 0.05f; if (d < reach + 0.04f && d < f.distance) { f.distance = d; f.item = it.index; } }
             for (int i = 0; i < state.devices.Length; i++)
             {

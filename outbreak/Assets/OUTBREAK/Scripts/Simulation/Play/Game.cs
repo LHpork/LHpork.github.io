@@ -144,7 +144,9 @@ namespace Outbreak.Simulation
         /// <summary>Playing alone needs no network and nobody else: only a lobby with nobody else in it.</summary>
         public bool CanDescend => IsHost && Alone && (!InMatch || Run != null);
         /// <summary>Something in the career of one who plays alone has changed.</summary>
-        public void Kept(float within = 0.5f) { descended = true; SaveSoon(within); }
+        public void Kept(float within = 0.5f) { descended = true; Reward(); SaveSoon(within); }
+        /// <summary>What was done alone brings things to wear.</summary>
+        void Reward() { foreach (var d in Deeds.All) { if (profile.feats.Contains(d.name) || !d.done(alone)) continue; profile.feats.Add(d.name); foreach (Cosmetic c in Cosmetics.All) if (c.feat == d.name) screens.News("New to wear: " + c.name, "shirt"); } }
         void Lay(Match m) { if (m.rules.Solo && plan != null) plan.Attach(m); }
         /// <summary>Goes down. From the holding area, or from the end of one run straight into the next.</summary>
         public void Descend(SoloPlan p)
@@ -173,7 +175,7 @@ namespace Outbreak.Simulation
         /// <summary>What a run wants to be said, heard, shown and written down. While something is decided on a screen, it stands still.</summary>
         void Attend(float dt)
         {
-            Solo s = Run; sound.solo = s; body.solo = s; HostSession h = session.Host; if (h == null) return; if (s == null) { h.paused = false; body.still = false; sound.paused = false; rising = false; return; }
+            Solo s = Run; sound.solo = s; body.solo = s; HostSession h = session.Host; if (h == null) return; if (s == null) { h.paused = false; body.still = false; sound.paused = false; rising = false; return; } s.director.gentle = settings.gentle;
             standsStill += dt; bool over = live.phase == MatchPhase.Results; if (over) { if (!descended && s.wantsSave) { s.wantsSave = false; Kept(0); } if (rising) h.SkipResults(); } h.paused = !rising && standsStill > 0.4f && (loading || over || screens.Paused); body.still = h.paused; sound.paused = h.paused; if (h.paused && !over || loading) return;
             while (s.speeches.Count > 0) sound.Tell(s.speeches.Dequeue()); while (s.cues.Count > 0) { Cue c = s.cues.Dequeue(); sound.Play(c.sound, c.at, c.loud, c.range, c.pitch, c.delay); } while (s.news.Count > 0) { (string text, string icon) = s.news.Dequeue(); screens.News(text, icon); }
             if (s.wantsSave) { s.wantsSave = false; Kept(0.2f); } if (s.Reading != null && s.ReadFor > 0) { s.ReadFor -= dt; if (s.director.Dread >= Dread.Threat) s.ReadFor = 0; }

@@ -18,7 +18,7 @@ namespace Outbreak
             if (k != null)
             {
                 d.ahead = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0); d.side = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0); d.jump = k.spaceKey.isPressed; d.duck = k.leftCtrlKey.isPressed; d.leftHand = k.qKey.isPressed; d.rightHand = k.eKey.isPressed;
-                d.low = k.fKey.isPressed; d.high = k.gKey.isPressed; d.menu = k.tabKey.isPressed; d.stick = k.vKey.isPressed; if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+                d.low = k.fKey.isPressed; d.high = k.gKey.isPressed; d.menu = k.tabKey.isPressed; d.stick = k.vKey.isPressed || k.rKey.isPressed; if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
             }
             if (m != null)
             {

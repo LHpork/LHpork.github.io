@@ -94,7 +94,7 @@ namespace Outbreak.Simulation
             float fit = Math.Min(1, (float)Math.Sqrt(1.8f / Math.Max(power, 0.01f))); room = fit < room ? fit : room + (fit - room) * Mathx.Clamp01(dt * 1.5f);      // many loud things at once share what the ear can take
             foreach (SoundVoice v in voices)
             {
-                if (v.delay > 0) continue; float target = v.aim * room * Volume(v.bus), quick = v.once && v.age < 0.03f || target < v.gain && room < 0.9f ? 1 : Mathx.Clamp01(dt * 14); v.gain += (target - v.gain) * quick; v.muffle += (Math.Max(v.d, v.dull) - v.muffle) * quick; v.wet = v.flat ? (v.bus == Bus.Effects ? 0.25f : 0) : Mathx.Clamp01(0.25f + Echo * 0.6f + v.d * 0.3f);
+                if (v.delay > 0) continue; float target = v.aim * room * Volume(v.bus) * (solo != null && settings.gentle && (v.clip.kind == "voice" || v.clip.kind == "hit") ? 0.5f : 1), quick = v.once && v.age < 0.03f || target < v.gain && room < 0.9f ? 1 : Mathx.Clamp01(dt * 14); v.gain += (target - v.gain) * quick; v.muffle += (Math.Max(v.d, v.dull) - v.muffle) * quick; v.wet = v.flat ? (v.bus == Bus.Effects ? 0.25f : 0) : Mathx.Clamp01(0.25f + Echo * 0.6f + v.d * 0.3f);
             }
             if (k > MostVoices) { voices.Sort((a, b) => (b.gain * (b.flat ? 4 : 1)).CompareTo(a.gain * (a.flat ? 4 : 1))); for (int i = MostVoices; i < voices.Count; i++) if (!voices[i].loop) voices[i].ended = true; }
             voices.RemoveAll(v => v.ended); frame++;

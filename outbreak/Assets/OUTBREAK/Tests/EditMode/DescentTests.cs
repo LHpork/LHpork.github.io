@@ -55,6 +55,12 @@ public class DescentTests
     }
 
     /// <summary>Everything that is written, said or found is there: no line without words, no page without a place.</summary>
+    [Test] public void Every_Line_Is_Spoken()
+    {
+        var spoken = new HashSet<string>(File.ReadAllLines(Path.Combine(Baked.Resources, "Sound", "bank.txt")).Select(l => l.Split(' ')[0]));
+        foreach (string line in Script.All.Select(l => l.Key)) Assert.IsTrue(spoken.Contains("vo_" + line), "nobody says " + line);
+        foreach (Finding f in Finding.All) if (f.kind == FindKind.Recording) Assert.IsTrue(spoken.Contains("log_" + f.id), "the tape is empty: " + f.text);
+    }
     [Test] public void Nothing_In_The_Story_Is_Missing()
     {
         for (int i = 0; i < SoloSave.Missions; i++) { MissionInfo m = MissionInfo.Of(i); Assert.AreEqual(i, m.index); Assert.That(Levels.Ids, Does.Contain(m.level)); Assert.That(m.name, Is.Not.Empty); Assert.That(Finding.In(i).Count, Is.InRange(3, 8), m.name); } Assert.AreEqual(Finding.Total, Finding.All.Select(f => f.id).Distinct().Count()); Assert.That(Finding.Total, Is.LessThanOrEqualTo(128)); foreach (Finding f in Finding.All) { Assert.That(f.title, Is.Not.Empty); Assert.That(f.text.Length, Is.InRange(20, 900), f.title); }

@@ -11,7 +11,7 @@ namespace Outbreak.Simulation
 
         public static LevelDef Build()
         {
-            var b = new LevelBuilder("relay", "COMMUNICATIONS") { glow = 5.5f }; const Zone A = Zone.Labs, D = Zone.Containment;
+            var b = new LevelBuilder("relay", "COMMUNICATIONS") { glow = 9f }; const Zone A = Zone.Labs, D = Zone.Containment;
             b.Room("LANDING", "HOIST LANDING", A, RoomStyle.Industrial, -3, 3, 0, 6, 0, 3.8f, Grate, Metal, 0.4f);
             b.Room("HALL", "TRANSIT HALL", A, RoomStyle.Relay, -2.6f, 2.6f, 6.4f, 22, 0, 3.4f, Metal, Concrete, 0.7f);
             b.Room("SORT", "SORTING ROOM", A, RoomStyle.Office, 3, 13, 8, 19, 0, 3.2f, Fabric, Plastic, 0.2f);

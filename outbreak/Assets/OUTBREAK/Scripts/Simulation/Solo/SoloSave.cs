@@ -95,6 +95,17 @@ namespace Outbreak.Simulation
         }
     }
 
+    /// <summary>What playing alone brings to wear, down there and among others. It is looks only.</summary>
+    public static class Deeds
+    {
+        public static readonly (string name, string line, Func<SoloSave, bool> done)[] All =
+        {
+            ("SUBJECT NINE", "finish mission 9", s => s.Did(8)), ("DAYLIGHT", "end it by escaping", s => (s.endings & 1) != 0), ("THE KEEPER", "end it by staying", s => (s.endings & 2) != 0), ("NOT ALONE", "end it by hand", s => (s.endings & 4) != 0), ("RARE SIGHT", "meet a rare one", s => s.variants != 0),
+            ("THE WHOLE FILE", "find everything", s => s.FoundCount >= Outbreak.Simulation.Find.All.Count), ("DEEP CREW", "5 expedition levels", s => s.stats[(int)SoloStat.Depths] >= 5), ("LAST SHIFT", "arena: wave 8", s => s.board.Exists(r => r.wave >= 8)),
+        };
+        public static string Line(string name) { foreach (var d in All) if (d.name == name) return d.line; return null; }
+    }
+
     /// <summary>What somebody decided on the way down. The site remembers.</summary>
     public enum Decision : byte { TrustedVoice, OpenedForVoice, SavedResearcher, SavedOfficer, AnsweredRadio, TookSample, ReadTheTruth, MetTheOther, ToldMara, SparedWarden }
     /// <summary>What can be known of a creature: how it looks, how it lives, what it can do, what it cannot stand, what it is.</summary>
