@@ -74,7 +74,7 @@ export class Picture {
   /** eyes: [{ project, view }], the matrices as a browser has them. both: into the two layers of one picture at once. */
   draw(eyes, both, cheap) {
     const gl = this.gl, core = this.core, f = core.f, i = core.i, o = core.out; this.counted.calls = this.counted.triangles = 0; this.set = this.prepare(both, cheap); for (const p of Object.values(this.set)) p.ready(true); this.fresh(eyes.length); this.planes = eyes.map((e, k) => this.#look(e, k)); const passes = both ? [0] : eyes.map((_, k) => k); this.both = both; this.smokeIn = false;
-    for (const k of passes) { this.serial = (this.serial || 0) + 1; this.now = null; if (!both) { this.#look(eyes[k], 0); eyes[k].begin?.(); } gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (this.rooms.length && f[o + 6] < .999) this.#all(core, f, i, o); this.#veil(f, o); this.#over(f, i); }
+    for (const k of passes) { this.serial = (this.serial || 0) + 1; this.now = null; if (!both) { this.#look(eyes[k], 0); eyes[k].begin?.(); } gl.clearColor(0, 0, 0, 1); gl.depthMask(true); gl.colorMask(true, true, true, true); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); if (this.rooms.length && (f[o + 6] < .999 || this.warming)) this.#all(core, f, i, o); this.#veil(f, o); this.#over(f, i); }
     gl.bindVertexArray(null);
   }
   #look(e, k) {      // view and projection, turned round because the game's space is left handed
