@@ -34,10 +34,10 @@ namespace Outbreak.Simulation
         void StrikeAt(Actor a, int hand, int target, float seen)
         {
             if (!a.Infected || target < 0 || target >= state.actors.Length) return; Actor v = state.actors[target]; CreatureSpec s = Spec(a);
-            if (!v.Up || !v.Survivor || a.lastStrike < s.strikeEvery || state.phase == MatchPhase.HeadStart || a.act == Act.Charge || a.act == Act.Pounce) return;
+            if (!v.Up || !v.Survivor || (a.maim & (hand == 0 ? Maim.LostLeft : Maim.LostRight)) != 0 || a.lastStrike < s.strikeEvery || state.phase == MatchPhase.HeadStart || a.act == Act.Charge || a.act == Act.Pounce) return;
             Pose then = v.history.At(Mathx.Clamp(seen, time - 0.35f, time), v.pose); float slack = a.connected ? 0.4f : 0.12f; Vec3 claw = a.pose.Hand(hand);
             if (ToBody(claw, then) > s.strikeReach + slack || Blocked(a.pose.head, then.Chest)) return;
-            a.lastStrike = 0; float damage = s.strikeDamage; if (a.creature == Creature.Stalker && a.hidden > 0.6f) { damage *= 1.5f; report.Use("ambush"); } a.hidden = 0; Vec3 push = (then.head - a.pose.head).Flat.Normalized * (a.creature == Creature.Brute || a.creature == Creature.Warden ? 4.2f : 2.4f) + Vec3.Up * 1.2f;
+            a.lastStrike = 0; float damage = s.strikeDamage * ((a.maim & (hand == 0 ? Maim.HurtLeft : Maim.HurtRight)) != 0 ? 0.6f : 1) * (a.fury > 0 ? 1.15f : 1); if (a.creature == Creature.Stalker && a.hidden > 0.6f) { damage *= 1.5f; report.Use("ambush"); } a.hidden = 0; Vec3 push = (then.head - a.pose.head).Flat.Normalized * (a.creature == Creature.Brute || a.creature == Creature.Warden ? 4.2f : 2.4f) + Vec3.Up * 1.2f;
             Say(EventKind.Strike, a.index, target, claw, damage, hand); if (Hurt(v, a, damage, push) && a.creature == Creature.Spore) { v.infection = Math.Min(1, v.infection + 0.22f * Pace(v)); v.spores = a.index; }
         }
 
@@ -162,7 +162,7 @@ namespace Outbreak.Simulation
         /// <summary>The Stalker disappears where it does not move.</summary>
         void StepCreature(Actor a, float dt)
         {
-            a.flashed = Math.Max(0, a.flashed - dt); a.health = 100;
+            a.flashed = Math.Max(0, a.flashed - dt); StepWounds(a, dt); if (!a.Up) return;
             if (a.creature != Creature.Stalker || a.act != Act.None) { a.hidden = Mathx.MoveTowards(a.hidden, 0, dt * 2); return; }
             bool clings = a.still > 1.1f; float most = place.Light(a.pose.head) > 0.85f ? 0.35f : 1; a.hidden = Mathx.MoveTowards(a.hidden, clings ? most : 0, dt * (clings ? 0.8f : 2.4f));
         }

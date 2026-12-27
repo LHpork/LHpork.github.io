@@ -103,7 +103,7 @@ namespace Outbreak.Simulation
         }
         protected override void Happened(in GameEvent e)
         {
-            base.Happened(e); if (e.kind != EventKind.Stunned || e.actor < 0 || !tough.TryGetValue(e.actor, out int left)) return; Actor a = m.Actors[e.actor]; if (!a.used || fleeing.Contains(a)) return; if (left > 1) { tough[e.actor] = left - 1; return; }
+            base.Happened(e); if (e.kind == EventKind.Died && e.actor >= 0 && tough.Remove(e.actor)) { Beaten++; save.xp += 25; Gained += 25; return; } if (e.kind != EventKind.Stunned || e.actor < 0 || !tough.TryGetValue(e.actor, out int left)) return; Actor a = m.Actors[e.actor]; if (!a.used || fleeing.Contains(a)) return; if (left > 1) { tough[e.actor] = left - 1; return; }
             tough.Remove(e.actor); Beaten++; save.xp += 15; Gained += 15; HunterBrain h = Brain(a); h?.Leave(me.pose.head, 60); fleeing.Add(a); News(Beast.Of(a.creature).name + " driven off", "check");
         }
         protected override void End(Outcome o, string why)

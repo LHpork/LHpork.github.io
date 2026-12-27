@@ -171,6 +171,74 @@ def Flower(m):
             a = (i + ring * .5) * 2 * pi / n; d = np.array((math.sin(a), 0, math.cos(a))); s = np.cross(u0, d); p = [np.array((0, -.004, 0)) + d * l * k * t + u0 * l * (k * (1.05 - t * .5) - .25 * k * k * t) for k in (0, .35, .75, 1)]; b = (.005, w * .8, w, .003)
             for j in range(3): [m.quad(p[j] - s * b[j], p[j] + s * b[j], p[j + 1] + s * b[j + 1], p[j + 1] - s * b[j + 1], Mat('growth', 0xF2DFC4 if ring else 0xE0B9A6, .5 + .5 * ring, ALWAYS), normal=np.cross(s, p[j + 1] - p[j]) * q) for q in (1, -1)]
     m.lathe((0, .002, 0), [(1e-3, 0), (.010, .004), (.012, .016), (.005, .024), (1e-3, .025)], glow(0x7DF0FF, 7), 8)
+# ---- to fight with. Rods stand up along y, whatever fires points along +z; the grip is at the origin.
+def wrapped(m, lo, hi, r, mat='rubber'):
+    m.cyl((0, lo, 0), r, hi - lo, P[mat], 10, bevel=.003); [m.lathe((0, y, 0), [(r + .0004, 0), (r + .0028, .004), (r + .0004, .009)], P['black'], 10) for y in np.arange(lo + .012, hi - .012, .019)]
+@thing
+def Baton(m):
+    wrapped(m, -.075, .075, .0165); m.cyl((0, -.098, 0), .021, .026, P['charcoal'], 10, bevel=.005); m.lathe((0, .075, 0), [(.017, 0), (.031, .006), (.031, .018), (.020, .028)], P['yellow'], 14); m.box((0, .118, 0), (.036, .040, .036), P['charcoal'], .006); m.box((0, .118, .0185), (.012, .026, .004), own(0xFFFFFF, 5), .001)
+    m.cyl((0, .136, 0), .013, .250, P['dark'], 10); [m.tube([(x, .150, 0), (x * 1.35, .200, .004), (x, .260, 0), (x * 1.35, .320, -.004), (x, .372, 0)], .0036, P['copper'], 6) for x in (-.016, .016)]; [m.lathe((0, y, 0), [(.0135, 0), (.0225, .003), (.0225, .009), (.0135, .012)], P['black'], 12) for y in (.17, .235, .30)]
+    m.cyl((0, .384, 0), .019, .030, P['black'], 12, bevel=.004); [(m.tube([(x, .410, 0), (x * 1.5, .435, 0), (x * 1.1, .468, 0)], .0052, P['steel'], 7), m.cyl((x * 1.1, .462, 0), .0075, .014, own(0xFFFFFF, 14), 8, bevel=.003)) for x in (-.014, .014)]; m.box((0, .425, 0), (.006, .016, .010), own(0xFFFFFF, 12), .002); m.tube([(.014, -.085, .010), (.034, -.03, .018), (.028, .06, .016), (.012, .100, .010)], .0032, P['red'], 6)
+def pistolgrip(m, lean=.25, h=.105, w=.030, d=.042, c='rubber'): m.box((0, -.030, -.012), (w, h, d), P[c], .009, rot=rotx(lean)); [m.box((0, -.052 + i * .017, .012 - i * .0042), (w + .003, .005, .006), P['black'], .001, rot=rotx(lean)) for i in range(4)]
+def trigger(m, z=.030, y=.012): m.tube([(0, y + .014, z - .010), (0, y - .020, z - .004), (0, y - .022, z + .028), (0, y + .012, z + .036)], .0030, P['iron'], 6); m.box((0, y - .002, z + .004), (.007, .022, .006), P['steel'], .002, rot=rotx(-.25))
+def flaregun(m, open):
+    pistolgrip(m, c='rubber'); trigger(m); m.box((0, .040, -.012), (.032, .036, .058), M('plastic', 0xB4442A), .009); m.box((0, .066, -.034), (.010, .016, .014), P['steel'], .003, rot=rotx(-.4)); R = rotx(.62) if open else np.eye(3); at = np.array((0, .046, .022)); b = Mesh()
+    b.cyl((0, .022, -.012), .0200, .185, M('plastic', 0xC2502E), 14, (0, 0, 1), bevel=.003); [b.cyl((0, .022, z), .0238, .010, P['charcoal'], 14, (0, 0, 1), bevel=.002) for z in (-.008, .080, .160)]; b.cyl((0, .022, .1735), .0150, .001, P['black'], 12, (0, 0, 1)); b.box((0, .048, .160), (.004, .010, .010), P['yellow'], .001); b.cyl((0, .022, -.0135), .0145, .003, own(0xFFFFFF, 5), 12, (0, 0, 1)); b.box((0, -.003, .055), (.018, .012, .100), P['charcoal'], .004)
+    m.append(b, at, R); m.cyl((-.019, .044, .022), .0055, .038, P['steel'], 8, (1, 0, 0), bevel=.002)
+@thing
+def FlareGun(m): flaregun(m, False)
+@thing
+def FlareGunOpen(m): flaregun(m, True)
+def boltgun(m, open):
+    pistolgrip(m, .20, .115, .034, .046); trigger(m, .034, .014); m.box((0, .050, .050), (.062, .058, .210), P['amber'], .010); m.box((0, .058, -.075), (.050, .050, .060), P['charcoal'], .010); m.box((0, .046, -.150), (.030, .036, .100), P['iron'], .006); m.box((0, .036, -.205), (.040, .096, .022), P['rubber'], .009)
+    [(m.cyl((x, .085, .02), .0115, .345, P['steel'], 12, (0, 0, 1), bevel=.002), m.cyl((x, .085, .352), .0145, .026, P['dark'], 12, (0, 0, 1), bevel=.003), m.cyl((x, .085, .3785), .0085, .001, P['black'], 10, (0, 0, 1))) for x in (-.018, .018)]
+    m.cyl((0, .032, .150), .021, .185, P['red'], 14, (0, 0, 1), bevel=.007); m.cyl((0, .032, .335), .011, .022, P['brass'], 10, (0, 0, 1), bevel=.003); m.tube([(0, .032, .352), (.034, .040, .356), (.040, .060, .30), (.034, .066, .16)], .0050, P['hose'], 7); [m.box((0, .058, z), (.076, .072, .012), P['charcoal'], .004) for z in (.150, .290)]; m.box((0, -.002, .215), (.036, .030, .090), P['rubber'], .010)
+    [m.box((.0315, .036, z), (.002, .012, .010), P['black'], .0005, rot=rotx(.6)) for z in np.arange(-.02, .13, .024)]; [m.cyl((x, .082, z), .0050, .006, P['steel'], 6) for x in (-.024, .024) for z in (-.04, .035)]; m.box((-.0325, .058, .08), (.004, .014, .030), own(0xFFFFFF, 6), .001)
+    if open: m.box((0, .136, -.022), (.058, .010, .085), P['charcoal'], .004, rot=rotx(-1.15)); m.box((0, .092, .015), (.050, .006, .085), P['black'], .002)
+    else: m.box((0, .098, .012), (.058, .012, .088), P['charcoal'], .004); m.box((0, .107, .012), (.012, .008, .040), P['steel'], .003)
+@thing
+def BoltGun(m): boltgun(m, False)
+@thing
+def BoltGunOpen(m): boltgun(m, True)
+def one_bolt(m, at=(0, 0, 0), rot=None): b = Mesh(); b.cyl((0, 0, -.07), .0058, .118, P['steel'], 8, (0, 0, 1), bevel=.001); b.tube([(0, 0, .046), (0, 0, .060), (0, 0, .078)], .0052, P['iron'], 6); b.box((0, 0, .074), (.004, .004, .022), P['steel'], .0015); b.cyl((0, 0, -.076), .0098, .009, P['red'], 8, (0, 0, 1), bevel=.002); m.append(b, at, rot)
+@thing
+def BoltsOne(m): one_bolt(m)
+@thing
+def Bolts(m): [one_bolt(m, (x, y, z), roty(a)) for x, y, z, a in ((-.013, 0, 0, .03), (.012, 0, .008, -.04), (0, .015, -.004, .01))]; m.box((0, .006, -.006), (.048, .036, .014), P['rubber'], .005)
+@thing
+def Shells(m): [(m.cyl((x, 0, -.032), .0128, .060, P['red'], 12, (0, 0, 1), bevel=.002), m.cyl((x, 0, -.040), .0138, .010, P['brass'], 12, (0, 0, 1), bevel=.002), m.cyl((x, 0, .0275), .0105, .003, P['white'], 10, (0, 0, 1))) for x in (-.0145, .0145)]
+def disperser(m, open):
+    pistolgrip(m, .22, .110, .034, .044, 'black'); trigger(m, .032, .014); m.box((0, .050, .035), (.052, .052, .130), P['white'], .012); m.box((0, .050, .102), (.058, .058, .014), P['teal'], .004)
+    m.cyl((0, .050, .108), .017, .060, P['steel'], 14, (0, 0, 1), bevel=.003); [m.cyl((0, .050, .165 + i * .016), .024 + i * .008, .014, P['black'], 16, (0, 0, 1), bevel=.004) for i in range(4)]; [m.cyl((math.cos(a) * .030, .050 + math.sin(a) * .030, .2285), .0040, .002, P['charcoal'], 8, (0, 0, 1)) for a in np.linspace(0, 2 * pi, 8, endpoint=False)]
+    m.tube([(.022, .060, .06), (.050, .066, .09), (.048, .060, .15), (.022, .054, .185)], .0046, P['hose'], 7); m.cyl((-.036, .066, .055), .014, .010, P['steel'], 14, (1, 0, 0), bevel=.002); m.cyl((-.0425, .066, .055), .0105, .002, own(0xFFFFFF, 3), 14, (1, 0, 0))
+    if not open: m.cyl((0, .080, .030), .023, .080, P['charcoal'], 14, bevel=.005); m.lathe((0, .096, .030), [(.0236, 0), (.0236, .044)], own(0xFFFFFF, 6), 14); m.cyl((0, .160, .030), .012, .010, P['steel'], 10, bevel=.002)
+    else: m.cyl((0, .077, .030), .024, .008, P['black'], 14)
+@thing
+def Disperser(m): disperser(m, False)
+@thing
+def DisperserOpen(m): disperser(m, True)
+def cart(c, bars):
+    def f(m): m.cyl((0, -.045, 0), .023, .080, P['charcoal'], 14, bevel=.005); m.lathe((0, -.030, 0), [(.0236, 0), (.0236, .044)], own(0xFFFFFF, 6), 14); m.lathe((0, -.018, 0), [(.0242, 0), (.0242, .008)], M('paint', c), 14); m.cyl((0, .035, 0), .012, .010, P['steel'], 10, bevel=.002); [m.box((0, -.036 - i * .0045 + .004, .0232), (.018, .002, .002), P['white'], .0004) for i in range(bars)]
+    return f
+for _n, _c, _b in (('CartDaze', 0x8A3AB0, 1), ('CartSlow', 0x2A62A8, 2), ('CartClean', 0x2A9A74, 3), ('CartBlind', 0xB08A2A, 4)): T[_n] = cart(_c, _b)
+@thing
+def Cell(m): m.box((0, 0, 0), (.040, .078, .026), P['charcoal'], .006); [m.box((x, .042, 0), (.009, .008, .014), P['brass'], .001) for x in (-.011, .011)]; m.box((0, .004, .0135), (.022, .040, .002), own(0xFFFFFF, 6), .0006); m.box((0, -.030, 0), (.043, .008, .029), P['yellow'], .002)
+@thing
+def Pulser(m):
+    pistolgrip(m, .16, .110, .034, .044, 'black'); m.box((0, .030, .012), (.046, .026, .090), P['dark'], .008); [m.cyl((0, .068, .000 + i * .030), .046 - .003 * i, .016, P['steel'] if i % 2 else P['charcoal'], 18, (0, 0, 1), bevel=.004) for i in range(5)]
+    [m.box((math.sin(a) * .047, .068 + math.cos(a) * .047, .072), (.010, .010, .150), P['iron'], .003, rot=rotz(-a)) for a in np.linspace(0, 2 * pi, 3, endpoint=False) + .5]; m.cyl((0, .068, .146), .030, .010, own(0xFFFFFF, 10), 18, (0, 0, 1), bevel=.004); [m.tube([(math.sin(a) * .034, .068 + math.cos(a) * .034, .145), (math.sin(a + .5) * .046, .068 + math.cos(a + .5) * .046, .185), (math.sin(a + .9) * .026, .068 + math.cos(a + .9) * .026, .215)], .0050, P['growthdark'], 6) for a in np.linspace(0, 2 * pi, 5, endpoint=False)]
+    blob(m, [((0, .068, -.022), .034), ((.014, .084, -.036), .020), ((-.016, .058, -.034), .018)], 77, 'growth', .008, 0xB06A70); m.tube([(.020, .080, -.04), (.056, .092, .01), (.052, .088, .07), (.036, .080, .12)], .0042, P['red'], 6); m.tube([(-.020, .056, -.04), (-.056, .050, .02), (-.050, .058, .09), (-.034, .064, .13)], .0042, P['teal'], 6); [m.box((-.016 + i * .016, .0445, .048), (.010, .004, .012), own(0xFFFFFF, 8), .001) for i in range(3)]
+@thing
+def Pipe(m): m.cyl((0, -.13, 0), .0165, .70, P['rust'], 10, bevel=.002); m.cyl((0, -.09, 0), .0180, .15, P['cloth'], 9, bevel=.003); [m.cyl((0, y, 0), .0245, .030, P['iron'], 8, bevel=.004) for y in (.46, .545)]; m.cyl((0, .505, 0), .0200, .045, P['iron'], 10, bevel=.002); m.tube([(0, .525, 0), (0, .56, .012), (0, .585, .045)], .0165, P['rust'], 9); m.cyl((0, .5852, .046), .0125, .002, P['black'], 8, (0, .4, .9))
+@thing
+def Axe(m):
+    m.tube([(0, -.13, -.012), (0, -.06, .003), (0, .10, .002), (0, .32, -.003), (0, .50, 0), (0, .60, 0)], .0155, P['yellow'], 9); m.cyl((0, -.115, -.006), .0185, .13, P['rubber'], 9, bevel=.004); m.box((0, .548, .000), (.034, .074, .052), P['red'], .006); m.box((0, .552, .045), (.018, .064, .056), P['red'], .003)
+    e = [(.060, .518, .586), (.095, .492, .604), (.108, .486, .610)]; t = (.0095, .0050, .0006)
+    for i in range(2):
+        (z0, a0, b0), (z1, a1, b1) = e[i], e[i + 1]; mt = P['red'] if i == 0 else P['steel']
+        for s in (-1, 1): m.quad((s * t[i], a0, z0), (s * t[i], b0, z0), (s * t[i + 1], b1, z1), (s * t[i + 1], a1, z1), mt, normal=(s, 0, 0))
+        m.quad((-t[i], b0, z0), (t[i], b0, z0), (t[i + 1], b1, z1), (-t[i + 1], b1, z1), mt, normal=(0, 1, 0)); m.quad((-t[i], a0, z0), (t[i], a0, z0), (t[i + 1], a1, z1), (-t[i + 1], a1, z1), mt, normal=(0, -1, 0))
+    m.tube([(0, .550, -.020), (0, .548, -.060), (0, .530, -.105)], .0095, P['steel'], 7); m.box((0, .5895, 0), (.012, .008, .022), P['steel'], .002)
 def main(*a):
     plans, tex, out = a[:-2], a[-2], a[-1]; kit.sheet(os.path.join(tex, 'decals.json')); made = {}
     def put(name, f, *q):

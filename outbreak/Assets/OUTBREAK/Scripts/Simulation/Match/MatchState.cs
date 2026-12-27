@@ -5,7 +5,7 @@ namespace Outbreak.Simulation
 {
     public enum MatchPhase : byte { Lobby, HeadStart, Hunt, Extraction, Results }
     public enum Team : byte { None, Survivor, Infected }
-    public enum Life : byte { Out, Active, Downed, Turning, Escaped }
+    public enum Life : byte { Out, Active, Downed, Turning, Escaped, Dying }
     /// <summary>The Warden and the Origin are met only when one plays alone.</summary>
     public enum Creature : byte { None, Stalker, Howler, Brute, Spore, Warden, Origin }
     /// <summary>From Story on: for one player, with nobody else and without a network.</summary>
@@ -53,21 +53,25 @@ namespace Outbreak.Simulation
         public Act act; public float actTime, actLength; public Vec3 actAim;
         /// <summary>Seconds until each ability is ready again, and how long that takes in all.</summary>
         public float cool0, cool1, cool2;
+        /// <summary>What is broken or gone on a creature; how long it rages and how long it burns; which of its kind it is.</summary>
+        public Maim maim; public float fury, burn; public byte variant;
         public float slow, marked, hidden, deaf; public ushort points; public byte upgrades, picks;
         public int item0 = -1, item1 = -1;
+        /// <summary>What hangs at each hip, and what is in the pouch: one number for every kind of ammunition.</summary>
+        public readonly (ItemKind kind, byte charge)[] hip = new (ItemKind, byte)[2]; public readonly byte[] ammo = new byte[7];
         /// <summary>0..1, how loud it is right now. Shown on the wrist.</summary>
         public float noise;
         // the reckoning
-        public ushort infections, downsMade, rescues, tasks, hits, breaks, escapes; public float alive; public byte ping;
+        public ushort infections, downsMade, rescues, tasks, hits, breaks, escapes, kills; public float alive; public byte ping;
         /// <summary>Goes up by one whenever the host puts this body somewhere else. A client moves there, and only then are its own movements believed again.</summary>
         public byte warp; public Vec3 warpTo; public float warpYaw;
 
         // the host's own notes, never sent
-        [NonSerialized] public Pose pose; [NonSerialized] public float lastStrike, immune, flashed, sinceNoise, still, cling, secured, coughs, breath, away, rested; [NonSerialized] public int downedBy = -1, spores = -1; [NonSerialized] public bool deliberate; [NonSerialized] public readonly HashSet<int> struck = new HashSet<int>();
+        [NonSerialized] public Pose pose; [NonSerialized] public float lastStrike, immune, flashed, sinceNoise, still, cling, secured, coughs, breath, away, rested; [NonSerialized] public float sinceHit = 99, blind, poise, reels, burnBeat, lastSwing = 9; [NonSerialized] public int burnBy = -1; [NonSerialized] public readonly float[] limbs = new float[4]; [NonSerialized] public int downedBy = -1, spores = -1; [NonSerialized] public bool deliberate; [NonSerialized] public readonly HashSet<int> struck = new HashSet<int>();
         [NonSerialized] public readonly PoseHistory history = new PoseHistory();
 
         public bool Survivor => team == Team.Survivor; public bool Infected => team == Team.Infected;
-        public bool Up => used && life == Life.Active; public bool InPlay => used && (life == Life.Active || life == Life.Downed || life == Life.Turning);
+        public bool Up => used && life == Life.Active; public bool InPlay => used && (life == Life.Active || life == Life.Downed || life == Life.Turning || life == Life.Dying);
         public int Item(int hand) => hand == 0 ? item0 : item1;
         public void Hold(int hand, int item) { if (hand == 0) item0 = item; else item1 = item; }
         public bool Has(Upgrade u) => (upgrades & 1 << (int)u) != 0;
@@ -79,11 +83,11 @@ namespace Outbreak.Simulation
             if (!used) return;
             w.Text(ref name, 24); w.UInt(ref look); w.UShort(ref lookHead); w.UShort(ref lookBack);
             byte t = (byte)((int)team | (int)life << 2 | (int)creature << 5); w.Byte(ref t); if (!w.writing) { team = (Team)(t & 3); life = (Life)(t >> 2 & 7); creature = (Creature)(t >> 5); }
-            w.Unit(ref health, 0, 100); w.Unit(ref infection); w.Time(ref timer); w.Unit(ref rescue); w.Small(ref rescuer); w.Byte(ref downs);
+            if (team == Team.Infected) { byte m = (byte)maim; w.Byte(ref m); maim = (Maim)m; w.Unit(ref fury, 0, 32); w.Unit(ref burn, 0, 16); w.Byte(ref variant); } else { byte any = (byte)((hip[0].kind != 0 ? 1 : 0) | (hip[1].kind != 0 ? 2 : 0)); foreach (byte b in ammo) if (b > 0) any |= 4; w.Byte(ref any); for (int i = 0; i < 2; i++) { byte k = (byte)hip[i].kind, c = hip[i].charge; if ((any & 1 << i) != 0) { w.Byte(ref k); w.Byte(ref c); } else k = c = 0; hip[i] = ((ItemKind)k, c); } for (int i = 0; i < ammo.Length; i++) if ((any & 4) != 0) w.Byte(ref ammo[i]); else ammo[i] = 0; } w.Unit(ref health, 0, 100); w.Unit(ref infection); w.Time(ref timer); w.Unit(ref rescue); w.Small(ref rescuer); w.Byte(ref downs);
             byte a = (byte)act; w.Byte(ref a); act = (Act)a; if (act != Act.None) { w.Unit(ref actLength, 0, 8); w.Direction(ref actAim); }
             w.Unit(ref cool0, 0, 60); w.Unit(ref cool1, 0, 60); w.Unit(ref cool2, 0, 60); w.Unit(ref slow, 0, 8); w.Unit(ref marked, 0, 20); w.Unit(ref hidden); w.Unit(ref deaf, 0, 10);
             w.UShort(ref points); w.Byte(ref upgrades); w.Byte(ref picks); w.Short(ref Shorten(ref item0, w, 0)); Lengthen(ref item0, 0); w.Short(ref Shorten(ref item1, w, 1)); Lengthen(ref item1, 1);
-            w.UShort(ref infections); w.UShort(ref downsMade); w.UShort(ref rescues); w.UShort(ref tasks); w.UShort(ref hits); w.UShort(ref breaks); w.UShort(ref escapes); w.Byte(ref ping); w.Byte(ref warp); w.Place(ref warpTo); w.Unit(ref warpYaw, -Mathx.Pi, Mathx.Pi);
+            w.UShort(ref infections); w.UShort(ref downsMade); w.UShort(ref rescues); w.UShort(ref tasks); w.UShort(ref hits); w.UShort(ref breaks); w.UShort(ref escapes); w.UShort(ref kills); w.Byte(ref ping); w.Byte(ref warp); w.Place(ref warpTo); w.Unit(ref warpYaw, -Mathx.Pi, Mathx.Pi);
         }
         readonly short[] tmp = new short[2];
         ref short Shorten(ref int v, Wire w, int k) { if (w.writing) tmp[k] = (short)v; return ref tmp[k]; }
@@ -96,12 +100,13 @@ namespace Outbreak.Simulation
     {
         public int index; public ItemKind kind; public ItemWhere where; public int holder = -1, hand; public Vec3 position; public Quat rotation = Quat.Identity;
         /// <summary>Uses left; which note it is; how full a cell is.</summary>
-        public byte charge; public bool active; public float timer;
+        public byte charge; /// <summary>1 = switched on, 2 = open to be loaded.</summary>
+        public byte mode; public bool active; public float timer;
         [NonSerialized] public Vec3 velocity, home; [NonSerialized] public bool asleep = true; [NonSerialized] public float rest, beat, lost; [NonSerialized] public int thrower = -1, socket = -1; [NonSerialized] public float thrown;
         public void Io(Wire w)
         {
             byte b = (byte)((int)kind | (active ? 64 : 0)); w.Byte(ref b); if (!w.writing) { kind = (ItemKind)(b & 63); active = (b & 64) != 0; } byte s = (byte)((int)where | hand << 2 | (holder + 1) << 3); w.Byte(ref s); if (!w.writing) { where = (ItemWhere)(s & 3); hand = s >> 2 & 1; holder = (s >> 3) - 1; }
-            w.Byte(ref charge); if (active) w.Unit(ref timer, 0, 128); if (where == ItemWhere.World || where == ItemWhere.Socket) { w.Place(ref position); w.Rotation(ref rotation); }
+            w.Byte(ref charge); if (Weapon.Is(kind)) w.Byte(ref mode); if (active) w.Unit(ref timer, 0, 128); if (where == ItemWhere.World || where == ItemWhere.Socket) { w.Place(ref position); w.Rotation(ref rotation); }
         }
     }
 
@@ -129,7 +134,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w) { byte k = (byte)((int)kind | (done ? 128 : 0) | (open ? 64 : 0)); w.Byte(ref k); if (!w.writing) { kind = (TaskKind)(k & 63); done = (k & 128) != 0; open = (k & 64) != 0; } w.Unit(ref progress); w.UShort(ref d0); w.UShort(ref d1); w.UShort(ref d2); w.Byte(ref code); w.Text(ref hint, 40); }
     }
 
-    public enum HazardKind : byte { None, SporeCloud, SporePatch, Gas, Arc, Alarm, Rubble, Fire }
+    public enum HazardKind : byte { None, SporeCloud, SporePatch, Gas, Arc, Alarm, Rubble, Fire, Vapor }
 
     public sealed class Hazard
     {
@@ -187,7 +192,8 @@ namespace Outbreak.Simulation
         PounceReady, PounceGo, PounceHit, Pulse, Echo, Inhale, Scream, Screamed, FistsUp, Slam, ChargeReady, ChargeGo, ChargeCrash, SporeBurst, SporePatch, GrowthUp, Stunned, DoorJammed,
         ItemTaken, ItemDropped, ItemThrown, ItemLanded, ItemUsed, ItemSpent, DecoyBeep, FlareLit, FlashBang, DetectorBlip, Injected, Bandaged,
         DeviceUsed, DeviceDenied, DoorHit, DoorBroken, GlassBroken, SocketFilled, SocketWrong, GeneratorOn, TaskDone, TasksDone, TaskOpened, LeverPulled,
-        ExtractionCalled, ExtractionOpen, ExtractionClosed, PowerOut, PowerBack, Lockdown, LockdownOver, GasLeak, GasOver, Flood, FloodOver, ElectricFault, ArcFired, Alarm, AlarmOver, Breach, Radio, NoteFound, Noise, Cough, LastSurvivor, TimeWarning, Knocked, Awarded, Found, Awakened
+        ExtractionCalled, ExtractionOpen, ExtractionClosed, PowerOut, PowerBack, Lockdown, LockdownOver, GasLeak, GasOver, Flood, FloodOver, ElectricFault, ArcFired, Alarm, AlarmOver, Breach, Radio, NoteFound, Noise, Cough, LastSurvivor, TimeWarning, Knocked, Awarded, Found, Awakened,
+        Wounded, Interrupted, Crippled, LimbLost, Enraged, Fled, Died, Ignited, Shot, ShotHit, Dry, Loaded, Opened, Swung, Zap, Vapor, PulseWave, Stowed, Recharged
     }
 
     public struct GameEvent
@@ -199,7 +205,7 @@ namespace Outbreak.Simulation
     }
 
     /// <summary>What a player asks the host to do.</summary>
-    public enum CommandKind : byte { None, Take, Drop, Throw, Use, Grip, Turn, Ungrip, Hit, Strike, Charge, Ability, Class, Upgrade, Rescue, Noise, Voice, Knock, Ping, Plug, Body }
+    public enum CommandKind : byte { None, Take, Drop, Throw, Use, Grip, Turn, Ungrip, Hit, Strike, Charge, Ability, Class, Upgrade, Rescue, Noise, Voice, Knock, Ping, Plug, Body, Swing, Fire, Breech, Round, Load, Stow, Draw }
 
     public struct Command
     {

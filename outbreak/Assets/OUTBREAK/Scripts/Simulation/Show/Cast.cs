@@ -52,14 +52,20 @@ namespace Outbreak.Simulation
         public void Event(in GameEvent e) { if (e.kind == EventKind.Hurt && e.actor >= 0 && e.actor < all.Length) all[e.actor].hurt = 0.6f; if (e.kind == EventKind.Strike && e.target >= 0 && e.target < all.Length) all[e.target].hurt = 0.5f; }
 
         /// <summary>Every machine and everything that lies about or is carried, in the rooms that can be seen.</summary>
-        public void Things(MatchWorld w, MatchState s, int me, in Pose mine, Func<int, bool> seen, List<Part> into)
+        public void Things(MatchWorld w, MatchState s, int me, in Pose mine, Func<int, bool> seen, List<Part> into, PlayerBody body = null)
         {
             into.Clear(); if (w == null || s == null) return; for (int i = 0; i < w.level.devices.Count && i < s.devices.Length; i++) { DeviceDef d = w.level.devices[i]; if (d.kind == DeviceKind.Terminal || !(d.room < 0 || seen(d.room) || d.room2 >= 0 && seen(d.room2))) continue; ThingShow.Device(w.level, s, i, w.panels[i]?.center ?? d.position, time, into); }
             foreach (Item it in s.items)
             {
-                if (it.kind == ItemKind.None || it.where == ItemWhere.Gone) continue; Vec3 at = it.position; Quat q = it.rotation; if (it.where == ItemWhere.Held && it.holder >= 0) { Pose h = it.holder == me ? mine : s.actors[it.holder].pose; if (!s.actors[it.holder].InPlay) continue; ThingShow.InHand(it.kind, it.hand, out Vec3 lp, out Quat lq); q = h.HandRot(it.hand); at = h.Hand(it.hand) + q * lp; q = q * lq; } Room r = w.level.RoomAt(at); if (r != null && !seen(r.id)) continue; into.Add(new Part(ThingMesh(it.kind), at, q, ThingShow.ItemLamp(it, time)));
+                if (it.kind == ItemKind.None || it.where == ItemWhere.Gone) continue; Vec3 at = it.position; Quat q = it.rotation; if (it.where == ItemWhere.Held && it.holder >= 0) { Pose h = it.holder == me ? mine : s.actors[it.holder].pose; if (!s.actors[it.holder].InPlay) continue; ThingShow.InHand(it.kind, it.hand, out Vec3 lp, out Quat lq); q = body != null && it.holder == me && Weapon.Of(it.kind) != null ? body.Drawn_(it.hand) : h.HandRot(it.hand); at = h.Hand(it.hand) + q * lp; q = q * lq; } Room r = w.level.RoomAt(at); if (r != null && !seen(r.id)) continue; into.Add(new Part((it.mode & Outbreak.Simulation.Match.ModeOpen) != 0 && Weapon.Is(it.kind) ? ThingOpen(it.kind) : ThingMesh(it.kind), at, q, ThingShow.ItemLamp(it, time)));
+                if (it.kind == ItemKind.BoltGun) for (int b = 0; b < it.charge && b < 2; b++) into.Add(new Part("BoltsOne", at + q * new Vec3(b == 0 ? -0.018f : 0.018f, 0.085f, 0.17f), q));
+            }
+            foreach (Actor a in s.actors)
+            {   // what hangs at the hips
+                if (!a.used || !a.InPlay || !a.Survivor || a.hip[0].kind == ItemKind.None && a.hip[1].kind == ItemKind.None) continue; Pose p = a.index == me ? mine : a.pose; Room r = w.level.RoomAt(p.head); if (r != null && !seen(r.id)) continue; Quat f = Quat.FromYaw(p.headRot.Yaw);
+                for (int i = 0; i < 2; i++) { ItemKind k = a.hip[i].kind; if (k == ItemKind.None) continue; Weapon g = Weapon.Of(k); into.Add(new Part(ThingMesh(k), p.head + f * new Vec3(i == 0 ? -0.24f : 0.24f, g.Fires ? -0.5f : -0.44f, -0.02f), f * Quat.AxisAngle(Vec3.Right, g.Fires ? 1.35f : 2.9f))); }
             }
         }
-        static readonly string[] names = Enum.GetNames(typeof(ItemKind)); static string ThingMesh(ItemKind k) => names[(int)k];
+        static readonly string[] names = Enum.GetNames(typeof(ItemKind)); static readonly string[] opened = Array.ConvertAll(names, n => n + "Open"); static string ThingOpen(ItemKind k) => k == ItemKind.Pulser ? names[(int)k] : opened[(int)k]; static string ThingMesh(ItemKind k) => names[(int)k];
     }
 }

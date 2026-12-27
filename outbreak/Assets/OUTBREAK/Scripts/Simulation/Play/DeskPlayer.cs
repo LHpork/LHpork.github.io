@@ -71,10 +71,10 @@ namespace Outbreak.Simulation
             else { d.lookX = k.lookX * S.mouse; d.lookY = k.lookY * S.mouse * (S.mouseFlip ? -1 : 1); cx = cy = 0; }
             Vec3 from = Arms.head; Quat view = Quat.FromYaw(Arms.yaw) * Quat.Euler(Mathx.Clamp(rig.pitch + d.lookY, -1.35f, 1.35f), rig.yaw + d.lookX, 0); Look = (view * new Vec3(cx, cy, 1)).Normalized; Vec3 ahead = (view * Vec3.Forward).Normalized;
             float go = Math.Min(1, (float)Math.Sqrt(k.ahead * k.ahead + k.side * k.side)), pace = k.run ? 1 : 0.62f; d.ahead = k.ahead * pace; d.side = k.side * pace;
-            for (int h = 0; h < 2; h++) { rig.to[h] = null; rig.closed[h] = false; rig.quickly[h] = 18; B.guided[h] = B.idle[h] = false; }
-            if (In && a0.Survivor && !Cursor) k.use |= k.second; bool used = k.use, press = k.use && !was.use, fires = k.fire && !was.fire, fire = k.fire, pointed = Cursor || g.screens.Holds(Main); bool main = false, other = false;
+            for (int h = 0; h < 2; h++) { rig.to[h] = null; rig.closed[h] = false; rig.quickly[h] = 18; B.guided[h] = B.idle[h] = false; int held = In ? Holding(h) : -1; rig.upright[h] = held >= 0 && Weapon.Of(g.State.items[held].kind) != null && g.State.items[held].kind != ItemKind.Mug; }
+            B.sight = In ? Sighted(Arms.head) : null; if (In && a0.Survivor && !Cursor) k.use |= k.second; bool used = k.use, press = k.use && !was.use, fires = k.fire && !was.fire, fire = k.fire, pointed = Cursor || g.screens.Holds(Main); bool main = false, other = false;
             if (S.stayLow) { if (k.duck && !was.duck) low = !low; if (k.jump && !was.jump) low = false; } else low = k.duck;
-            Actor a = Me; Solo run = g.Run; bool stands = B.still;
+            Actor a = Me; Solo run = g.Run; bool stands = B.still; if (stands || !In || Cursor) B.sight = null;
 
             if (stands || !In)
             {
@@ -93,7 +93,7 @@ namespace Outbreak.Simulation
                 if (k.use && act == DeskAct.None && !pointed && !aimed.Any && hold < 0) { int h = Free(Main) ? Main : Free(1 - Main) ? 1 - Main : -1; if (h >= 0) { if (h == 0) d.leftHand = true; else d.rightHand = true; } }
                 // What is in a hand stays there until it is let go on purpose.
                 for (int h = 0; h < 2; h++) if (!Free(h) && S.holdToGrip) rig.closed[h] = true;
-                if (k.power && !pointed && a.Survivor && run != null) { if (Main == 1) r.rightStick = true; else r.leftStick = true; }
+                if (k.power && !pointed && a.Survivor && run != null && !reloads) { if (Main == 1) r.rightStick = true; else r.leftStick = true; }
             }
             if (run == null && talks) { if (Main == 1) r.rightStick = true; else r.leftStick = true; }
             d.duck = low || tight > 0 || over; tight -= dt; if (!Climbing) Squeeze(ahead, go); rig.low = Arms.Tuck; rig.swims = Arms.Wet > 0.3f; if (rig.swims && !Climbing) { if (k.jump) { d.ahead = Math.Max(d.ahead, 0.5f); } }
@@ -203,17 +203,43 @@ namespace Outbreak.Simulation
         float swing; int swings; bool struck; float swingIn, knocked;
         void Handle(Actor a, Solo run, bool fires, bool fire, ref bool main, ref bool other, float dt)
         {
-            int h = active, i = Holding(h); knocked -= dt; if (k.slot > 0 && was.slot != k.slot && run != null) FromBelt(run, k.slot - 1); if (k.stow && !was.stow && run != null) { if (i >= 0) { if (!B.Belt(h, -1)) g.screens.Say(run.belt.Count >= run.Pockets ? "The belt is full." : "That does not fit on the belt.", 2.5f); } else if (run.belt.Count > 0) FromBelt(run, run.belt.Count - 1); return; }
+            int h = active, i = Holding(h); knocked -= dt; Reload(a, dt); if (loading >= 0) return; if (k.slot == HipKey && was.slot != HipKey) { Hips(a); return; } if (k.slot > 0 && k.slot < HipKey && was.slot != k.slot && run != null) FromBelt(run, k.slot - 1); if (k.stow && !was.stow && i >= 0 && Weapon.Is(g.State.items[i].kind)) { Hips(a); return; } if (k.stow && !was.stow && run != null) { if (i >= 0) { if (!B.Belt(h, -1)) g.screens.Say(run.belt.Count >= run.Pockets ? "The belt is full." : "That does not fit on the belt.", 2.5f); } else if (run.belt.Count > 0) FromBelt(run, run.belt.Count - 1); return; }
             if (i >= 0 && act == DeskAct.None)
             {
                 Item it = g.State.items[i]; if (k.drop && !was.drop) { Send(CommandKind.Drop, h, -1); return; } bool thrown = k.hurl && !was.hurl || fires && Thrown(it); if (thrown) { Throw(h); return; }
-                if (it.active || Useless(it.kind)) return; if (h == Main) main = fire; else other = fire; return;
+                Weapon w = Weapon.Of(it.kind); if (w != null && !w.Fires) { Live(it, h, fires, dt); Swing(a, fires, h, 1.1f, dt); return; } if (it.active || Useless(it.kind)) return; if (h == Main) main = fire; else other = fire; return;
             }
             Swing(a, fires && act == DeskAct.None && Free(h), h, 1.15f, dt);
         }
+        /// <summary>Z: what hangs at the hip and what is in the hand change places.</summary>
+        public const int HipKey = 10;
+        void Hips(Actor a)
+        {
+            int h = active, i = Holding(h); bool gun = i >= 0 && Weapon.Is(g.State.items[i].kind); int full = a.hip[1].kind != ItemKind.None ? 1 : a.hip[0].kind != ItemKind.None ? 0 : -1;
+            if (gun) { if (a.hip[0].kind != ItemKind.None && a.hip[1].kind != ItemKind.None) { if (!Free(1 - h)) { g.screens.Say("Both hips are full.", 2.5f); return; } Send(CommandKind.Draw, 1 - h, 1); active = 1 - h; return; } Send(CommandKind.Stow, h, -1); if (full >= 0) Send(CommandKind.Draw, h, full); return; }
+            if (full < 0) { g.screens.Say("Nothing hangs at your hips.", 2); return; } if (i >= 0) { if (!Free(1 - h)) { g.screens.Say("Both hands are full. Put something down first.", 2.5f); return; } h = 1 - h; } Send(CommandKind.Draw, h, full); active = h;
+        }
+        /// <summary>The baton is switched on by the first blow, and off again when nothing more comes.</summary>
+        void Live(Item it, int h, bool fires, float dt) { if (it.kind != ItemKind.Baton) return; bool on = (it.mode & Match.ModeLive) != 0; quietFor = fires ? 0 : quietFor + dt; if (fires && !on && it.charge > 9 || on && quietFor > 5) { quietFor = 0; Send(CommandKind.Fire, h, -1); } }
+        float quietFor;
+        /// <summary>The point the middle of the picture is on.</summary>
+        Vec3 Sighted(Vec3 e) { Vec3 to = e + Look * 40; if (g.place.world.Raycast(e, to, out Hit h, ColliderFlags.SeeThrough | ColliderFlags.Minor)) to = h.position; foreach (Actor v in g.State.actors) if (v.Up && v.Infected && Hitbox.Meets(e, to, 0.05f, v.creature, v.pose, v.maim, out _, out Vec3 p)) to = p; return to; }
+
+        // R: open, a round out of the pouch, in with it, until it is full, and shut. The other hand does it, and has to be free.
+        int loading = -1; float loadFor; int loadStep; bool reloads;
+        void Reload(Actor a, float dt)
+        {
+            reloads = false; int i = Holding(active); Item it = i >= 0 ? g.State.items[i] : null; Weapon w = it != null ? Weapon.Of(it.kind) : null; if (loading >= 0 && (i != loading || k.fire && !was.fire)) { Drop(a); return; } if (w == null || w.ammo < 0) return; int next = PlayerBody.Wants(a, it); bool open = (it.mode & Match.ModeOpen) != 0; reloads = next >= 0 || open; float left = Weapon.Left(it.kind, it.charge);
+            if (loading < 0) { if (it.kind == ItemKind.Disperser && left > 0 && k.power && !was.power) { for (int c = (int)Ammo.Daze; c <= (int)Ammo.Blind; c++) reloads |= a.ammo[c] > 0; if (reloads && !open) Send(CommandKind.Breech, active, -1, 1); } if (!k.power || was.power || !reloads) return; if (!Free(1 - active)) { g.screens.Say("The other hand has to be free to load it.", 2.5f); return; } loading = i; loadFor = 0; loadStep = 0; if (w.Fires && !open) Send(CommandKind.Breech, active, -1, 1); }
+            loadFor += dt; int o = 1 - active; B.guided[o] = true; Vec3 gun = B.pose.Hand(active), hip = B.Hip(o) + Vec3.Up * 0.12f; bool has = Holding(o) >= 0; rig.quickly[o] = 16; rig.to[o] = Reach(loadStep == 1 ? gun + Vec3.Down * 0.04f : hip); rig.closed[o] = has;
+            if (loadStep == 0 && loadFor > 0.32f) { if (next < 0) { if (open) Send(CommandKind.Breech, active, -1, 0); loading = -1; return; } Send(CommandKind.Round, o, next); loadStep = 1; loadFor = 0; }
+            else if (loadStep == 1 && loadFor > 0.3f && !has && loadFor < 0.9f) { loadStep = 0; loadFor = 0; } else if (loadStep == 1 && loadFor > 1.2f) Drop(a);
+        }
+        void Drop(Actor a) { int o = 1 - active, i = Holding(o); if (i >= 0 && Weapon.IsAmmo(g.State.items[i].kind)) Send(CommandKind.Stow, o, -1); loading = -1; }
+
         /// <summary>What flies when the button is pressed: what has been lit, and what is good for nothing else.</summary>
-        static bool Thrown(Item it) => it.active && it.kind != ItemKind.MotionDetector || it.kind == ItemKind.Charge || it.kind == ItemKind.Bottle;
-        static bool Useless(ItemKind i) => i < ItemKind.Decoy && i != ItemKind.None || i > ItemKind.Medkit && i != ItemKind.Serum;
+        static bool Thrown(Item it) => it.active && it.kind != ItemKind.MotionDetector || it.kind == ItemKind.Charge || false;
+        static bool Useless(ItemKind i) => i < ItemKind.Decoy && i != ItemKind.None || i > ItemKind.Medkit && i != ItemKind.Serum && !Weapon.Is(i);
         void Throw(int h) { Vec3 from = B.pose.Hand(h), to = Arms.head + Look * 9; Vec3 way = ((to - from).Normalized * 9 + Vec3.Up * 1.6f).ClampLength(11); Send(CommandKind.Throw, h, -1, 0, default, way); B.Shake(h, 0.4f, 0.04f); swing = 0.2f; swings = h; struck = true; }
         void FromBelt(Solo run, int place)
         {
@@ -223,8 +249,8 @@ namespace Outbreak.Simulation
         /// <summary>A blow of the hand towards what one looks at.</summary>
         void Swing(Actor a, bool asked, int h, float far, float dt)
         {
-            swingIn -= dt; if (asked && swingIn <= 0 && swing <= 0 && h != hold) { swing = 0.26f; swings = h; struck = false; swingIn = 0.4f; } if (swing <= 0) return; swing -= dt; h = swings; if (h == hold) return; B.guided[h] = true; rig.quickly[h] = 34; Vec3 e = Arms.head; Vec3 aim = e + Look * far; if (a.Infected) { float best = 0.75f; foreach (Actor v in g.State.actors) if (v.Up && v.Survivor) { Vec3 to = v.pose.Chest - e; float l = to.Length; if (l > 2.2f || l < 0.01f) continue; float off = (float)Math.Acos(Mathx.Clamp(Vec3.Dot(to / l, Look), -1, 1)); if (off < best) { best = off; aim = v.pose.Chest; } } }
-            if (swing > 0.18f) { rig.to[h] = Reach(e + Look * 0.2f + World(Quat.FromYaw(rig.yaw) * new Vec3(h == 0 ? -0.3f : 0.3f, 0.05f, 0)), far); return; } rig.to[h] = Reach(aim, far); if (struck || swing > 0.12f) return; struck = true; hand = h;
+            swingIn -= dt; if (asked && swingIn <= 0 && swing <= 0 && h != hold) { Weapon arm = a.Survivor && Holding(h) >= 0 ? Weapon.Of(g.State.items[Holding(h)].kind) : null; swing = 0.26f; swings = h; struck = false; swingIn = arm != null ? 0.42f + 0.14f * arm.weight : 0.4f; } if (swing <= 0) return; swing -= dt; h = swings; if (h == hold) return; B.guided[h] = true; rig.quickly[h] = 34; Vec3 e = Arms.head; Vec3 aim = e + Look * far; if (a.Infected) { float best = 0.75f; foreach (Actor v in g.State.actors) if (v.Up && v.Survivor) { Vec3 to = v.pose.Chest - e; float l = to.Length; if (l > 2.2f || l < 0.01f) continue; float off = (float)Math.Acos(Mathx.Clamp(Vec3.Dot(to / l, Look), -1, 1)); if (off < best) { best = off; aim = v.pose.Chest; } } }
+            if (swing > 0.18f) { rig.to[h] = Reach(e + Look * 0.2f + World(Quat.FromYaw(rig.yaw) * new Vec3(h == 0 ? -0.3f : 0.3f, 0.05f, 0)), far); return; } rig.to[h] = Reach(aim, far); if (struck || swing > 0.12f) return; struck = true; hand = h; if (a.Survivor && B.Blow(h, Look)) return;
             if (!g.place.world.SphereCast(e, e + Look * 1.5f, 0.05f, out Hit w, ColliderFlags.Minor)) return; if (w.solid.device >= 0 && w.solid.device < g.State.devices.Length) Hit(w.solid.device, w.position, a); else if (a.Survivor && knocked <= 0) { knocked = 0.7f; Send(CommandKind.Knock, h, -1); }
         }
 

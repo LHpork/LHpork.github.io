@@ -17,6 +17,10 @@ namespace Outbreak.Simulation
         public abstract string Mood { get; }
         public virtual void Placed(Vec3 at, float yaw) { body.Place(at, yaw); wayGoal = -1; }
         public virtual void Knocked(Vec3 push) { body.Pause(0.4f); }
+        /// <summary>Hit, but still on its feet.</summary>
+        public virtual void Hit(Actor by, Vec3 at) { }
+        /// <summary>For what does not bleed like the others: true if it has dealt with the blow itself.</summary>
+        public virtual bool Struck(Actor by, Harm harm, float did, float impact, HitZone zone, Vec3 at) => false;
         public virtual void Launch(Vec3 v) { body.Launch(v); }
         public virtual void Heard(Actor who, Vec3 at) { }
         public virtual void Think(float dt) { wayAge += dt; Mind(dt); body.Step(dt); }

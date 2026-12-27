@@ -39,12 +39,15 @@ namespace Outbreak.Simulation
         public void Launch(Vec3 v) { flying = true; flight = v; flown = 0; leap = null; perch = perchGoal = 0; }
         /// <summary>Climbs to the ceiling above and hangs there, if there is one within reach.</summary>
         public bool Perch() { Vec3 a = feet + Vec3.Up * 0.5f; if (Moving || !W.SphereCast(a, a + Vec3.Up * 4.6f, 0.2f, out Hit h, ColliderFlags.Minor) || h.distance < 1.4f) return false; perchHeight = h.position.y - feet.y - 0.45f; perchGoal = 1; return true; }
+        /// <summary>Knocked a little way back, as far as there is floor.</summary>
+        public void Shove(Vec3 by) { if (flying || perch > 0.01f || by.Length < 0.05f) return; Vec3 a = feet + Vec3.Up * 0.45f, b = a + by; if (W.SphereCast(a, b, legs.radius, out Hit h, ColliderFlags.Minor)) b = h.position; int n = Nav.Nearest(b, 0.9f, 0.5f, 0.9f); if (n < 0) return; path.Clear(); path.Add(n); path.Add(n); index = 0; from = feet; leap = Nav.nodes[n].position; kind = EdgeKind.Walk; along = 0; span = Math.Max(0.1f, Vec3.Distance(from, leap.Value)); shoved = 0.3f; }
+        float shoved;
         public void Unperch() => perchGoal = 0;
 
         public void Step(float dt)
         {
-            pause -= dt; Vec3 before = feet; if (flying) { Fly(dt); Write(dt); return; }
-            perch = Mathx.MoveTowards(perch, perchGoal, dt * 1.4f / Math.Max(1, perchHeight) * 2); if (pause <= 0 && perch <= 0.01f) { float left = speed * (actor.slow > 0 ? 0.55f : 1) * dt; for (int k = 0; k < 6 && left > 1e-4f; k++) if (!Advance(ref left)) break; }
+            pause -= dt; shoved -= dt; Vec3 before = feet; if (flying) { Fly(dt); Write(dt); return; }
+            perch = Mathx.MoveTowards(perch, perchGoal, dt * 1.4f / Math.Max(1, perchHeight) * 2); if (pause <= 0 && perch <= 0.01f) { float left = shoved > 0 ? 4.5f * dt : speed * (actor.slow > 0 ? 0.55f : 1) * dt; for (int k = 0; k < 6 && left > 1e-4f; k++) if (!Advance(ref left)) break; }
             Vec3 v = (feet - before) / Math.Max(dt, 1e-4f); velocity = Vec3.Lerp(velocity, v, Mathx.Damp(0.07f, dt)); if (velocity.FlatLength > 0.4f) yaw = Mathx.LerpAngle(yaw, (float)Math.Atan2(velocity.x, velocity.z), Mathx.Damp(0.09f, dt)); Write(dt);
         }
 

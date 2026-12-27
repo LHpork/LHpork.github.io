@@ -116,7 +116,7 @@ namespace Outbreak.Simulation
         }
         protected override void Happened(in GameEvent e)
         {
-            base.Happened(e); if (e.kind == EventKind.Stunned && prey != null && e.actor == prey.index && e.actor >= 0 && Step_ < tasks.Length && tasks[Step_] == Assignment.Organism) { hits++; if (hits < 3) News(hits + " of 3", "check"); }
+            base.Happened(e); if (e.kind == EventKind.Died && prey != null && e.actor == prey.index) hits = 3; if (e.kind == EventKind.Stunned && prey != null && e.actor == prey.index && e.actor >= 0 && Step_ < tasks.Length && tasks[Step_] == Assignment.Organism) { hits++; if (hits < 3) News(hits + " of 3", "check"); }
             if (e.kind == EventKind.DeviceUsed && e.actor == me.index && e.target >= 0 && level.devices[e.target].kind == DeviceKind.Door) director.Mark(level.devices[e.target].position);
         }
 

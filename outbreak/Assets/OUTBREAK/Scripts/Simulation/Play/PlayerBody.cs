@@ -25,7 +25,7 @@ namespace Outbreak.Simulation
     /// The player's own body: arms that walk, hands that take, turn, push and strike, and what a creature does with them. Turns movements into
     /// what the host is asked for. Runs at the speed of the display, without waiting for the network.
     /// </summary>
-    public sealed class PlayerBody
+    public sealed partial class PlayerBody
     {
         public ArmLocomotion arms { get; private set; } public Pose pose; public readonly List<Buzz> buzzes = new List<Buzz>(); public Settings settings; public readonly Balance balance;
         /// <summary>Where wishes go, and where movements are told that can be heard and seen.</summary>
@@ -170,10 +170,10 @@ namespace Outbreak.Simulation
         void Hand(int h, Actor a, in RigInput rig, float dt)
         {
             Grasp g = grasps[h]; bool grip = rig.body.Grip(h), pressed = grip && !g.gripWas, released = !grip && g.gripWas; int holds = a.Item(h); g.itemQuiet -= dt; if (g.wanted >= 0) { g.wantedFor -= dt; if (holds >= 0 || g.wantedFor <= 0) { if (holds >= 0) Shake(h, 0.5f, 0.04f); g.wanted = -1; } } if (holds != g.item) { g.item = holds; g.plugged = false; g.using_ = false; g.useFor = 0; }
-            if (holds >= 0) { focus[h] = Focus.None; Carry(h, a, state.items[holds], grip, pressed, rig.Trigger(h) && !atScreen[h], dt); return; } if (ProgressHand == h) { ProgressHand = -1; Progress = 0; }
+            if (holds >= 0) { focus[h] = Focus.None; Item had = state.items[holds]; bool pulls = rig.Trigger(h) && !atScreen[h], fights = g.itemQuiet <= 0 && Fights(h, a, had, rig, pulls, dt); Carry(h, a, had, grip, pressed, pulls && !fights, dt); return; } armed[h].known = false; if (ProgressHand == h) { ProgressHand = -1; Progress = 0; }
             if (guided[h]) { Let(h); focus[h] = Focus.None; return; } if (g.device >= 0) { if (!grip || !Work(h, a, dt)) Let(h); return; }
             focus[h] = Look(h, a); Focus f = focus[h]; if (f.device >= 0) { DeviceKind k = place.level.devices[f.device].kind; if (k == DeviceKind.Button && f.distance < (g.touched > 0 ? 0.15f : 0.035f) && g.hitIn <= 0) { g.hitIn = 0.7f; send(new Command { kind = CommandKind.Hit, hand = h, target = f.device, value = Math.Max(1, Swing(h).Length), position = HandAt(h) }); Shake(h, 0.6f, 0.04f); return; } if (k == DeviceKind.HoldPad && f.distance < 0.07f) { if (!state.devices[f.device].Has(DeviceFlags.Done)) { if (g.hitIn <= 0) { g.hitIn = 0.6f; send(new Command { kind = CommandKind.Grip, hand = h, target = f.device }); } Shake(h, 0.1f + 0.3f * state.devices[f.device].value, 0.02f); } return; } }
-            if (!pressed || g.wanted >= 0) return; if (!f.Any && !arms.hands[h].holding && solo != null && solo.belt.Count > 0 && AtBelt(h)) { int i = solo.belt.FindIndex(b => b.kind == solo.Brings); if (solo.Draw(h, i >= 0 ? i : solo.belt.Count - 1)) { g.itemQuiet = 0.3f; Shake(h, 0.6f, 0.05f); Drawn?.Invoke(h); } return; }
+            if (!pressed || g.wanted >= 0) return; if (!f.Any && !arms.hands[h].holding && FromBody(h, a)) return; if (!f.Any && !arms.hands[h].holding && solo != null && solo.belt.Count > 0 && AtBelt(h)) { int i = solo.belt.FindIndex(b => b.kind == solo.Brings); if (solo.Draw(h, i >= 0 ? i : solo.belt.Count - 1)) { g.itemQuiet = 0.3f; Shake(h, 0.6f, 0.05f); Drawn?.Invoke(h); } return; }
             if (f.item >= 0) { g.wanted = f.item; g.wantedFor = 0.7f; arms.LetGo(h); send(new Command { kind = CommandKind.Take, hand = h, target = f.item }); Shake(h, 0.3f, 0.025f); }
             else if (f.device >= 0 && !arms.hands[h].holding) { g.device = f.device; g.from = Real(h); g.start = g.value = state.devices[f.device].value; g.sendIn = 0; g.wrong = 0; g.last = Angle(f.device, Real(h)); send(new Command { kind = CommandKind.Grip, hand = h, target = f.device }); Shake(h, 0.4f, 0.03f); }
         }
@@ -203,11 +203,11 @@ namespace Outbreak.Simulation
 
         void Carry(int h, Actor a, Item it, bool grip, bool pressed, bool trigger, float dt)
         {
-            Grasp g = grasps[h]; if (g.itemQuiet > 0) return; bool let = settings.holdToGrip ? !grip : pressed;
+            Grasp g = grasps[h]; if (g.itemQuiet > 0) return; bool let = settings.holdToGrip ? !grip : pressed; if (Loads(h, a, it, let)) return;
             int near = SocketFor(it, HandAt(h), 0.12f); if (near >= 0 && !g.plugged) { g.plugged = true; Plug(h, near); return; } if (near < 0) g.plugged = false;
             if (let)
             {
-                if (solo != null && AtBelt(h) && Swing(h).Length < 1.7f && solo.Stow(h)) { g.itemQuiet = 0.35f; Shake(h, 0.5f, 0.06f); Drawn?.Invoke(h); return; } g.itemQuiet = 0.35f; int s = SocketFor(it, HandAt(h), 0.42f); if (s >= 0) { Plug(h, s); return; } Vec3 v = Swing(h); if (v.Length > 1.7f) { send(new Command { kind = CommandKind.Throw, hand = h, target = -1, direction = (v * 1.2f).ClampLength(11) }); Shake(h, 0.4f, 0.04f); } else send(new Command { kind = CommandKind.Drop, hand = h, target = -1 }); return;
+                if (Hangs(h, a, it)) return; if (solo != null && AtBelt(h) && Swing(h).Length < 1.7f && solo.Stow(h)) { g.itemQuiet = 0.35f; Shake(h, 0.5f, 0.06f); Drawn?.Invoke(h); return; } g.itemQuiet = 0.35f; int s = SocketFor(it, HandAt(h), 0.42f); if (s >= 0) { Plug(h, s); return; } Vec3 v = Swing(h); if (v.Length > 1.7f) { send(new Command { kind = CommandKind.Throw, hand = h, target = -1, direction = (v * 1.2f).ClampLength(11) }); Shake(h, 0.4f, 0.04f); } else send(new Command { kind = CommandKind.Drop, hand = h, target = -1 }); return;
             }
             bool shot = trigger && !g.triggerWas; if (it.kind == ItemKind.Stabiliser || it.kind == ItemKind.Medkit || it.kind == ItemKind.Serum)
             {
@@ -277,7 +277,7 @@ namespace Outbreak.Simulation
 
         public void Event(in GameEvent e)
         {
-            if (e.kind == EventKind.Slam || e.kind == EventKind.FlashBang) { float d = Vec3.Distance(e.position, arms.head); if (d < 9) Shake(-1, 1 - d / 10, 0.18f); } if (e.actor != me || me < 0) return;
+            if (e.kind == EventKind.Slam || e.kind == EventKind.FlashBang) { float d = Vec3.Distance(e.position, arms.head); if (d < 9) Shake(-1, 1 - d / 10, 0.18f); } if (e.actor != me || me < 0) return; ArmEvent(e);
             switch (e.kind)
             {
                 case EventKind.Knocked: arms.Launch(e.position, 0.18f); Shake(-1, 1, 0.16f); break; case EventKind.Hurt: Shake(-1, 1, 0.14f); break; case EventKind.Downed: Shake(-1, 1, 0.5f); break; case EventKind.Screamed: arms.LetGo(0); arms.LetGo(1); Shake(-1, 1, 0.6f); break; case EventKind.Rescued: Shake(-1, 0.6f, 0.25f); break; case EventKind.Infected: Shake(-1, 1, 0.9f); break; case EventKind.Transformed: Shake(-1, 1, 0.4f); break; case EventKind.ChargeCrash: charge = 0; break; case EventKind.Stunned: charge = 0; Stop(); Shake(-1, 0.8f, 0.3f); break;

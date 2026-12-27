@@ -16,6 +16,10 @@ namespace Outbreak.Simulation
         /// <summary>Cooldowns and windups of the three abilities.</summary>
         public float[] cool = { 7, 10, 14 }, windup = { 0.5f, 0.5f, 0.5f };
         public string[] ability = { "", "", "" };
+        /// <summary>How much it stands; how hard it has to be shaken to lose its balance; what spoils an attack it prepares; at which health it changes its mind; what a hit on the weak place is worth.</summary>
+        public float tough = 110, poise = 26, interrupt = 12, breaks = 42, weakTakes = 2; public bool severs = true;
+        /// <summary>What each kind of harm does to it: blunt, edge, shock, fire, bolt, chemicals, pulse, crushing.</summary>
+        public float[] takes = { 1, 1, 1, 1, 1, 1, 1, 1 };
     }
 
     /// <summary>Every number that decides how fair, how fast and how frightening a match is. Lives in one asset; nothing here is hidden in code.</summary>
@@ -39,6 +43,7 @@ namespace Outbreak.Simulation
         public float pulseRange = 24, pulseTime = 4, screamRange = 9.5f, screamCone = 0.62f, screamSlow = 2.6f, screamDeaf = 4;
         public float slamInner = 1.35f, slamOuter = 2.7f, slamDamage = 85, slamEdge = 34, chargeSpeed = 8.2f, chargeTime = 2.4f, chargeDamage = 60, chargeStun = 1.7f, jamTime = 18;
         public float cloudRadius = 2.7f, cloudTime = 9, cloudInfection = 0.15f, patchTime = 28, patchRadius = 1.5f, markTime = 12, growthTime = 40; public int growthMax = 2;
+        public float burnDamage = 6;
         public int[] upgradeAt = { 120, 280 };
         public int pointsInfect = 100, pointsDown = 40, pointsHit = 12, pointsBreak = 6, pointsReveal = 4;
         // events
@@ -50,13 +55,13 @@ namespace Outbreak.Simulation
 
         static CreatureSpec[] Creatures() => new[]
         {
-            new CreatureSpec { kind = Creature.Stalker, name = "STALKER", line = "Climbs anything. Waits. Leaps.", weakness = "Fragile. Light gives it away.", strikeDamage = 34, strikeEvery = 0.9f, stagger = 1.4f, cool = new[] { 6.5f, 0, 0 }, windup = new[] { 0.55f, 0, 0 }, ability = new[] { "POUNCE", "AMBUSH", "" } },
-            new CreatureSpec { kind = Creature.Howler, name = "HOWLER", line = "Hears what others miss. Its scream takes the strength out of your hands.", weakness = "Deaf after it screams. Hates loud devices.", strikeDamage = 30, strikeEvery = 1f, hearing = 1.6f, stagger = 1.2f, sight = 0.7f, cool = new[] { 16f, 10f, 0 }, windup = new[] { 0.95f, 0.35f, 0 }, ability = new[] { "SCREAM", "PULSE", "" } },
-            new CreatureSpec { kind = Creature.Brute, name = "BRUTE", line = "Doors are a suggestion.", weakness = "Loud, wide, and slow to turn.", strikeDamage = 50, strikeEvery = 1.25f, strikeReach = 0.42f, hearing = 0.85f, stagger = 0.4f, cool = new[] { 6f, 13f, 18f }, windup = new[] { 0.75f, 0.85f, 0.5f }, ability = new[] { "SLAM", "CHARGE", "JAM DOOR" } },
-            new CreatureSpec { kind = Creature.Spore, name = "SPORE", line = "Where it has been, nobody is safe.", weakness = "Slow. Fire burns what it grows.", strikeDamage = 28, strikeEvery = 1f, cool = new[] { 11f, 15f, 16f }, windup = new[] { 0.6f, 0.4f, 0.8f }, ability = new[] { "SPORE CLOUD", "TAINT GROUND", "GROWTH" } },
+            new CreatureSpec { kind = Creature.Stalker, name = "STALKER", line = "Climbs anything. Waits. Leaps.", weakness = "Fragile. Light gives it away.", strikeDamage = 34, strikeEvery = 0.9f, stagger = 1.4f, tough = 115, poise = 22, interrupt = 9, breaks = 45, takes = new[] { 1.15f, 1, 1.4f, 1.2f, 1, 0.6f, 1, 1.5f }, cool = new[] { 6.5f, 0, 0 }, windup = new[] { 0.55f, 0, 0 }, ability = new[] { "POUNCE", "AMBUSH", "" } },
+            new CreatureSpec { kind = Creature.Howler, name = "HOWLER", line = "Hears what others miss. Its scream takes the strength out of your hands.", weakness = "Deaf after it screams. Hates loud devices.", strikeDamage = 30, strikeEvery = 1f, hearing = 1.6f, stagger = 1.2f, sight = 0.7f, tough = 135, poise = 26, interrupt = 7, breaks = 40, weakTakes = 2.4f, takes = new[] { 1, 1, 1, 1, 1, 0.8f, 1.5f, 1.2f }, cool = new[] { 16f, 10f, 0 }, windup = new[] { 0.95f, 0.35f, 0 }, ability = new[] { "SCREAM", "PULSE", "" } },
+            new CreatureSpec { kind = Creature.Brute, name = "BRUTE", line = "Doors are a suggestion.", weakness = "Loud, wide, and slow to turn.", strikeDamage = 50, strikeEvery = 1.25f, strikeReach = 0.42f, hearing = 0.85f, stagger = 0.4f, tough = 340, poise = 85, interrupt = 30, breaks = 50, weakTakes = 2.6f, severs = false, takes = new[] { 0.4f, 0.5f, 0.35f, 0.6f, 0.7f, 0.5f, 0.6f, 2.2f }, cool = new[] { 6f, 13f, 18f }, windup = new[] { 0.75f, 0.85f, 0.5f }, ability = new[] { "SLAM", "CHARGE", "JAM DOOR" } },
+            new CreatureSpec { kind = Creature.Spore, name = "SPORE", line = "Where it has been, nobody is safe.", weakness = "Slow. Fire burns what it grows.", strikeDamage = 28, strikeEvery = 1f, tough = 150, poise = 30, interrupt = 14, breaks = 38, takes = new[] { 0.6f, 0.9f, 0.7f, 1.9f, 0.7f, 2.4f, 0.8f, 1 }, cool = new[] { 11f, 15f, 16f }, windup = new[] { 0.6f, 0.4f, 0.8f }, ability = new[] { "SPORE CLOUD", "TAINT GROUND", "GROWTH" } },
             // met only by somebody who plays alone
-            new CreatureSpec { kind = Creature.Warden, name = "THE WARDEN", line = "Still on duty.", weakness = "Keeps to its rounds. Can not bear light.", strikeDamage = 45, strikeEvery = 1.1f, strikeReach = 0.42f, hearing = 1.15f, stagger = 0.5f, cool = new[] { 7f, 9f, 0 }, windup = new[] { 0.8f, 0.75f, 0 }, ability = new[] { "SLAM", "POUNCE", "" } },
-            new CreatureSpec { kind = Creature.Origin, name = "THE ORIGIN", line = "It has your hands.", weakness = "The cold.", strikeDamage = 40, strikeEvery = 1.4f, strikeReach = 0.6f, stagger = 1, cool = new[] { 5f, 0, 0 }, windup = new[] { 1.1f, 0, 0 }, ability = new[] { "REACH", "", "" } },
+            new CreatureSpec { kind = Creature.Warden, name = "THE WARDEN", line = "Still on duty.", weakness = "Keeps to its rounds. Can not bear light.", strikeDamage = 45, strikeEvery = 1.1f, strikeReach = 0.42f, hearing = 1.15f, stagger = 0.5f, tough = 420, poise = 80, interrupt = 28, breaks = 50, weakTakes = 2.4f, severs = false, takes = new[] { 0.45f, 0.55f, 0.6f, 0.9f, 0.7f, 0.5f, 0.7f, 1.8f }, cool = new[] { 7f, 9f, 0 }, windup = new[] { 0.8f, 0.75f, 0 }, ability = new[] { "SLAM", "POUNCE", "" } },
+            new CreatureSpec { kind = Creature.Origin, name = "THE ORIGIN", line = "It has your hands.", weakness = "The cold.", strikeDamage = 40, strikeEvery = 1.4f, strikeReach = 0.6f, stagger = 1, tough = 1200, severs = false, cool = new[] { 5f, 0, 0 }, windup = new[] { 1.1f, 0, 0 }, ability = new[] { "REACH", "", "" } },
         };
 
         public static string UpgradeName(Upgrade u) => u switch { Upgrade.LongLimbs => "LONG LIMBS", Upgrade.OpenEars => "OPEN EARS", Upgrade.ThickHide => "THICK HIDE", Upgrade.Coiled => "COILED", Upgrade.WideThroat => "WIDE THROAT", Upgrade.Siege => "SIEGE", _ => "FERTILE" };

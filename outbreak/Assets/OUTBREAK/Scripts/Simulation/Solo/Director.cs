@@ -55,6 +55,8 @@ namespace Outbreak.Simulation
 
         public void Mark(Vec3 at) { foreach (Trace t in traces) if (Vec3.Distance(t.at, at) < 2) { t.at = at; t.time = m.time; t.known.Clear(); return; } if (traces.Count > 24) traces.RemoveAt(0); traces.Add(new Trace { at = at, time = m.time }); }
         public void Fooled() => habits.lures += 1; public void Beaten(Actor a) => Stress = Math.Max(0, Stress - 0.1f);
+        /// <summary>One of them is dead. That is worth something: it stays quiet for a good while, and longer the easier it is meant to be.</summary>
+        public void Killed(Actor a) { Stress = Math.Max(0, Stress - 0.5f); if (!relentless) relief = Math.Max(relief, hard_ * 0.7f); foreach (Role r in cast) if (r.actor == a) { r.actor = null; r.wait = relentless ? 14 : 45 + hard_ * 1.5f; } } float hard_ => s.hard.relief;
         public void Fell() { Stress = 0; relief = 14; Dread = Dread.Relief; hunted = 0; wasHunted = false; }
         /// <summary>No peace until it is over: for a scripted flight.</summary>
         public bool relentless; /// <summary>It is at least as bad as this, whatever the creatures do: for what is no ordinary creature.</summary>

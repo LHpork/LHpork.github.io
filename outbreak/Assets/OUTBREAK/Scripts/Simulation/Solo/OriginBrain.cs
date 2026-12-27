@@ -24,6 +24,15 @@ namespace Outbreak.Simulation
         public override void Placed(Vec3 at, float yaw) { root = at; rest = at.y - 2.4f; for (int i = 0; i < 2; i++) { hands[i].at = Home(i); hands[i].stage = Stage.Rest; } Write(); }
         protected override float DoorCost(int device) => float.PositiveInfinity; protected override void Mind(float dt) { }
         public override void Knocked(Vec3 push) { if (me.act != Act.Stunned) return; dazed = me.actLength + 1; foreach (Hand h in hands) if (h.stage != Stage.Rest) Send(h, Stage.Back, h.at, 0.8f); }
+        /// <summary>How often it has been hurt badly: 0, 1, 2. With every time it learns something, and not to anybody's advantage.</summary>
+        public int Phase { get; private set; } float wear; const float Bears = 110;
+        /// <summary>Nothing anybody carries can kill it. But a hand that lies on the floor can be hurt, and so can what beats under its chin: enough of that, and it lets go of everything for a while.</summary>
+        public override bool Struck(Actor by, Harm harm, float did, float impact, HitZone zone, Vec3 at)
+        {
+            if (by != null) { felt = at; feltAt = now; } if (mode != Mode.Awake && mode != Mode.Dying) { if (mode == Mode.Asleep) next = Math.Min(next, 0.5f); return true; }
+            bool low = zone == HitZone.ArmLeft && hands[0].stage == Stage.Lie || zone == HitZone.ArmRight && hands[1].stage == Stage.Lie; wear += did * (zone == HitZone.Weak ? 1.2f : low ? 1.8f : 0.2f) * (1 + chill * 0.6f); if (wear < Bears * (solo?.Toughness ?? 1) || me.act == Act.Stunned) return true;
+            wear = 0; Phase = Math.Min(2, Phase + 1); me.immune = 0; m.Stun(me, 3.6f, by); m.Say(EventKind.Enraged, me.index, by?.index ?? -1, me.pose.head, Phase); m.MakeNoise(me.pose.head, 60, me.index); next = Math.Max(next, 4.5f); return true;
+        }
         /// <summary>Where the next blow will land, if one is on its way.</summary>
         public Vec3? Falls { get { foreach (Hand h in hands) if (h.stage == Stage.Reach && h.t > 0.3f || h.stage == Stage.Slam) return h.stage == Stage.Slam ? h.goal : h.goal + Vec3.Down * 2.6f; return null; } }
         /// <summary>How far a hand gets from the middle. The corners of the shaft are further away than that.</summary>
@@ -31,7 +40,7 @@ namespace Outbreak.Simulation
         public bool Within(Vec3 p) => Vec3.FlatDistance(p, root) < Reach && Math.Abs(p.y - root.y) < 9;
         Vec3 Home(int i) { Vec3 f = (gaze - root).Flat; f = f.SqrLength > 0.1f ? f.Normalized : -Vec3.Forward; Vec3 r = new Vec3(f.z, 0, -f.x); return (root + f * 3.1f + r * (i == 0 ? -3.2f : 3.2f)).WithY(rest); }
         static void Send(Hand h, Stage s, Vec3 goal, float len) { h.stage = s; h.end = h.at; h.goal = goal; h.t = 0; h.len = Math.Max(0.05f, len); }
-        float Ease => plan * (1 + chill * 1.4f); float plan => solo == null ? 1.4f : solo.plan.difficulty switch { Difficulty.Story => 2.1f, Difficulty.Normal => 1.55f, Difficulty.Hard => 1.25f, _ => 1.05f };
+        float Ease => plan * (1 + chill * 1.4f) * (1 - 0.12f * Phase); float plan => solo == null ? 1.4f : solo.plan.difficulty switch { Difficulty.Story => 2.1f, Difficulty.Normal => 1.55f, Difficulty.Hard => 1.25f, _ => 1.05f };
 
         public override void Think(float dt)
         {
@@ -45,9 +54,9 @@ namespace Outbreak.Simulation
 
         void Choose(Actor p)
         {
-            Hand free = hands[0].stage == Stage.Rest && (hands[1].stage != Stage.Rest || Vec3.Distance(hands[0].at, p.pose.head) < Vec3.Distance(hands[1].at, p.pose.head)) ? hands[0] : hands[1].stage == Stage.Rest ? hands[1] : null; bool two = mode == Mode.Awake && solo.plan.difficulty >= Difficulty.Hard; int busy = (hands[0].stage != Stage.Rest ? 1 : 0) + (hands[1].stage != Stage.Rest ? 1 : 0);
+            Hand free = hands[0].stage == Stage.Rest && (hands[1].stage != Stage.Rest || Vec3.Distance(hands[0].at, p.pose.head) < Vec3.Distance(hands[1].at, p.pose.head)) ? hands[0] : hands[1].stage == Stage.Rest ? hands[1] : null; bool two = mode == Mode.Awake && (solo.plan.difficulty >= Difficulty.Hard || Phase > 1); int busy = (hands[0].stage != Stage.Rest ? 1 : 0) + (hands[1].stage != Stage.Rest ? 1 : 0);
             if (free == null || busy > 0 && !two) { next = 0.4f; return; } Vec3 at; bool sure = false; if (felt != null && now - feltAt < 3) { at = felt.Value; felt = null; sure = true; } else if (mode == Mode.Asleep) { next = 0.5f; return; } else { at = p.pose.head + Vec3.Down * 0.6f; if (!Within(at)) { next = 1; return; } float off = mode == Mode.Dying ? 2.4f : 1.1f; at += new Vec3(rng.Range(-off, off), 0, rng.Range(-off, off)); }
-            at = Ground(at); float wait = plan switch { > 2 => 6.5f, > 1.5f => 4.6f, > 1.2f => 3.6f, _ => 2.8f }; next = Ease + (mode == Mode.Asleep ? 2 : wait) * rng.Range(0.8f, 1.2f); free.sweeps = mode == Mode.Awake && !sure && rng.Chance(0.3f);
+            at = Ground(at); float wait = plan switch { > 2 => 6.5f, > 1.5f => 4.6f, > 1.2f => 3.6f, _ => 2.8f }; next = Ease + (mode == Mode.Asleep ? 2 : wait) * rng.Range(0.8f, 1.2f); free.sweeps = mode == Mode.Awake && !sure && rng.Chance(0.3f + 0.2f * Phase);
             if (free.sweeps) { Vec3 d = at - root; d = d.Flat; bool alongZ = Math.Abs(d.x) > Math.Abs(d.z); Vec3 from = at + (alongZ ? Vec3.Forward : Vec3.Right) * (rng.Chance(0.5f) ? 5 : -5); free.sweeps = Within(from); if (free.sweeps) at = Ground(from); }
             Send(free, Stage.Reach, at + Vec3.Up * 2.6f, Ease); me.act = Act.RaiseFists; me.actTime = 0; me.actLength = Ease; m.Say(EventKind.FistsUp, me.index, -1, at + Vec3.Up * 2, Ease, 0); solo.Sound("groan", at + Vec3.Up * 2, 1, 36, 0.6f);
         }

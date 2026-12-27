@@ -60,6 +60,8 @@ namespace Outbreak.Simulation
             {
                 case EventKind.ItemUsed: case EventKind.Injected: case EventKind.Bandaged: if (e.actor == me.index) { Used++; save.Count(SoloStat.Used); } break;
                 case EventKind.Stunned: if (e.actor >= 0 && m.Actors[e.actor].Infected) { Creature c = m.Actors[e.actor].creature; save.stunned[(int)c]++; save.Count(SoloStat.Stunned); Learn(c, Insight.Weakness); director.Beaten(m.Actors[e.actor]); } break;
+                case EventKind.Died: if (e.actor >= 0) { Creature c = m.Actors[e.actor].creature; save.Count(SoloStat.Killed); save.xp += 40 + (int)m.balance.Of(c).tough / 4; Learn(c, Insight.Biology); director.Killed(m.Actors[e.actor]); } break;
+                case EventKind.Interrupted: if (e.actor >= 0) Learn(m.Actors[e.actor].creature, Insight.Weakness); break;
                 case EventKind.PounceGo: case EventKind.Scream: case EventKind.Slam: case EventKind.ChargeGo: case EventKind.SporeBurst: if (e.actor >= 0 && m.Actors[e.actor].Infected && Vec3.Distance(m.Actors[e.actor].pose.head, me.pose.head) < 14) Learn(m.Actors[e.actor].creature, Insight.Strength); break;
             }
         }
@@ -69,6 +71,10 @@ namespace Outbreak.Simulation
         // ---- the body of somebody who is alone
 
         public float Guard => hard.damage * (1 - 0.08f * save.Rank(Skill.Skin)); float getUp, shielded; public float GetUp => getUp;
+        /// <summary>How much a blow of the player does, how much more the creatures stand on the harder settings, and whether this one can die at all.</summary>
+        public float Might => 1 + 0.05f * save.Rank(Skill.Hands); public float Toughness => 0.55f + 0.5f * hard.damage; public virtual bool MayDie(Actor a) => a.creature != Creature.Origin;
+        /// <summary>Ammunition has been gathered.</summary>
+        public void Gathered(Item it) { News("+" + Math.Max(1, (int)it.charge) + " " + Weapon.NameOf(Weapon.AmmoOf(it.kind)).ToLowerInvariant(), "cell"); if (it.charge <= 1 || me.ammo[(int)Weapon.AmmoOf(it.kind)] == 0) Took(it); }
         public float InfectionPace => hard.infection * (1 - 0.18f * save.Rank(Skill.Resistance)) * (Running(SoloAbility.Resistant) ? 0 : 1);
 
         /// <summary>The player is down. They were like this before, and it left them lying: something in them is known to it.</summary>
@@ -115,8 +121,10 @@ namespace Outbreak.Simulation
         public bool Stow(int hand) { int i = me.Item(hand); if (i < 0 || belt.Count >= Pockets) return false; Item it = S.items[i]; if (!Pocketable(it.kind) || it.active) return false; belt.Add((it.kind, it.charge)); Vanish(it); return true; }
         /// <summary>Takes something from the belt into a hand.</summary>
         public bool Draw(int hand, int place) { if (place < 0 || place >= belt.Count || me.Item(hand) >= 0) return false; (ItemKind k, byte c) = belt[place]; if (!Give(hand, k, c)) return false; belt.RemoveAt(place); return true; }
-        public bool Give(int hand, ItemKind k, byte charge) { Item it = m.Spawn(k, me.pose.Hand(hand), 0, charge); if (it == null) return false; it.where = ItemWhere.Held; it.holder = me.index; it.hand = hand; it.asleep = false; it.beat = m.time + 9999; me.Hold(hand, it.index); return true; }
-        protected void Vanish(Item it) { if (it.holder >= 0) m.Actors[it.holder].Hold(it.hand, -1); it.where = ItemWhere.Gone; it.kind = ItemKind.None; it.holder = -1; it.active = false; it.charge = 0; }
+        /// <summary>Hands somebody what they had with them: weapons to the hips, ammunition into the pouch, the rest onto the belt. What does not fit goes into the hands.</summary>
+        protected void Equip(List<(ItemKind kind, byte charge)> kit) { foreach (var k in kit) { if (Weapon.IsAmmo(k.kind)) { int i = (int)Weapon.AmmoOf(k.kind); me.ammo[i] = (byte)Math.Min(Weapon.Most((Ammo)i), me.ammo[i] + k.charge); } else if (Weapon.Is(k.kind)) { int s = me.hip[1].kind == ItemKind.None ? 1 : me.hip[0].kind == ItemKind.None ? 0 : -1; if (s >= 0) me.hip[s] = k; else for (int h = 1; h >= 0; h--) if (me.Item(h) < 0) { Give(h, k.kind, k.charge); break; } } else if (belt.Count < Pockets) belt.Add(k); } }
+        public bool Give(int hand, ItemKind k, byte charge) { Item it = m.Spawn(k, me.pose.Hand(hand), 0, charge); if (it == null) return false; it.where = ItemWhere.Held; it.holder = me.index; it.hand = hand; it.asleep = false; it.beat = Weapon.Is(k) ? 0 : m.time + 9999; me.Hold(hand, it.index); return true; }
+        protected void Vanish(Item it) { if (it.holder >= 0) m.Actors[it.holder].Hold(it.hand, -1); it.where = ItemWhere.Gone; it.kind = ItemKind.None; it.holder = -1; it.active = false; it.charge = 0; it.mode = 0; }
         /// <summary>Makes something out of what was gathered. "" = done, or why not.</summary>
         public string Make(Recipe r)
         {
@@ -163,7 +171,7 @@ namespace Outbreak.Simulation
         /// <summary>Puts a creature into the place. It never appears where the player can see it.</summary>
         public Actor Release(Creature c, Vec3 at, float yaw = 0, bool passive = false)
         {
-            int slot = -1; for (int i = MatchState.Actors - 1; i > 0; i--) if (!m.Actors[i].used) { slot = i; break; } if (slot < 0) return null; Actor a = m.Join(slot, Beast.Of(c).name, true); a.team = Team.Infected; a.life = Life.Active; a.creature = c; a.health = 100; a.infection = 0; a.points = 0; a.upgrades = a.picks = 0; a.cool0 = a.cool1 = a.cool2 = 2; a.act = Act.None; a.slow = a.marked = a.hidden = a.deaf = 0; a.look = 0;
+            int slot = -1; for (int i = MatchState.Actors - 1; i > 0; i--) if (!m.Actors[i].used) { slot = i; break; } if (slot < 0) foreach (Actor o in m.Actors) if (o.used && o.life == Life.Dying && (slot < 0 || o.timer < m.Actors[slot].timer)) slot = o.index; if (slot < 0) return null; Actor a = m.Join(slot, Beast.Of(c).name, true); a.team = Team.Infected; a.life = Life.Active; a.creature = c; Match.Mend(a); a.variant = 0; a.infection = 0; a.points = 0; a.upgrades = a.picks = 0; a.cool0 = a.cool1 = a.cool2 = 2; a.act = Act.None; a.slow = a.marked = a.hidden = a.deaf = 0; a.look = 0;
             m.Warp(a, at.WithY(at.y + (at.y - Floor(at) < 0.5f ? 0.9f : 0)), yaw); m.Brains(a); if (m.brains[slot] is HunterBrain h) h.passive = passive; return a;
         }
         float Floor(Vec3 p) { Room r = level.RoomAt(p + Vec3.Up * 0.3f); return r != null ? r.box.min.y : p.y; }

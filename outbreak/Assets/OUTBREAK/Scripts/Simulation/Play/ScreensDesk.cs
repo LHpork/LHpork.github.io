@@ -84,7 +84,7 @@ namespace Outbreak.Simulation
         }
 
         /// <summary>What a click does with something that is held.</summary>
-        static string ItemClick(Item it) => it.active ? it.kind == ItemKind.MotionDetector ? "" : "THROW IT" : it.kind switch { ItemKind.Decoy => "START IT, CLICK AGAIN TO THROW", ItemKind.Flare => "LIGHT IT", ItemKind.Stabiliser => "HOLD TO INJECT", ItemKind.MotionDetector => "SWITCH ON", ItemKind.Lockdown => "LOCK A DOOR", ItemKind.Distraction => "START IT, CLICK AGAIN TO THROW", ItemKind.Medkit => "HOLD TO BANDAGE", ItemKind.Serum => "HOLD TO INJECT", ItemKind.Charge => "THROW IT", ItemKind.Bottle => "THROW IT", _ => "" };
+        static string ItemClick(Item it) => it.active ? it.kind == ItemKind.MotionDetector ? "" : "THROW IT" : it.kind switch { ItemKind.Decoy => "START IT, CLICK AGAIN TO THROW", ItemKind.Flare => "LIGHT IT", ItemKind.Stabiliser => "HOLD TO INJECT", ItemKind.MotionDetector => "SWITCH ON", ItemKind.Lockdown => "LOCK A DOOR", ItemKind.Distraction => "START IT, CLICK AGAIN TO THROW", ItemKind.Medkit => "HOLD TO BANDAGE", ItemKind.Serum => "HOLD TO INJECT", ItemKind.Charge => "THROW IT", _ => "" };
         void Carried(Ui u, DeskPlayer d, MatchState s, Actor a, Solo r, float W, float H)
         {
             float y = H - 74; if (r != null)
@@ -93,10 +93,11 @@ namespace Outbreak.Simulation
             }
             bool two = a.Item(0) >= 0 && a.Item(1) >= 0; for (int j = 0; j < 2; j++)
             {
-                int h = j == 0 ? d.active : 1 - d.active, i = a.Item(h); if (i < 0) continue; Item it = s.items[i]; string name = ItemName(it.kind); bool main = j == 0; float size = main ? 28 : 22, tw = u.Measure("bold", size, name); u.Box(W - 100 - tw, y - 8, tw + 72, size * 1.3f + 16, main ? 0xB40B1114 : 0x780B1114, 10); u.Icon(ItemIcon(it.kind), W - 58, y + size * 0.62f, size * 1.4f, main ? Ink.Cyan : Ink.Dim); u.Text(name, W - 88, y, size, main ? Ink.White : Ink.Grey, "bold", 1); y -= 60;
+                int h = j == 0 ? d.active : 1 - d.active, i = a.Item(h); if (i < 0) continue; Item it = s.items[i]; string more = ItemState(a, it), name = ItemName(it.kind) + (more != "" ? "   " + more : ""); bool main = j == 0; float size = main ? 28 : 22, tw = u.Measure("bold", size, name); u.Box(W - 100 - tw, y - 8, tw + 72, size * 1.3f + 16, main ? 0xB40B1114 : 0x780B1114, 10); u.Icon(ItemIcon(it.kind), W - 58, y + size * 0.62f, size * 1.4f, main ? Ink.Cyan : Ink.Dim); u.Text(name, W - 88, y, size, main ? Ink.White : Ink.Grey, "bold", 1); y -= 60;
             }
+            string pouch = Pouch(a); if (pouch != "") { float tw = u.Measure("bold", 18, pouch); u.Box(W - 60 - tw, y + 8, tw + 32, 32, 0x780B1114, 8); u.Text(pouch, W - 44, y + 12, 18, Ink.Grey, "bold", 1); y -= 42; } for (int i = 1; i >= 0; i--) if (a.hip[i].kind != ItemKind.None) { string t = ItemName(a.hip[i].kind); float w = Key(u, 0, 0, "Z", t, Ink.Grey, 18, false); Key(u, W - 36 - w, y, "Z", t, Ink.Grey, 18); y -= 36; }
             int held = a.Item(d.active); if (held < 0 || !S.showHints || d.band) return; Item on = s.items[held]; void Do(string key, string what) { float w = Key(u, 0, 0, key, what, Ink.White, 20, false); Key(u, W - 36 - w, y, key, what, Ink.White, 20); y -= 38; } y += 12;
-            Do("G", "THROW"); if (r != null && Solo.Pocketable(on.kind) && !on.active) Do("F", "ON THE BELT"); else Do("X", "PUT DOWN"); if (two) Do("Q", "OTHER HAND"); string click = ItemClick(on); if (click != "") Do("CLICK", click);
+            Weapon arm = Weapon.Of(on.kind); Do("G", "THROW"); if (Weapon.Is(on.kind)) Do("Z", "TO THE HIP"); else if (r != null && Solo.Pocketable(on.kind) && !on.active) Do("F", "ON THE BELT"); else Do("X", "PUT DOWN"); if (two) Do("Q", "OTHER HAND"); if (arm != null && ((on.mode & Match.ModeOpen) != 0 || PlayerBody.Wants(a, on) >= 0)) Do("R", "RELOAD"); string click = arm != null && !arm.Fires ? "STRIKE" : arm != null ? "FIRE" : ItemClick(on); if (click != "") Do("CLICK", click);
         }
         void Claws(Ui u, Actor a, float W, float H)
         {
@@ -108,7 +109,7 @@ namespace Outbreak.Simulation
         static readonly (string key, string what)[] keyList =
         {
             ("W A S D", "Walk. With SHIFT you run, and that can be heard."), ("MOUSE", "Look around. Click on screens."), ("SPACE", "Jump. At an edge, a ladder or a pipe: hold on, then W to climb."), ("C", "Duck and creep. While climbing: let go."), ("E", "Take, open, pull, press, put in. Keep it down to turn wheels and to help."),
-            ("CLICK", "Use what you hold. With empty hands: strike."), ("G   X   Q", "Throw it. Put it down. The other hand."), ("F   1 to 9", "Hang it on the belt. Take it from there."), ("R", "Your ability, when you play alone."), ("TAB", "The band: what to do, how you are, MAKE."), ("ESC", "Pause, settings. H shows and hides the keys. V to talk.")
+            ("CLICK", "Strike or fire with what you hold, or use it."), ("G   X   Q", "Throw it. Put it down. The other hand."), ("F  1 to 9  Z", "To the belt, and from there. Z: the weapon at your hip."), ("R", "Reload. Otherwise your ability, when you play alone."), ("TAB", "The band: what to do, how you are, MAKE."), ("ESC", "Pause, settings. H shows and hides the keys. V to talk.")
         };
         void KeyList(Ui u, float x, float y, float w, float step, float size) { step = Math.Min(step, 52); for (int i = 0; i < keyList.Length; i++) { u.Text(keyList[i].key, x + 170, y + i * step, size, Ink.Teal, "bold", 1); u.Text(keyList[i].what, x + 200, y + i * step, size, Ink.White, "body"); } }
         void Keys_(Ui u, float W, float H) { float w = 1060, h = 760, x = (W - w) / 2, y = (H - h) / 2; u.Box(x, y, w, h, Ink.Back, 24); u.Edge(x, y, w, h, Ink.Teal, 24, 3); u.Text("KEYS", x + 40, y + 24, 50, Ink.White, "title"); Key(u, x + w - 190, y + 34, "H", "CLOSE", Ink.Grey, 24); KeyList(u, x + 10, y + 124, w - 20, 54, 27); }

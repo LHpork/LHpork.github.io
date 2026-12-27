@@ -45,9 +45,9 @@ namespace Outbreak.Simulation
         }
         void Squeak(Actor a, int i, DeviceNow n, float k) { if (time - n.timer < 0.7f) return; n.timer = time; MakeNoise(level.devices[i].position, balance.noiseDevice * k, a.index); Say(EventKind.DeviceUsed, a.index, i, level.devices[i].position, n.value); }
 
-        void HitDevice(Actor a, int i, float speed, Vec3 at)
+        void HitDevice(Actor a, int hand, int i, float speed, Vec3 at)
         {
-            if (!InReach(a, i, 0.55f) || a.Infected && state.phase == MatchPhase.HeadStart) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i]; if (n.Has(DeviceFlags.Broken)) return; speed = Mathx.Clamp(speed, 0, 12);
+            if (!InReach(a, i, 0.55f) || a.Infected && state.phase == MatchPhase.HeadStart) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i]; if (n.Has(DeviceFlags.Broken)) return; speed = Mathx.Clamp(speed, 0, 12); if (a.Survivor && Shorted(a, hand, i, at)) return;
             switch (d.kind)
             {
                 case DeviceKind.Button: if (speed > 0.3f) Press(a, i); break;
@@ -107,20 +107,20 @@ namespace Outbreak.Simulation
 
         public Item Spawn(ItemKind kind, Vec3 at, float yaw = 0, byte charge = 1)
         {
-            foreach (Item it in state.items) if (it.where == ItemWhere.Gone && it.kind == ItemKind.None) { it.kind = kind; it.where = ItemWhere.World; it.position = it.home = at; it.rotation = Quat.FromYaw(yaw); it.charge = charge; it.asleep = true; it.active = false; it.holder = -1; it.velocity = Vec3.Zero; it.socket = -1; it.thrower = -1; it.lost = 0; return it; }
+            foreach (Item it in state.items) if (it.where == ItemWhere.Gone && it.kind == ItemKind.None) { it.kind = kind; it.where = ItemWhere.World; it.position = it.home = at; it.rotation = Quat.FromYaw(yaw); it.charge = charge; it.asleep = true; it.active = false; it.holder = -1; it.velocity = Vec3.Zero; it.mode = 0; it.beat = 0; it.socket = -1; it.thrower = -1; it.lost = 0; return it; }
             return null;
         }
         public static bool Precious(ItemKind k) => k >= ItemKind.FuelCell && k <= ItemKind.ChemBlue || k >= ItemKind.Serum && k <= ItemKind.Flower;
-        public static byte Charges(ItemKind k) => (byte)(k == ItemKind.Medkit ? 2 : 1);
+        public static byte Charges(ItemKind k) => (byte)(k == ItemKind.Medkit ? 2 : Weapon.Is(k) ? Weapon.Fresh(k) : Weapon.IsAmmo(k) ? Weapon.InBox(Weapon.AmmoOf(k)) : 1);
         public int Carries(Actor a, ItemKind k) { for (int h = 0; h < 2; h++) { int i = a.Item(h); if (i >= 0 && state.items[i].kind == k) return i; } return -1; }
 
         void TakeItem(Actor a, int i, int hand)
         {
             if (!a.Survivor || i < 0 || i >= state.items.Length || a.Item(hand) >= 0) return; Item it = state.items[i]; Vec3 h = a.pose.Hand(hand); if (it.where == ItemWhere.Gone || it.kind == ItemKind.None || Vec3.Distance(it.position, h) > (a.connected ? 0.85f : 0.6f)) return;
             if (it.where == ItemWhere.Held) return; if (it.where == ItemWhere.Socket) { if (it.socket < 0 || state.devices[it.socket].Has(DeviceFlags.Done)) return; state.devices[it.socket].holds = ItemKind.None; state.devices[it.socket].item = -1; it.socket = -1; }
-            if (solo != null && solo.Pick(a, it)) return;
+            if (Weapon.IsAmmo(it.kind) && it.where == ItemWhere.World) { solo?.Gathered(it); Pouch(a, it); return; } if (solo != null && solo.Pick(a, it)) return;
             if (it.kind == ItemKind.Note) { Say(EventKind.NoteFound, a.index, i, it.position, it.charge, 0, a.index); return; }
-            it.where = ItemWhere.Held; it.holder = a.index; it.hand = hand; it.asleep = false; it.lost = 0; it.beat = time + 9999; a.Hold(hand, i); Say(EventKind.ItemTaken, a.index, i, it.position);
+            it.where = ItemWhere.Held; it.holder = a.index; it.hand = hand; it.asleep = false; it.lost = 0; it.beat = Weapon.Is(it.kind) ? 0 : time + 9999; it.mode = 0; a.Hold(hand, i); Say(EventKind.ItemTaken, a.index, i, it.position);
         }
 
         void Release(Actor a, int hand, Vec3 velocity, bool thrown)
@@ -130,7 +130,7 @@ namespace Outbreak.Simulation
         }
         Vec3 SafePlace(Vec3 from, Vec3 to) { if (W.SphereCast(from, to, 0.06f, out Hit h, ColliderFlags.Minor)) return h.position; return to; }
         void DropAll(Actor a) { Release(a, 0, Vec3.Zero, false); Release(a, 1, Vec3.Zero, false); }
-        void Spend(Item it) { if (it.charge > 1) { it.charge--; return; } it.charge = 0; if (it.holder >= 0) { Actor a = state.actors[it.holder]; a.Hold(it.hand, -1); } it.where = ItemWhere.Gone; it.holder = -1; it.active = false; it.kind = ItemKind.None; Say(EventKind.ItemSpent, -1, it.index, it.position); }
+        void Spend(Item it) { if (it.charge > 1) { it.charge--; return; } it.charge = 0; if (it.holder >= 0) { Actor a = state.actors[it.holder]; a.Hold(it.hand, -1); } it.where = ItemWhere.Gone; it.holder = -1; it.active = false; it.kind = ItemKind.None; it.mode = 0; Say(EventKind.ItemSpent, -1, it.index, it.position); }
 
         void UseItem(Actor a, int hand, int target, float value, Vec3 at)
         {
@@ -160,7 +160,7 @@ namespace Outbreak.Simulation
             foreach (Item it in state.items)
             {
                 if (it.where == ItemWhere.Gone || it.kind == ItemKind.None) continue;
-                if (it.where == ItemWhere.Held) { Actor a = state.actors[it.holder]; it.position = a.pose.Hand(it.hand); it.rotation = a.pose.HandRot(it.hand); if (!a.Up || a.Infected) Release(a, it.hand, Vec3.Zero, false); }
+                if (it.where == ItemWhere.Held) { Actor a = state.actors[it.holder]; it.position = a.pose.Hand(it.hand); it.rotation = a.pose.HandRot(it.hand); if (!a.Up || a.Infected) Release(a, it.hand, Vec3.Zero, false); else if (it.kind == ItemKind.Baton) StepBaton(it, a, dt); }
                 else if (it.where == ItemWhere.World) { if (!it.asleep) Fly(it, dt); if (Precious(it.kind)) Mind(it, dt); }
                 if (it.active) Work(it, dt);
             }
@@ -176,7 +176,7 @@ namespace Outbreak.Simulation
         void Fly(Item it, float dt)
         {
             const float r = 0.07f; WaterVolume pool = W.WaterAt(it.position); it.velocity += Vec3.Down * (pool != null ? 1.2f : 9.8f) * dt; if (pool != null) it.velocity *= 1 - 2.5f * dt; float left = dt; float speed = it.velocity.Length;
-            if (it.thrower >= 0 && speed > 4) foreach (Actor v in state.actors) if (v.Up && v.Infected && v.index != it.thrower && Touches(it.position, v)) { Say(EventKind.ItemLanded, it.thrower, it.index, it.position, speed, (int)SurfaceType.Organic); if (it.kind == ItemKind.Wrench || it.kind == ItemKind.Bottle || it.kind == ItemKind.Mug || Precious(it.kind)) Stun(v, 0.55f, state.actors[it.thrower]); it.velocity *= -0.2f; it.thrower = -1; break; }
+            if (it.thrower >= 0 && speed > 4) foreach (Actor v in state.actors) if (v.Up && v.Infected && v.index != it.thrower && Touches(it.position, v)) { Say(EventKind.ItemLanded, it.thrower, it.index, it.position, speed, (int)SurfaceType.Organic); if (it.kind == ItemKind.Wrench || it.kind == ItemKind.Bottle || it.kind == ItemKind.Mug || Precious(it.kind) || it.kind == ItemKind.Pipe || it.kind == ItemKind.Axe) { Weapon w = Weapon.Of(it.kind); float hard = Mathx.Clamp01(speed / 9); HitZone zone = Hitbox.Meets(it.position - it.velocity * 0.05f, it.position + it.velocity * 0.05f, 0.08f, v.creature, v.pose, v.maim, out HitZone z, out _) ? z : HitZone.Body; Stun(v, 0.55f, state.actors[it.thrower]); if (w != null) Wound(v, state.actors[it.thrower], w.harm, w.power * 0.8f * hard, 0, zone, it.position, it.velocity.Normalized); } it.velocity *= -0.2f; it.thrower = -1; break; }
             for (int k = 0; k < 3 && left > 1e-4f; k++)
             {
                 Vec3 to = it.position + it.velocity * left; if (!W.SphereCast(it.position, to, r, out Hit h, ColliderFlags.Minor)) { it.position = to; break; }
@@ -197,10 +197,12 @@ namespace Outbreak.Simulation
             it.timer -= dt; it.beat -= dt; Vec3 p = it.position;
             switch (it.kind)
             {
+                case ItemKind.Pulser: if (it.timer <= 0) { it.active = false; it.timer = 0; } return;
                 case ItemKind.Decoy:
                     if (it.beat <= 0) { it.beat = 0.55f; MakeNoise(p, balance.noiseDecoy, -1, true); Say(EventKind.DecoyBeep, -1, it.index, p); foreach (Actor v in state.actors) if (v.Up && v.creature == Creature.Howler && Vec3.Distance(v.pose.head, p) < 3.5f) Stun(v, 0.9f * (v.Has(Upgrade.OpenEars) ? 1.5f : 1)); } break;
                 case ItemKind.Flare:
-                    foreach (Actor v in state.actors) if (v.Up && v.Infected && Vec3.Distance(v.pose.head, p) < balance.flareRadius && W.CanSee(v.pose.head, p + Vec3.Up * 0.1f)) { v.slow = Math.Max(v.slow, 0.4f); v.flashed = 0.5f; v.hidden = 0; }
+                    foreach (Actor v in state.actors) if (v.Up && v.Infected && Vec3.Distance(v.pose.head, p) < balance.flareRadius && W.CanSee(v.pose.head, p + Vec3.Up * 0.1f)) { v.slow = Math.Max(v.slow, 0.4f); v.flashed = 0.5f; v.hidden = 0; if (it.where == ItemWhere.World && ToBody(p, v.pose) < 0.35f) Ignite(v, it.thrower >= 0 ? state.actors[it.thrower] : null, 2); }
+                    foreach (Hazard h in state.hazards) if (h.kind == HazardKind.Gas && h.timer > 0.1f && h.room >= 0 && level.rooms[h.room].Contains(p) && it.where == ItemWhere.World) { Explode(h, p); break; }
                     foreach (Hazard h in state.hazards) if ((h.kind == HazardKind.SporeCloud || h.kind == HazardKind.SporePatch) && Vec3.Distance(h.position, p) < h.radius + 1.2f) h.timer -= dt * 7;
                     for (int i = 0; i < level.devices.Count; i++) if (level.devices[i].kind == DeviceKind.GrowthNode && state.devices[i].value > 0.1f && place.panels[i].Distance(p, out _) < 1.4f) state.devices[i].timer -= dt * 14;
                     break;
@@ -240,8 +242,9 @@ namespace Outbreak.Simulation
                         foreach (Actor v in state.actors) if (v.Up && v.Survivor && h.room >= 0 && level.rooms[h.room].Contains(v.pose.head)) { v.health = Math.Max(12, v.health - balance.gasDamage * dt); if ((v.coughs -= dt) < 0) { v.coughs = rng.Range(1.2f, 2.4f); MakeNoise(v.pose.head, balance.noiseVoice * 0.6f, v.index); Say(EventKind.Cough, v.index, -1, v.pose.head); } } break;
                     case HazardKind.Arc:      // it crackles for a second, then everything metal is live for an instant: be in the air
                         if (!beat) break; if (h.radius < 0.5f) { h.radius = 1; h.beat = 1.1f; break; } h.radius = 0.1f; h.beat = 3; Say(EventKind.ArcFired, -1, h.room, h.position); MakeNoise(h.position, 14, -1);
-                        foreach (Actor v in state.actors) if (v.Up && level.rooms[h.room].Contains(v.pose.head) && (v.pose.flags & (4 | 8 | 16)) != 0) { if (v.Infected) Stun(v, 0.8f); else if (v.immune <= 0) { v.health = Math.Max(10, v.health - balance.arcDamage); v.immune = 1; Say(EventKind.Hurt, v.index, -1, v.pose.Chest, balance.arcDamage); DropAll(v); brains[v.index]?.Knocked(Vec3.Up); } } break;
-                    case HazardKind.Fire: foreach (Actor v in state.actors) if (v.Up && v.Survivor && ToBody(h.position, v.pose) < h.radius) { Hurt(v, null, 14, Vec3.Up * 1.5f + (v.pose.head - h.position).Flat.Normalized * 2); v.immune = Math.Max(v.immune, 0.8f); } break;
+                        foreach (Actor v in state.actors) if (v.Up && level.rooms[h.room].Contains(v.pose.head) && (v.pose.flags & (4 | 8 | 16)) != 0) { if (v.Infected) { Wound(v, null, Harm.Shock, 26, 0, HitZone.Legs, v.pose.Chest, Vec3.Up); Stun(v, 1.1f); } else if (v.immune <= 0) { v.health = Math.Max(10, v.health - balance.arcDamage); v.immune = 1; Say(EventKind.Hurt, v.index, -1, v.pose.Chest, balance.arcDamage); DropAll(v); brains[v.index]?.Knocked(Vec3.Up); } } break;
+                    case HazardKind.Vapor: StepVapor(h, dt, beat); break;
+                    case HazardKind.Fire: foreach (Actor v in state.actors) if (v.Up && v.Infected && ToBody(h.position, v.pose) < h.radius) Ignite(v, null, 3); foreach (Actor v in state.actors) if (v.Up && v.Survivor && ToBody(h.position, v.pose) < h.radius) { Hurt(v, null, 14, Vec3.Up * 1.5f + (v.pose.head - h.position).Flat.Normalized * 2); v.immune = Math.Max(v.immune, 0.8f); } break;
                     case HazardKind.Alarm: if (beat) { h.beat = 1.1f; MakeNoise(h.position, 38, -1, true); } break;
                 }
             }

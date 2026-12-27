@@ -8,7 +8,7 @@ namespace Outbreak.Simulation
     /// <summary>What a match says about itself afterwards. The numbers to balance by.</summary>
     public sealed class MatchReport
     {
-        public float length, firstInfection = -1, extractionAt = -1; public int survivors, escaped, infections, rescues, downs, disconnects; public bool outbreak;
+        public float length, firstInfection = -1, extractionAt = -1; public int survivors, escaped, infections, rescues, downs, disconnects, kills; public bool outbreak;
         public readonly List<(TaskKind kind, float at)> tasks = new List<(TaskKind, float)>(); public readonly int[] classes = new int[(int)Creature.Origin + 1]; public readonly Dictionary<string, int> used = new Dictionary<string, int>(); public readonly List<string> eventsRun = new List<string>();
         public void Use(string what) { used.TryGetValue(what, out int n); used[what] = n + 1; }
     }
@@ -107,7 +107,7 @@ namespace Outbreak.Simulation
             time += dt; for (int i = noises.Count - 1; i >= 0; i--) if (time - noises[i].time > 0.5f) noises.RemoveAt(i);
             foreach (Actor a in state.actors) if (a.used && brains[a.index] != null && a.life != Life.Escaped && a.life != Life.Out && !Over) brains[a.index].Think(dt);
             foreach (Actor a in state.actors) if (a.used) { a.history.Add(time, a.pose); if (a.InPlay) Live(a, dt); }
-            StepDevices(dt); StepItems(dt); StepHazards(dt);
+            StepDevices(dt); StepItems(dt); StepShots(dt); StepHazards(dt);
             if (state.phase == MatchPhase.Hunt || state.phase == MatchPhase.Extraction) { StepKnowledge(); StepTasks(dt); if (rules.events) StepDirector(dt); }
             StepPhase(dt); place.Follow(state);
         }
@@ -146,7 +146,7 @@ namespace Outbreak.Simulation
         void Live(Actor a, float dt)
         {
             float Cool(float v) => Math.Max(0, v - dt);
-            a.cool0 = Cool(a.cool0); a.cool1 = Cool(a.cool1); a.cool2 = Cool(a.cool2); a.slow = Cool(a.slow); a.marked = Cool(a.marked); a.deaf = Cool(a.deaf); a.immune = Cool(a.immune); a.lastStrike += dt; a.sinceNoise += dt; a.alive += dt;
+            a.cool0 = Cool(a.cool0); a.cool1 = Cool(a.cool1); a.cool2 = Cool(a.cool2); a.slow = Cool(a.slow); a.marked = Cool(a.marked); a.deaf = Cool(a.deaf); a.immune = Cool(a.immune); a.lastStrike += dt; a.lastSwing += dt; a.blind = Cool(a.blind); a.sinceNoise += dt; a.alive += dt;
             float speed = a.pose.velocity.Length; a.still = speed < 0.4f ? a.still + dt : 0;
             // Everybody makes as much noise as the way they move deserves. Worked out here, so that nobody can leave it out.
             a.breath -= dt; float loud = 0; if (a.Up && speed > 1.1f && !a.pose.Has(32)) loud = Mathx.Clamp01((speed - 0.9f) / 4.2f) * StepLoudness(a);
@@ -155,7 +155,7 @@ namespace Outbreak.Simulation
             if (loud > 0.08f && a.breath <= 0) { a.breath = 0.34f; MakeNoise(a.pose.head, loud * balance.noiseStep, a.index, false); }
             if (a.life == Life.Active && a.Survivor && a.health < 45 && (a.coughs -= dt) < 0) { a.coughs = rng.Range(2.4f, 4); MakeNoise(a.pose.head, balance.noiseWounded, a.index); Say(EventKind.Noise, a.index, -1, a.pose.head, 1); }
             StepAct(a, dt);
-            if (a.life == Life.Downed) StepDowned(a, dt); else if (a.life == Life.Turning) StepTurning(a, dt); else if (a.Survivor) StepSurvivor(a, dt); else StepCreature(a, dt);
+            if (a.life == Life.Dying) StepDying(a, dt); else if (a.life == Life.Downed) StepDowned(a, dt); else if (a.life == Life.Turning) StepTurning(a, dt); else if (a.Survivor) StepSurvivor(a, dt); else StepCreature(a, dt);
         }
         readonly float[] lastLoud = new float[MatchState.Actors];
 
@@ -221,13 +221,16 @@ namespace Outbreak.Simulation
         void Turn(Actor a)
         {
             if (a.downedBy >= 0 && state.actors[a.downedBy].Infected) { Actor b = state.actors[a.downedBy]; b.infections++; Earn(b, balance.pointsInfect); } if (report.firstInfection < 0) report.firstInfection = rules.length - state.clock;
-            DropAll(a); a.life = Life.Turning; a.team = Team.Infected; a.timer = balance.turning; a.infection = 1; a.creature = DefaultCreature(a); a.chooses = true; a.act = Act.None; a.rescue = 0; a.rescuer = -1; a.points = 0; a.upgrades = 0; a.picks = 0;
+            DropAll(a); a.life = Life.Turning; a.team = Team.Infected; a.timer = balance.turning; a.infection = 1; Empty(a); a.creature = DefaultCreature(a); a.chooses = true; a.act = Act.None; a.rescue = 0; a.rescuer = -1; a.points = 0; a.upgrades = 0; a.picks = 0;
             Say(EventKind.Infected, a.index, a.downedBy, a.pose.head); MakeNoise(a.pose.head, 26, -1);
         }
 
+        /// <summary>What hung on it falls to the ground, for whoever comes after.</summary>
+        void Empty(Actor a) { for (int i = 0; i < 2; i++) if (a.hip[i].kind != ItemKind.None) { Spawn(a.hip[i].kind, a.pose.Chest, i * 2, a.hip[i].charge); a.hip[i] = (ItemKind.None, 0); } for (int i = 0; i < a.ammo.Length; i++) { if (a.ammo[i] > 0) Spawn(Weapon.ItemOf((Ammo)i), a.pose.Chest + new Vec3(i * 0.05f, 0, 0), i, a.ammo[i]); a.ammo[i] = 0; } foreach (Item it in state.items) if (it.where == ItemWhere.World && it.home == a.pose.Chest) it.asleep = false; }
+
         void StepTurning(Actor a, float dt)
         {
-            a.timer -= dt; if (a.timer > 0) return; a.life = Life.Active; a.timer = 0; a.health = 100; a.chooses = false; a.slow = 0; a.lastStrike = -balance.grace + balance.Of(a.creature).strikeEvery; if (a.bot || !a.connected) GiveBrain(a);
+            a.timer -= dt; if (a.timer > 0) return; a.life = Life.Active; a.timer = 0; Mend(a); a.chooses = false; a.slow = 0; a.lastStrike = -balance.grace + balance.Of(a.creature).strikeEvery; if (a.bot || !a.connected) GiveBrain(a);
             Say(EventKind.Transformed, a.index, -1, a.pose.head, (int)a.creature);
         }
 
@@ -268,7 +271,9 @@ namespace Outbreak.Simulation
                 case CommandKind.Grip: GripDevice(a, c.target, c.hand); break;
                 case CommandKind.Turn: TurnDevice(a, c.target, c.value); break;
                 case CommandKind.Ungrip: LetGoDevice(a, c.target); break;
-                case CommandKind.Hit: HitDevice(a, c.target, c.value, c.position); break;
+                case CommandKind.Hit: HitDevice(a, c.hand, c.target, c.value, c.position); break;
+                case CommandKind.Swing: SwingAt(a, c.hand, c.target, c.position, c.direction, c.time * 0.001f); break; case CommandKind.Fire: FireAt(a, c.hand, c.position, c.direction, c.time * 0.001f); break; case CommandKind.Breech: Breech(a, c.hand, c.value > 0.5f); break;
+                case CommandKind.Round: TakeRound(a, c.hand, c.target); break; case CommandKind.Load: Load(a, c.hand); break; case CommandKind.Stow: Stow(a, c.hand); break; case CommandKind.Draw: Draw(a, c.hand, c.target); break;
                 case CommandKind.Strike: StrikeAt(a, c.hand, c.target, c.time * 0.001f); break;
                 case CommandKind.Charge: WindUp(a, c.target, c.value > 0.5f, c.direction); break;
                 case CommandKind.Ability: Unleash(a, c.target, c.direction, c.position); break;

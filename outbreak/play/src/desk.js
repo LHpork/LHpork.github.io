@@ -26,7 +26,7 @@ export class Desk {
     const k = (...c) => +c.some((x) => this.down.has(x) || this.taps.has(x)), b = this.on ? this.buttons | this.clicks & 1 | (this.clicks & 4 ? 2 : 0) : 0, { core } = this, c = this.canvas, free = this.free;
     if (free !== this.wasFree) { this.wasFree = free; if (free && this.mine) { this.giving = true; document.exitPointerLock(); this.px = this.py = 0; } else if (!free && this.on) { this.take(); setTimeout(() => this.on && !this.free && this.take(), 1400); } this.#tell(); }
     if (free && this.mine && !this.giving) { this.giving = true; document.exitPointerLock(); }      // the mouse came after the menu had opened
-    core.set(IN.desk, 1); let slot = 0; for (let n = 1; n < 10; n++) if (k('Digit' + n, 'Numpad' + n)) slot = n;
+    core.set(IN.desk, 1); let slot = 0; for (let n = 1; n < 10; n++) if (k('Digit' + n, 'Numpad' + n)) slot = n; if (k('KeyZ')) slot = 10;
     core.set(IN.deskKeys, k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), this.x * .0022, this.y * .0022, k('Space'), k('KeyC'), k('KeyE'), b & 1, +!!(b & 2), k('KeyQ'), k('KeyR'), k('KeyF'), k('KeyG'), k('KeyX'), k('Tab'), k('Escape'), k('KeyV'), k('KeyH'), k('ShiftLeft', 'ShiftRight'));
     core.set(IN.deskMore, slot, +(!this.mine && !this.loose || free && !this.mine), this.px, this.py, c.clientWidth / Math.max(1, c.clientHeight)); this.x = this.y = 0; this.taps.clear(); this.clicks = 0;
   }

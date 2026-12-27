@@ -35,7 +35,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w)
         {
             w.Byte(ref mission); w.Byte(ref beat); w.Byte(ref difficulty); w.Byte(ref recoveries); w.Bool(ref plus); w.Float(ref health); w.Float(ref infection); w.Float(ref time); w.UShort(ref caught); w.UShort(ref noticed); w.UShort(ref used); w.UInt(ref flags); for (int i = 0; i < taken.Length; i++) w.UInt(ref taken[i]); w.Long(ref when);
-            int n = kit.Count; w.Small(ref n); if (n < 0 || n > 12) { w.Fail(); return; } var l = new List<(ItemKind, byte)>(kit); kit.Clear(); for (int i = 0; i < n; i++) { byte k = i < l.Count ? (byte)l[i].Item1 : (byte)0, c = i < l.Count ? l[i].Item2 : (byte)0; w.Byte(ref k); w.Byte(ref c); kit.Add(((ItemKind)k, c)); }
+            int n = kit.Count; w.Small(ref n); if (n < 0 || n > 32) { w.Fail(); return; } var l = new List<(ItemKind, byte)>(kit); kit.Clear(); for (int i = 0; i < n; i++) { byte k = i < l.Count ? (byte)l[i].Item1 : (byte)0, c = i < l.Count ? l[i].Item2 : (byte)0; w.Byte(ref k); w.Byte(ref c); kit.Add(((ItemKind)k, c)); }
         }
     }
 
@@ -43,7 +43,7 @@ namespace Outbreak.Simulation
     public sealed class StandRecord { public byte arena, wave, difficulty; public ushort downed; public float time, unhurt; public long when; public void Io(Wire w) { w.Byte(ref arena); w.Byte(ref wave); w.Byte(ref difficulty); w.UShort(ref downed); w.Float(ref time); w.Float(ref unhurt); w.Long(ref when); } }
 
     public enum Matter : byte { Parts, Biological, Medical, Metal, Chemicals, Cells }
-    public enum SoloStat : byte { Time, Missions, Caught, Escapes, Stunned, Recoveries, Crafted, Used, Notes, Secrets, Rescues, Expeditions, Extractions, Failed, Depths, Stands, Waves, Distance, Hidden, Abilities, Count }
+    public enum SoloStat : byte { Time, Missions, Caught, Escapes, Stunned, Recoveries, Crafted, Used, Notes, Secrets, Rescues, Expeditions, Extractions, Failed, Depths, Stands, Waves, Distance, Hidden, Abilities, Killed, Count }
 
     /// <summary>
     /// Everything somebody has done and found while playing alone. It lies in a file of its own beside the career, needs no network, carries a check
