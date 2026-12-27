@@ -11,6 +11,8 @@ namespace Outbreak.Simulation
         /// <summary>A on the right or X on the left; B or Y above it; the stick pressed in; the menu button.</summary>
         public bool leftLow, rightLow, leftHigh, rightHigh, leftStick, rightStick, menu; public float leftX, leftY, rightX, rightY;
         public bool Trigger(int h) => h == 0 ? leftTrigger : rightTrigger; public bool Low(int h) => h == 0 ? leftLow : rightLow; public bool High(int h) => h == 0 ? leftHigh : rightHigh;
+        /// <summary>From the way a held controller points to the hand around it: its thumb is on top, so the back of the hand looks outward.</summary>
+        public static Quat Around(Quat aim, int hand) => aim * Quat.AxisAngle(Vec3.Forward, hand == 0 ? 1.35f : -1.35f);
     }
 
     /// <summary>A buzz in one hand (0, 1) or both (-1).</summary>

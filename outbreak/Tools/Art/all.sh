@@ -13,7 +13,7 @@ if want things; then rm -rf "$W/things"; python3 things.py $(for l in $LEVELS; d
 if want bodies; then for b in subject stalker howler brute spore; do python3 bodies.py "$W/bodies" $b & [ "$(jobs -r | wc -l)" -ge 2 ] && wait -n; done; wait; fi
 if want install; then
   put() { mkdir -p "$(dirname "$2")"; cmp -s "$1" "$2" || cp "$1" "$2"; }
-  for l in $LEVELS; do for f in "$W/$l/out/rooms/"*.obmesh; do put "$f" "$R/Levels/$l/$(basename "$f" .obmesh).bytes"; done; put "$W/$l/out/probes.bytes" "$R/Levels/$l/probes.bytes"; put "$W/$l/out/info.json" "$R/Levels/$l/info.json"; for f in "$W/$l/out/"*.png; do put "$f" "$R/Levels/$l/$(basename "$f")"; done; done
+  for l in $LEVELS; do for f in "$W/$l/out/rooms/"*.obmesh; do put "$f" "$R/Levels/$l/$(basename "$f" .obmesh).bytes"; done; put "$W/$l/out/probes.bytes" "$R/Levels/$l/probes.bytes"; put "$W/$l/out/info.json" "$R/Levels/$l/info.json"; for f in "$W/$l/out/"reflect_*.png; do put "$f" "$R/Levels/$l/$(basename "$f")"; done; python3 pack.py "$W/$l/out" "$W/$l/light.png"; put "$W/$l/light.png" "$R/Levels/$l/light.png"; done
   for f in "$W/things/"*.obmesh; do put "$f" "$R/Things/$(basename "$f" .obmesh).bytes"; done
   for f in "$W/bodies/"*.obfig; do put "$f" "$R/Bodies/$(basename "$f" .obfig).bytes"; done; for f in "$W/bodies/"*.png; do put "$f" "$R/Bodies/$(basename "$f")"; done
   for f in env_albedo.jpg env_surface.jpg decals.png letters.png letters.txt puffs.png; do put "$W/tex/$f" "$R/Look/$f"; done; put "$W/tex/decals.json" "$R/Look/decals.json"; du -sh "$R"

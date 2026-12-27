@@ -1,0 +1,31 @@
+{
+    "name": "Outbreak.Game",
+    "rootNamespace": "Outbreak",
+    "references": [
+        "Outbreak.Simulation",
+        "Unity.InputSystem",
+        "Unity.XR.Management",
+        "Unity.XR.OpenXR",
+        "Unity.RenderPipelines.Core.Runtime",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.Collections",
+        "Unity.Networking.Transport",
+        "Unity.Services.Core",
+        "Unity.Services.Core.Environments",
+        "Unity.Services.Authentication",
+        "Unity.Services.Multiplayer",
+        "Unity.Services.Friends",
+        "Unity.Services.CloudSave",
+        "Unity.Services.Leaderboards",
+        "Unity.Services.Moderation"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}
