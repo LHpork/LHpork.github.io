@@ -61,12 +61,18 @@ namespace Outbreak.Simulation
 
         Actor Me => state != null && me >= 0 ? state.actors[me] : null;
 
+        /// <summary>At a desk: this hand is led to a thing by the keys, so it is not one to walk with. Never set with a headset.</summary>
+        public readonly bool[] guided = new bool[2]; /// <summary>At a desk: this hand only hangs there, and does not push the body away from what it brushes.</summary>
+        public readonly bool[] idle = new bool[2];
+        /// <summary>At a desk: hangs what a hand holds on the belt (place -1), or takes something from there, without reaching for it.</summary>
+        public bool Belt(int h, int place) { if (solo == null || solo.Result != Outcome.None || !(place < 0 ? solo.Stow(h) : solo.Draw(h, place))) return false; grasps[h].itemQuiet = 0.35f; Shake(h, 0.5f, 0.06f); Drawn?.Invoke(h); return true; }
+
         // ---- one frame
 
         public void Update(float dt, in RigInput rig, MatchState s, int seat)
         {
             time += dt; state = s; me = seat; Actor a = Me; Dark = Mathx.MoveTowards(Dark, 0, dt * 3); Spectating = a != null && !a.InPlay && s.phase != MatchPhase.Lobby && s.phase != MatchPhase.Results; Shape(a);
-            if (still) { Still(rig, dt); return; } Turn(rig, dt); TrackedInput t = rig.body; Vec3 raise = Vec3.Zero; for (int h = 0; h < 2; h++) { bool free = grasps[h].device < 0 && !(a != null && a.Item(h) >= 0) && grasps[h].wanted < 0; bool grip = t.Grip(h) && free; if (h == 0) t.leftGrip = grip; else t.rightGrip = grip; arms.hands[h].busy = grasps[h].device >= 0; }
+            if (still) { Still(rig, dt); return; } Turn(rig, dt); TrackedInput t = rig.body; Vec3 raise = Vec3.Zero; for (int h = 0; h < 2; h++) { bool free = grasps[h].device < 0 && !(a != null && a.Item(h) >= 0) && grasps[h].wanted < 0; bool grip = t.Grip(h) && free; if (h == 0) t.leftGrip = grip; else t.rightGrip = grip; arms.hands[h].busy = grasps[h].device >= 0 || guided[h] || idle[h]; }
             // Ducking in the room ducks here; whoever sits has a button for it.
             float y = rig.body.head.y; standing = standing == 0 ? y : Math.Max(y, standing - dt * 0.02f * Math.Max(0, standing - y - 0.1f)); t.tuck = Math.Max(rig.Low(1 - Main) ? 1 : 0, settings.seated ? 0 : Mathx.Clamp01((standing - y - 0.22f) / 0.3f));
             arms.assist = settings.assist; arms.armScale = settings.armScale; arms.boost = Pace(a); if (charge > 0) Charge(dt);
@@ -165,7 +171,7 @@ namespace Outbreak.Simulation
         {
             Grasp g = grasps[h]; bool grip = rig.body.Grip(h), pressed = grip && !g.gripWas, released = !grip && g.gripWas; int holds = a.Item(h); g.itemQuiet -= dt; if (g.wanted >= 0) { g.wantedFor -= dt; if (holds >= 0 || g.wantedFor <= 0) { if (holds >= 0) Shake(h, 0.5f, 0.04f); g.wanted = -1; } } if (holds != g.item) { g.item = holds; g.plugged = false; g.using_ = false; g.useFor = 0; }
             if (holds >= 0) { focus[h] = Focus.None; Carry(h, a, state.items[holds], grip, pressed, rig.Trigger(h) && !atScreen[h], dt); return; } if (ProgressHand == h) { ProgressHand = -1; Progress = 0; }
-            if (g.device >= 0) { if (!grip || !Work(h, a, dt)) Let(h); return; }
+            if (guided[h]) { Let(h); focus[h] = Focus.None; return; } if (g.device >= 0) { if (!grip || !Work(h, a, dt)) Let(h); return; }
             focus[h] = Look(h, a); Focus f = focus[h]; if (f.device >= 0) { DeviceKind k = place.level.devices[f.device].kind; if (k == DeviceKind.Button && f.distance < (g.touched > 0 ? 0.15f : 0.035f) && g.hitIn <= 0) { g.hitIn = 0.7f; send(new Command { kind = CommandKind.Hit, hand = h, target = f.device, value = Math.Max(1, Swing(h).Length), position = HandAt(h) }); Shake(h, 0.6f, 0.04f); return; } if (k == DeviceKind.HoldPad && f.distance < 0.07f) { if (!state.devices[f.device].Has(DeviceFlags.Done)) { if (g.hitIn <= 0) { g.hitIn = 0.6f; send(new Command { kind = CommandKind.Grip, hand = h, target = f.device }); } Shake(h, 0.1f + 0.3f * state.devices[f.device].value, 0.02f); } return; } }
             if (!pressed || g.wanted >= 0) return; if (!f.Any && !arms.hands[h].holding && solo != null && solo.belt.Count > 0 && AtBelt(h)) { int i = solo.belt.FindIndex(b => b.kind == solo.Brings); if (solo.Draw(h, i >= 0 ? i : solo.belt.Count - 1)) { g.itemQuiet = 0.3f; Shake(h, 0.6f, 0.05f); Drawn?.Invoke(h); } return; }
             if (f.item >= 0) { g.wanted = f.item; g.wantedFor = 0.7f; arms.LetGo(h); send(new Command { kind = CommandKind.Take, hand = h, target = f.item }); Shake(h, 0.3f, 0.025f); }

@@ -1,17 +1,38 @@
-// Without a headset: W A S D walks, the mouse looks. Left button = trigger of the right hand; right button or E reaches out and grips with the right
-// hand, Q with the left; Space jumps, C ducks, F and G are A and B, Tab is the menu, V talks, Esc lets the mouse go.
+// Without a headset. What a key does is decided in DeskPlayer (C#) and listed in the game under H; here the keys and the mouse are only read. While
+// something is open that is decided on with the mouse (the menu, the band), the pointer is free and is the pointer of the game.
 import { IN } from './core.js';
+const FIELD = 71, CURSOR = 72, MENU = 73, OURS = new Set(['Tab', 'Space', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyE', 'Slash', 'Quote', 'Backspace']);
 export class Desk {
   constructor(gl, core) {
-    this.gl = gl; this.core = core; this.down = new Set(); this.x = this.y = 0; this.buttons = 0; const c = gl.canvas; addEventListener('keydown', (e) => { if (!this.on) return; if (['Tab', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) e.preventDefault(); this.down.add(e.code); }); addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.buttons = 0; });
-    c.addEventListener('mousedown', (e) => { if (!this.on) return; if (document.pointerLockElement !== c && !this.loose) { c.requestPointerLock?.()?.catch?.(() => { this.loose = true; }); return; } this.buttons = e.buttons; }); addEventListener('mouseup', (e) => { this.buttons = e.buttons; }); addEventListener('mousemove', (e) => { if (document.pointerLockElement === c || this.loose && e.buttons) { this.x += e.movementX; this.y += e.movementY; } }); c.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.gl = gl; this.core = core; this.down = new Set(); this.taps = new Set(); this.x = this.y = this.px = this.py = this.buttons = this.clicks = 0; const c = this.canvas = gl.canvas;
+    addEventListener('keydown', (e) => { if (!this.on || e.ctrlKey && e.code !== 'ControlLeft' || e.metaKey) return; if (OURS.has(e.code)) e.preventDefault(); if (e.repeat || e.code === 'Escape' && this.core.f[this.core.out + MENU] > .5) return; this.down.add(e.code); this.taps.add(e.code); if (!this.mine && !this.free && e.code !== 'Escape') this.take(); });
+    addEventListener('keyup', (e) => this.down.delete(e.code)); addEventListener('blur', () => { this.down.clear(); this.buttons = 0; });
+    c.addEventListener('mousedown', (e) => { if (!this.on) return; if (!this.mine && !this.free) { this.take(); if (!this.loose) return; } this.buttons = e.buttons; this.clicks |= 1 << e.button; }); addEventListener('mouseup', (e) => { this.buttons = e.buttons; });
+    addEventListener('mousemove', (e) => { if (this.mine || this.loose) { this.x += e.movementX; this.y += e.movementY; } this.px = e.clientX / Math.max(1, c.clientWidth) * 2 - 1; this.py = 1 - e.clientY / Math.max(1, c.clientHeight) * 2; }); c.addEventListener('contextmenu', (e) => e.preventDefault());
+    // Esc takes the mouse away from the page before the page hears of it: that is the wish for the menu.
+    document.addEventListener('pointerlockchange', () => { if (this.mine) { this.had = true; this.loose = false; } else if (this.on && this.had && !this.free && !this.giving) this.taps.add('Escape'); this.giving = false; this.#tell(); });
   }
+  get mine() { return document.pointerLockElement === this.canvas; }
+  /** The game wants a pointer. */
+  get free() { return this.core.f[this.core.out + CURSOR] > .5; }
+  /** Asks for the mouse. Browsers refuse for a moment after Esc; where it is never allowed, the mouse turns the view as it is. */
+  take() { if (this.mine || this.asking) return; this.asking = true; const no = () => { this.asking = false; if (!this.had && ++this.refused > 1) this.loose = true; this.#tell(); }; try { const p = this.canvas.requestPointerLock?.(); if (p?.then) p.then(() => { this.asking = false; this.#tell(); }, no); else setTimeout(() => { this.asking = false; if (!this.mine) no(); }, 300); } catch { no(); } }
+  refused = 0;
+  start() { this.on = true; this.taps.clear(); if (!this.free) this.take(); this.#tell(); }
+  stop() { this.on = false; this.down.clear(); this.buttons = 0; if (this.mine) { this.giving = true; document.exitPointerLock(); } this.#tell(); }
+  #tell() { this.onchange?.(this.on && !this.mine && !this.loose && !this.free, this.on && this.free); }
   read() {
-    const k = (c) => +this.down.has(c), b = this.buttons; this.core.set(IN.desk, 1); this.core.set(IN.deskKeys, (k('KeyW') || k('ArrowUp')) - (k('KeyS') || k('ArrowDown')), (k('KeyD') || k('ArrowRight')) - (k('KeyA') || k('ArrowLeft')), this.x * .0022, this.y * .0022, k('Space'), k('KeyC') || k('ControlLeft'), k('KeyQ'), k('KeyE') || +!!(b & 2), +!!(b & 1), k('KeyF'), k('KeyG'), k('Tab'), k('KeyV') || k('KeyR')); this.x = this.y = 0;
+    // A key that went down and up between two pictures still counts.
+    const k = (...c) => +c.some((x) => this.down.has(x) || this.taps.has(x)), b = this.on ? this.buttons | this.clicks & 1 | (this.clicks & 4 ? 2 : 0) : 0, { core } = this, c = this.canvas, free = this.free;
+    if (free !== this.wasFree) { this.wasFree = free; if (free && this.mine) { this.giving = true; document.exitPointerLock(); this.px = this.py = 0; } else if (!free && this.on) { this.take(); setTimeout(() => this.on && !this.free && this.take(), 1400); } this.#tell(); }
+    if (free && this.mine && !this.giving) { this.giving = true; document.exitPointerLock(); }      // the mouse came after the menu had opened
+    core.set(IN.desk, 1); let slot = 0; for (let n = 1; n < 10; n++) if (k('Digit' + n, 'Numpad' + n)) slot = n;
+    core.set(IN.deskKeys, k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), this.x * .0022, this.y * .0022, k('Space'), k('KeyC'), k('KeyE'), b & 1, +!!(b & 2), k('KeyQ'), k('KeyR'), k('KeyF'), k('KeyG'), k('KeyX'), k('Tab'), k('Escape'), k('KeyV'), k('KeyH'), k('ShiftLeft', 'ShiftRight'));
+    core.set(IN.deskMore, slot, +(!this.mine && !this.loose || free && !this.mine), this.px, this.py, c.clientWidth / Math.max(1, c.clientHeight)); this.x = this.y = 0; this.taps.clear(); this.clicks = 0;
   }
   draw(picture) {
     const gl = this.gl, c = gl.canvas, r = Math.min(devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const { f, out: o } = this.core, a = o + 55, [x, y, z, qx, qy, qz, qw] = [f[a], f[a + 1], -f[a + 2], -f[a + 3], -f[a + 4], f[a + 5], f[a + 6]];
     const m = [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy + qz * qw), 2 * (qx * qz - qy * qw), 2 * (qx * qy - qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qx * qw), 2 * (qx * qz + qy * qw), 2 * (qy * qz - qx * qw), 1 - 2 * (qx * qx + qy * qy)], t = (k) => -(m[k] * x + m[k + 1] * y + m[k + 2] * z), view = new Float32Array([m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, t(0), t(3), t(6), 1]);
-    const n = .03, far = 120, g = 1 / Math.tan(37 * Math.PI / 180), project = new Float32Array([g * h / Math.max(w, 1), 0, 0, 0, 0, g, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); picture.draw([{ project, view, begin: () => gl.viewport(0, 0, w, h) }], false, f[o + 64] === 0);
+    const n = .03, far = 120, g = 1 / Math.tan((f[o + FIELD] || 74) / 2 * Math.PI / 180), project = new Float32Array([g * h / Math.max(w, 1), 0, 0, 0, 0, g, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); picture.draw([{ project, view, begin: () => gl.viewport(0, 0, w, h) }], false, f[o + 64] === 0);
   }
 }

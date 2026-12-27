@@ -35,7 +35,7 @@ namespace Outbreak
 
         void Update()
         {
-            if (game == null) return; float dt = Time.unscaledDeltaTime; RigInput rig = headset.Read(); if (headset.Centred) game.body.arms.Restart(); microphone.Update();
+            if (game == null) return; float dt = Time.unscaledDeltaTime; RigInput rig = headset.Read(game, ref dt); if (headset.Centred) game.body.arms.Restart(); microphone.Update();
             try { game.Update(dt, rig); } catch (Exception e) { if (failures++ < 20) Debug.LogException(e); }      // one bad frame must not end a match for eight people
             headset.Follow(game, stage); picture.Draw(); sound.Follow(); display.Update(dt);
         }

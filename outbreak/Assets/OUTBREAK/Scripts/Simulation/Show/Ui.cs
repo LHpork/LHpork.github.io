@@ -47,7 +47,8 @@ namespace Outbreak.Simulation
         public readonly Letters letters; public UiPoint[] points = new UiPoint[4096]; public int Count { get; private set; } public float width, height, unit = 0.001f, time, scale = 1; public readonly Pointer[] pointers = new Pointer[2];
         /// <summary>Told of what the fingers feel: the kind of click and the hand.</summary>
         public Action<string, int> felt = (_, __) => { }; /// <summary>Changes a colour on its way to the screen, for eyes that see differently.</summary>
-        public Func<uint, uint> tint; readonly int[] hot = new int[2], drag = new int[2], hotNow = new int[2]; float ox, oy; public bool enabled = true;
+        public Func<uint, uint> tint; /// <summary>Says something in other words, for those who have keys and no hands.</summary>
+        public Func<string, string> worded; string Say(string s) => worded != null && s != null ? worded(s) : s; readonly int[] hot = new int[2], drag = new int[2], hotNow = new int[2]; float ox, oy; public bool enabled = true;
         public Ui(Letters l) { letters = l; }
 
         public void Begin(float w, float h, float time) { Count = 0; width = w; height = h; this.time = time; ox = oy = 0; hotNow[0] = hotNow[1] = 0; enabled = true; }
@@ -77,7 +78,7 @@ namespace Outbreak.Simulation
         /// <summary>Writes a line, or several if a width is given. align: 0 left, 0.5 middle, 1 right. Gives back the height it took.</summary>
         public float Text(string s, float x, float y, float size, uint c, string font = "body", float align = 0, float wrap = 0, float z = 0, int most = 99, bool draw = true)
         {
-            if (string.IsNullOrEmpty(s)) return 0; Letters.Font f = letters.Get(font); size *= scale; float line = f.line * size / f.size, y0 = y; int start = 0, lines = 0;
+            if (string.IsNullOrEmpty(s)) return 0; s = Say(s); Letters.Font f = letters.Get(font); size *= scale; float line = f.line * size / f.size, y0 = y; int start = 0, lines = 0;
             while (start < s.Length && lines < most)
             {
                 int end = start, space = -1; float w = 0, k = size / f.size; while (end < s.Length && s[end] != '\n') { float step = f.Of(s[end]).step * k; if (wrap > 0 && w + step > wrap && end > start && s[end] != ' ') { if (space > start) end = space; break; } if (s[end] == ' ') space = end; w += step; end++; }
@@ -86,7 +87,7 @@ namespace Outbreak.Simulation
             return y - y0;
         }
         /// <summary>One line that is made smaller until it fits.</summary>
-        public void Fit(string s, float x, float y, float size, float room, uint c, string font = "body", float align = 0, float z = 0) { float w = Measure(font, size * scale, s); if (w > room) { float k = room / w, was = scale; Text(s, x, y + size * scale * (1 - k) * 0.5f, size * k, c, font, align, 0, z); scale = was; } else Text(s, x, y, size, c, font, align, 0, z); }
+        public void Fit(string s, float x, float y, float size, float room, uint c, string font = "body", float align = 0, float z = 0) { s = Say(s); float w = Measure(font, size * scale, s); if (w > room) { float k = room / w, was = scale; Text(s, x, y + size * scale * (1 - k) * 0.5f, size * k, c, font, align, 0, z); scale = was; } else Text(s, x, y, size, c, font, align, 0, z); }
         public void Icon(string name, float cx, float cy, float size, uint c, float turn = 0, float z = 0) { if (!letters.icons.TryGetValue(name, out Letters.Glyph g)) { Missing.Add(name); return; } float k = size / letters.iconSize, W = letters.width, H = letters.height; Quad(cx - g.w * k / 2, cy - g.h * k / 2, g.w * k, g.h * k, g.x / W, g.y / H, (g.x + g.w) / W, (g.y + g.h) / H, 0, 0, letters.spread * k, 0, c, z, turn); }
         public readonly HashSet<string> Missing = new HashSet<string>();
 
@@ -103,7 +104,7 @@ namespace Outbreak.Simulation
         /// <summary>A button. look: 0 plain, 1 the one that matters, 2 dangerous, 3 only text.</summary>
         public bool Button(string id, float x, float y, float w, float h, string text, int look = 0, string icon = null, bool on = false, bool able = true, float size = 0)
         {
-            Note(able && enabled ? 'b' : 'd', id, x, y, w, h); int key = Id(id); bool over = false; int hand = -1; if (able) over = Over(key, x, y, w, h, out hand); bool hit = hand >= 0; if (hit) felt("press", hand); uint tone = look == 2 ? Ink.Red : look == 1 ? Ink.Teal : Ink.Cyan, back = !able ? Ink.Fade(Ink.Plate, 0.5f) : on ? Ink.Mix(Ink.Plate, tone, 0.42f) : look == 1 ? Ink.Mix(Ink.Plate, tone, over ? 0.6f : 0.35f) : look == 2 ? Ink.Mix(Ink.Plate, tone, over ? 0.5f : 0.22f) : over ? Ink.Plate2 : Ink.Plate; float z = over ? -0.004f : 0;
+            text = Say(text); Note(able && enabled ? 'b' : 'd', id, x, y, w, h); int key = Id(id); bool over = false; int hand = -1; if (able) over = Over(key, x, y, w, h, out hand); bool hit = hand >= 0; if (hit) felt("press", hand); uint tone = look == 2 ? Ink.Red : look == 1 ? Ink.Teal : Ink.Cyan, back = !able ? Ink.Fade(Ink.Plate, 0.5f) : on ? Ink.Mix(Ink.Plate, tone, 0.42f) : look == 1 ? Ink.Mix(Ink.Plate, tone, over ? 0.6f : 0.35f) : look == 2 ? Ink.Mix(Ink.Plate, tone, over ? 0.5f : 0.22f) : over ? Ink.Plate2 : Ink.Plate; float z = over ? -0.004f : 0;
             if (look != 3) { Box(x, y, w, h, back, 10, z); Edge(x, y, w, h, over || on ? tone : Ink.Line, 10, over ? 3 : 2, z); } uint ink = !able ? Ink.Dim : over ? Ink.White : look == 3 ? Ink.Grey : Ink.White; if (size == 0) size = Math.Min(34, h * 0.42f); float tw = string.IsNullOrEmpty(text) ? 0 : Measure("bold", size * scale, text), iw = icon != null ? size * 1.35f : 0, room = w - 20 - iw; if (tw > room) tw = room;
             float left = x + (w - tw - iw - (iw > 0 && tw > 0 ? 6 : 0)) / 2; if (icon != null) { Icon(icon, left + iw / 2, y + h / 2, size * 1.35f, !able ? Ink.Dim : on || over ? tone : ink, 0, z); left += iw + 6; } if (tw > 0) Fit(text, left, y + (h - size * scale * 1.2f) / 2, size, room, ink, "bold", 0, z); return hit;
         }

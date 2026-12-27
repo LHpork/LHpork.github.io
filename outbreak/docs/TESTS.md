@@ -6,7 +6,8 @@ As of 27 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 164 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 186 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Mouse and keyboard | `DeskPlayTests` press the keys: starting a mission with clicks, taking and throwing, every machine with one key, climbing, reading the first paper, walking at 10 to 60 pictures a second. In Chromium with real key and mouse events: the menu, the band, the first paper, the start page and back. Not yet played by a person at a desk. |
 | Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all five arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
 | Every line of the story has a voice, every document and recording can be found, everything the growth tree and the clothes ask for exists | tests |
 | Browser: all ten missions and all five arenas are entered and left again without an error; the first mission also in the emulated Quest 3 | Chromium |

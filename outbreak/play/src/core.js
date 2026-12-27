@@ -1,6 +1,6 @@
 // The game itself: Outbreak.Simulation, the same C# that the Unity project runs, compiled to WebAssembly (Tools/Web). Everything here is about the two
 // pieces of memory that both sides share; Tools/Web/Browser.cs writes and reads them in the same order.
-export const IN = { dt: 0, desk: 1, head: 2, hands: 9, keys: 23, deskKeys: 40, mail: 60, speech: 61, mic: 62, micRate: 63, micData: 64 };
+export const IN = { dt: 0, desk: 1, head: 2, hands: 9, keys: 23, deskKeys: 40, mail: 60, speech: 61, mic: 62, micRate: 63, micData: 64, deskMore: 8300 };
 
 export async function load(progress) {
   const { dotnet } = await import('../_framework/dotnet.js'), rt = await dotnet.withModuleConfig({ onDownloadResourceProgress: (n, all) => progress?.(n, all) }).withConfig({ maxParallelDownloads: 8 }).create();

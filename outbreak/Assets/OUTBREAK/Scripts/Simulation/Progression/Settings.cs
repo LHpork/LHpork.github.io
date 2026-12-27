@@ -19,14 +19,17 @@ namespace Outbreak.Simulation
         // playing
         public bool declineAlpha, showHints = true, allowInvites = true;
 
+        // at a desk: how quickly the mouse turns the view, whether up is down, how wide the picture is (degrees from top to bottom), and whether one press of the key is enough to stay low
+        public float mouse = 1, field = 74; public bool mouseFlip, stayLow;
+
         public void Io(Wire w)
         {
-            int v = 2; w.Count(ref v); if (v != 1 && v != 2) { w.Fail(); return; } byte t = (byte)turn; w.Byte(ref t); turn = (TurnMode)(t % 3); w.Float(ref snapAngle); w.Float(ref smoothSpeed); w.Float(ref vignette); w.Bool(ref seated); w.Float(ref height); w.Float(ref armScale); w.Bool(ref leftHanded); w.Float(ref assist); w.Float(ref haptics); w.Bool(ref reducedFlashes); w.Bool(ref holdToGrip);
-            w.Float(ref master); w.Float(ref music); w.Float(ref effects); w.Float(ref voice); w.Bool(ref microphone); w.Bool(ref pushToTalk); w.Bool(ref spatialVoice); w.Float(ref personalSpace); w.Bool(ref subtitles); w.Float(ref textSize); byte c = (byte)vision; w.Byte(ref c); vision = (VisionMode)(c % 4); w.Float(ref brightness); w.Byte(ref quality); w.Byte(ref rate); w.Bool(ref dynamicResolution); w.Bool(ref declineAlpha); w.Bool(ref showHints); w.Bool(ref allowInvites); if (v > 1) { w.Float(ref reach); w.Bool(ref gentle); } Clean();
+            int v = 3; w.Count(ref v); if (v < 1 || v > 3) { w.Fail(); return; } byte t = (byte)turn; w.Byte(ref t); turn = (TurnMode)(t % 3); w.Float(ref snapAngle); w.Float(ref smoothSpeed); w.Float(ref vignette); w.Bool(ref seated); w.Float(ref height); w.Float(ref armScale); w.Bool(ref leftHanded); w.Float(ref assist); w.Float(ref haptics); w.Bool(ref reducedFlashes); w.Bool(ref holdToGrip);
+            w.Float(ref master); w.Float(ref music); w.Float(ref effects); w.Float(ref voice); w.Bool(ref microphone); w.Bool(ref pushToTalk); w.Bool(ref spatialVoice); w.Float(ref personalSpace); w.Bool(ref subtitles); w.Float(ref textSize); byte c = (byte)vision; w.Byte(ref c); vision = (VisionMode)(c % 4); w.Float(ref brightness); w.Byte(ref quality); w.Byte(ref rate); w.Bool(ref dynamicResolution); w.Bool(ref declineAlpha); w.Bool(ref showHints); w.Bool(ref allowInvites); if (v > 1) { w.Float(ref reach); w.Bool(ref gentle); } if (v > 2) { w.Float(ref mouse); w.Float(ref field); w.Bool(ref mouseFlip); w.Bool(ref stayLow); } Clean();
         }
         public void Clean()
         {
-            float C(float x, float lo, float hi) => Mathx.Clamp(x, lo, hi); snapAngle = C(snapAngle, 15, 90); smoothSpeed = C(smoothSpeed, 45, 240); vignette = C(vignette, 0, 1); height = C(height, -0.5f, 0.5f); armScale = C(armScale, 0.85f, 1.25f); assist = C(assist, 0, 1); reach = C(reach, 0, 1); haptics = C(haptics, 0, 1); master = C(master, 0, 1); music = C(music, 0, 1); effects = C(effects, 0, 1); voice = C(voice, 0, 1); personalSpace = C(personalSpace, 0, 1.2f); textSize = C(textSize, 0.8f, 1.5f); brightness = C(brightness, 0.7f, 1.4f); if (quality > 2) quality = 1; if (rate != 72 && rate != 80 && rate != 90) rate = 72;
+            float C(float x, float lo, float hi) => Mathx.Clamp(x, lo, hi); snapAngle = C(snapAngle, 15, 90); smoothSpeed = C(smoothSpeed, 45, 240); vignette = C(vignette, 0, 1); height = C(height, -0.5f, 0.5f); armScale = C(armScale, 0.85f, 1.25f); assist = C(assist, 0, 1); reach = C(reach, 0, 1); haptics = C(haptics, 0, 1); master = C(master, 0, 1); music = C(music, 0, 1); effects = C(effects, 0, 1); voice = C(voice, 0, 1); personalSpace = C(personalSpace, 0, 1.2f); textSize = C(textSize, 0.8f, 1.5f); brightness = C(brightness, 0.7f, 1.4f); mouse = C(mouse, 0.2f, 3); field = C(field, 55, 100); if (quality > 2) quality = 1; if (rate != 72 && rate != 80 && rate != 90) rate = 72;
         }
     }
 }

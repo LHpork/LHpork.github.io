@@ -22,7 +22,8 @@ namespace Outbreak.Simulation
     {
         public readonly GameFiles files; public Settings settings; public Profile profile; /// <summary>What somebody has done alone. A file of its own, that never goes anywhere.</summary>
         public readonly SoloSave alone; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
-        public Stage stage; public IOnline online = new NoOnline();
+        public Stage stage; /// <summary>Set as long as somebody plays with keys and a mouse; null with a headset.</summary>
+        public DeskPlayer desk { get => sits; set { if (sits != null && value != sits) sits.Leave(); sits = value; } } DeskPlayer sits; public IOnline online = new NoOnline();
         public GameSession session { get; private set; } public ClientSession Client => session?.Client; public int Seat => Client?.Seat ?? -1; public LobbyState Lobby => Client?.Lobby;
         /// <summary>What is true where the player stands: the match, or the holding area at rest.</summary>
         public MatchState State { get; private set; } public MatchWorld place { get; private set; } public bool InMatch => live != null; public Sight sight { get; private set; } public Actor Me => live != null && Seat >= 0 ? live.actors[Seat] : null; public float time { get; private set; }

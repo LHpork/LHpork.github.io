@@ -17,7 +17,7 @@ namespace Outbreak.Web
     {
         const int Words = 1 << 20, Bytes = 1 << 20; static readonly float* o = (float*)NativeMemory.AllocZeroed(Words * 4), i = (float*)NativeMemory.AllocZeroed(1 << 16); static readonly byte* mailIn = (byte*)NativeMemory.AllocZeroed(Bytes), mailOut = (byte*)NativeMemory.AllocZeroed(Bytes); static int n, mailed;
         static readonly Dictionary<string, byte[]> files = new Dictionary<string, byte[]>(); static readonly Dictionary<string, int> numbers = new Dictionary<string, int>(); static readonly List<string> names = new List<string>();
-        static Game game; static Stage stage; static WebOnline online; static readonly DeskRig desk = new DeskRig(); static GCHandle puffs; static readonly Dictionary<Panel, int> sent = new Dictionary<Panel, int>(); static readonly double[] phases = new double[MatchState.Players]; static readonly float[] pcm = new float[8192]; static string level = "", failed = ""; const string Folder = "/outbreak";
+        static Game game; static Stage stage; static WebOnline online; static DeskPlayer desk; static GCHandle puffs; static readonly Dictionary<Panel, int> sent = new Dictionary<Panel, int>(); static readonly double[] phases = new double[MatchState.Players]; static readonly float[] pcm = new float[8192]; static string level = "", failed = ""; const string Folder = "/outbreak";
 
         static void Main() { }
 
@@ -73,7 +73,7 @@ namespace Outbreak.Web
         }
         static string Speakers() { var l = new List<string>(); for (int k = 0; k < MatchState.Players; k++) if (game.Speaker(k).Played > 0) l.Add(k + ":" + game.Speaker(k).Played + "/" + game.Speaker(k).Lost); return string.Join(" ", l); }
         /// <summary>For pictures: puts the player somewhere.</summary>
-        [JSExport] internal static void Stand(float x, float y, float z, float yaw) { game.body.Put(new Vec3(x, y, z), yaw); desk.yaw = 0; desk.pitch = 0; }
+        [JSExport] internal static void Stand(float x, float y, float z, float yaw) { game.body.Put(new Vec3(x, y, z), yaw); desk?.Straight(); }
 
         // ---- the career is written down by the browser
 
@@ -97,11 +97,11 @@ namespace Outbreak.Web
         static void F(float v) => o[n++] = v; static void F(Vec3 v) { o[n] = v.x; o[n + 1] = v.y; o[n + 2] = v.z; n += 3; } static void F(Vec4 v) { o[n] = v.x; o[n + 1] = v.y; o[n + 2] = v.z; o[n + 3] = v.w; n += 4; } static void F(Quat q) { o[n] = q.x; o[n + 1] = q.y; o[n + 2] = q.z; o[n + 3] = q.w; n += 4; } static void I(int v) => ((int*)o)[n++] = v;
         static void F(float[] a, int from, int count) { a.AsSpan(from, count).CopyTo(new Span<float>(o + n, count)); n += count; }
 
-        const int DtAt = 0, DeskAt = 1, HeadAt = 2, HandsAt = 9, KeysAt = 23, DeskKeys = 40, MailAt = 60, SpeechAt = 61, MicAt = 62, MicRate = 63, MicData = 64;
+        const int DtAt = 0, DeskAt = 1, HeadAt = 2, HandsAt = 9, KeysAt = 23, DeskKeys = 40, MailAt = 60, SpeechAt = 61, MicAt = 62, MicRate = 63, MicData = 64, DeskMore = 8300;
         static Vec3 V(int a) => new Vec3(i[a], i[a + 1], i[a + 2]); static Quat Q(int a) => new Quat(i[a], i[a + 1], i[a + 2], i[a + 3]).Safe(); static bool B(int a) => i[a] > 0.5f;
-        static RigInput Rig(float dt)
+        static RigInput Rig(ref float dt)
         {
-            if (B(DeskAt)) { int k = DeskKeys; return desk.Step(new DeskInput { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), leftHand = B(k + 6), rightHand = B(k + 7), trigger = B(k + 8), low = B(k + 9), high = B(k + 10), menu = B(k + 11), stick = B(k + 12) }, dt); }
+            game.desk = B(DeskAt) ? desk ??= new DeskPlayer(game) : null; if (game.desk != null) { int k = DeskKeys; return desk.Slowly(new DeskKeys { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), use = B(k + 6), fire = B(k + 7), second = B(k + 8), swap = B(k + 9), power = B(k + 10), stow = B(k + 11), hurl = B(k + 12), drop = B(k + 13), band = B(k + 14), menu = B(k + 15), talk = B(k + 16), help = B(k + 17), run = B(k + 18), slot = (int)i[DeskMore], free = B(DeskMore + 1), x = i[DeskMore + 2], y = i[DeskMore + 3], aspect = i[DeskMore + 4] }, ref dt); }
             var r = new RigInput(); r.body.head = V(HeadAt); r.body.headRot = Q(HeadAt + 3); int h = HandsAt, b = KeysAt; r.body.left = V(h); r.body.leftRot = RigInput.Around(Q(h + 3), 0); r.body.right = V(h + 7); r.body.rightRot = RigInput.Around(Q(h + 10), 1);
             r.body.leftGrip = B(b); r.leftTrigger = B(b + 1); r.leftLow = B(b + 2); r.leftHigh = B(b + 3); r.leftStick = B(b + 4); r.leftX = i[b + 5]; r.leftY = i[b + 6]; r.body.rightGrip = B(b + 7); r.rightTrigger = B(b + 8); r.rightLow = B(b + 9); r.rightHigh = B(b + 10); r.rightStick = B(b + 11); r.rightX = i[b + 12]; r.rightY = i[b + 13]; r.menu = B(b + 14); return r;
         }
@@ -114,14 +114,14 @@ namespace Outbreak.Web
         {
             float dt = i[DtAt]; byte* m = mailIn, end = mailIn + (int)i[MailAt]; while (m < end) { int* h = (int*)m; online.Deliver(h[0], h[1], m + 12, h[2]); m += 12 + (h[2] + 3 & ~3); }
             int mic = Math.Min((int)i[MicAt], pcm.Length); game.hasMicrophone = i[MicRate] > 0; if (mic > 0) { new Span<float>(i + MicData, mic).CopyTo(pcm); game.Microphone(pcm, mic, (int)i[MicRate]); }
-            try { game.Update(dt, Rig(dt)); } catch (Exception e) { failed = e.ToString(); }
+            try { float last = dt; RigInput rig = Rig(ref last); game.Update(last, rig); } catch (Exception e) { failed = e.ToString(); }
             Write(dt); return Sent();
         }
 
         static void Write(float dt)
         {
             PlayerBody body = game.body; ArmLocomotion a = body.arms; Settings s = game.settings; n = 0; F(stage.time); F(stage.fog); F(stage.exposure); F(stage.fogColor); F(stage.Dark); F(stage.Vignette); int lamps = 0; for (int k = 0; k < Stage.Lamps; k++) if (stage.lampAt[k].w > 0) lamps++; F(lamps);
-            int at = 0; for (int k = 0; k < Stage.Lamps; k++) if (stage.lampAt[k].w > 0) { n = 9 + at * 4; F(stage.lampAt[k]); n = 33 + at * 3; F(stage.lampColor[k]); at++; } n = 51; F(a.rig); F(a.yaw); F(body.pose.head); F(body.pose.headRot); /* 62 */ F(game.sound.Echo); F(game.Under(body.pose.head) ? 1 : 0); F(s.quality); F(s.rate); F(s.dynamicResolution ? 1 : 0); F(s.microphone && !game.Alone ? 1 : 0); F(game.InMatch ? 1 : 0); F(online.Wants ? 1 : 0); F(Number(level)); /* 71 */
+            int at = 0; for (int k = 0; k < Stage.Lamps; k++) if (stage.lampAt[k].w > 0) { n = 9 + at * 4; F(stage.lampAt[k]); n = 33 + at * 3; F(stage.lampColor[k]); at++; } n = 51; F(a.rig); F(a.yaw); F(body.pose.head); F(body.pose.headRot); /* 62 */ F(game.sound.Echo); F(game.Under(body.pose.head) ? 1 : 0); F(s.quality); F(s.rate); F(s.dynamicResolution ? 1 : 0); F(s.microphone && !game.Alone ? 1 : 0); F(game.InMatch ? 1 : 0); F(online.Wants ? 1 : 0); F(Number(level)); /* 71 */ F(s.field); F(game.desk != null && game.desk.Cursor ? 1 : 0); F(game.screens.Paused ? 1 : 0); F(game.body.still ? 1 : 0);
             int table = 80, section = 0; n = 100; void Next() { ((int*)o)[table + section++] = n; }
             Next(); I(stage.power.Length); for (int k = 0; k < stage.power.Length; k++) { F(k < game.sight.seen.Length && game.sight.seen[k] ? 1 : 0); F(stage.power[k]); }
             Next(); I(stage.parts.Count); for (int k = 0; k < stage.parts.Count; k++) { Part p = stage.parts[k]; I(Number(p.mesh)); I(stage.partRoom[k]); F(p.at); F(p.turn); F(p.scale); F(p.lamp); F(stage.partLight, k * 18, 18); }

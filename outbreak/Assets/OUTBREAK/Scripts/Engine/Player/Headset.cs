@@ -49,9 +49,9 @@ namespace Outbreak
             black = dark; bool on = dark > 0.004f || vignette > 0.01f; if (veilBowl.activeSelf != on) veilBowl.SetActive(on); if (!on) return; veil.SetFloat(Dark, dark); veil.SetFloat(Edge, vignette > 0.01f ? Mathf.Cos(Mathf.Lerp(62, 26, vignette) * Mathf.Deg2Rad) : -2);
         }
 
-        public RigInput Read()
+        public RigInput Read(Game game, ref float dt)
         {
-            if (Flat) return desk.Read(Eye); if (!floor) { SubsystemManager.GetSubsystems(trackers); foreach (XRInputSubsystem s in trackers) if (s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor)) { floor = true; s.trackingOriginUpdated += _ => centred = true; } }
+            if (Flat) return desk.Read(Eye, game, ref dt); game.desk = null; if (!floor) { SubsystemManager.GetSubsystems(trackers); foreach (XRInputSubsystem s in trackers) if (s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor)) { floor = true; s.trackingOriginUpdated += _ => centred = true; } }
             var r = new RigInput(); r.body.head = headAt.ReadValue<Vector3>().G(); r.body.headRot = headTurn.ReadValue<Quaternion>().G().Safe(); if (r.body.head.SqrLength < 1e-6f) r.body.head = new Vec3(0, 1.6f, 0);
             for (int i = 0; i < 2; i++)
             {

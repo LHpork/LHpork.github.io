@@ -40,15 +40,29 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 
 ## Controls
 
-| In the headset | | Mouse and keyboard | |
-|---|---|---|---|
-| Push with open hands | move | W A S D, mouse | move, look |
-| Grip | hold, climb, pick up, pull up a friend | E or right button, Q | right hand, left hand |
-| Trigger | use what you hold, press screens | Left button | use, press screens |
-| A / X, B | first and second power, or change item | F, G | first and second power |
-| Y or menu | menu | Tab | menu |
-| A / X, or the wrist | alone: the ability you carry | R | the same |
-| Right stick | turn; press to talk | V | push to talk |
+| In the headset | |
+|---|---|
+| Push with open hands | move |
+| Grip | hold, climb, pick up, pull up a friend |
+| Trigger | use what you hold, press screens |
+| A / X, B | first and second power, or change item |
+| Y or menu | menu |
+| A / X, or the wrist | alone: the ability you carry |
+| Right stick | turn; press to talk |
+
+At a desk you look at a thing and press one key, and the hands do what is needed there. A line in the middle of the picture says what that would be.
+
+| Mouse and keyboard | |
+|---|---|
+| W A S D, mouse, Shift | walk, look, run |
+| E or right button | take, open, pull, press, put in; hold to turn wheels, to help somebody up |
+| Left button | use what you hold; strike; press screens |
+| Space, then W; C | jump and hold on to edges, ladders and pipes, climb; duck or let go |
+| G, X, Q | throw, put down, the other hand |
+| F, 1 to 9 | hang on the belt, take from it (alone) |
+| R; Tab; V | ability (alone); the band with orders and MAKE; push to talk |
+| Esc; H | pause and settings (speed of the mouse, field of view); all keys |
+| As a creature | left button strikes; right button, Q and R: hold and let go for the powers |
 
 ## Where things are
 

@@ -1,31 +1,35 @@
 using Outbreak.Simulation;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace Outbreak
 {
     /// <summary>
-    /// Without a headset: W A S D walks, the mouse looks. Left button = trigger of the right hand; right button or E reaches out and grips with the
-    /// right hand, Q with the left; Space jumps, Ctrl ducks, F and G are A and B, Tab is the menu, Esc lets the mouse go.
+    /// Without a headset: reads the keyboard and the mouse. What each key does is decided in DeskPlayer and listed in the game under H. As long as
+    /// something is open that is decided on with the mouse, the pointer is free.
     /// </summary>
     sealed class Desk
     {
-        readonly DeskRig rig = new DeskRig();
+        static bool Is(ButtonControl b) => b.isPressed; DeskPlayer player;
 
-        public RigInput Read(Camera eye)
+        public RigInput Read(Camera eye, Game game, ref float dt)
         {
-            var d = new DeskInput(); Keyboard k = Keyboard.current; Mouse m = Mouse.current; float dt = Mathf.Min(0.05f, Time.unscaledDeltaTime);
+            player ??= new DeskPlayer(game); game.desk = player; var d = new DeskKeys { aspect = eye.aspect }; Keyboard k = Keyboard.current; Mouse m = Mouse.current; eye.fieldOfView = game.settings.field; bool mine = Cursor.lockState == CursorLockMode.Locked;
             if (k != null)
             {
-                d.ahead = (k.wKey.isPressed ? 1 : 0) - (k.sKey.isPressed ? 1 : 0); d.side = (k.dKey.isPressed ? 1 : 0) - (k.aKey.isPressed ? 1 : 0); d.jump = k.spaceKey.isPressed; d.duck = k.leftCtrlKey.isPressed; d.leftHand = k.qKey.isPressed; d.rightHand = k.eKey.isPressed;
-                d.low = k.fKey.isPressed; d.high = k.gKey.isPressed; d.menu = k.tabKey.isPressed; d.stick = k.vKey.isPressed || k.rKey.isPressed; if (k.escapeKey.wasPressedThisFrame) Cursor.lockState = CursorLockMode.None;
+                d.ahead = (Is(k.wKey) || Is(k.upArrowKey) ? 1 : 0) - (Is(k.sKey) || Is(k.downArrowKey) ? 1 : 0); d.side = (Is(k.dKey) || Is(k.rightArrowKey) ? 1 : 0) - (Is(k.aKey) || Is(k.leftArrowKey) ? 1 : 0); d.run = Is(k.shiftKey); d.jump = Is(k.spaceKey); d.duck = Is(k.cKey) || Is(k.leftCtrlKey);
+                d.use = Is(k.eKey); d.swap = Is(k.qKey); d.power = Is(k.rKey); d.stow = Is(k.fKey); d.hurl = Is(k.gKey); d.drop = Is(k.xKey); d.band = Is(k.tabKey); d.menu = Is(k.escapeKey); d.talk = Is(k.vKey); d.help = Is(k.hKey);
+                for (int i = 0; i < 9; i++) if (k[Key.Digit1 + i].isPressed) d.slot = i + 1;
             }
             if (m != null)
             {
-                if (m.leftButton.wasPressedThisFrame && Cursor.lockState != CursorLockMode.Locked) Cursor.lockState = CursorLockMode.Locked;
-                else if (Cursor.lockState == CursorLockMode.Locked) { Vector2 v = m.delta.ReadValue() * 0.0022f; d.lookX = v.x; d.lookY = -v.y; d.trigger = m.leftButton.isPressed; d.rightHand |= m.rightButton.isPressed; }
+                Vector2 at = m.position.ReadValue(); d.free = !mine; d.x = Mathf.Clamp(at.x / Mathf.Max(1, Screen.width) * 2 - 1, -1, 1); d.y = Mathf.Clamp(at.y / Mathf.Max(1, Screen.height) * 2 - 1, -1, 1);
+                if (mine) { Vector2 v = m.delta.ReadValue() * 0.0022f; d.lookX = v.x; d.lookY = -v.y; } if (mine || player.Cursor) { d.fire = m.leftButton.isPressed; d.second = m.rightButton.isPressed; }
+                if (player.Cursor) Cursor.lockState = CursorLockMode.None; else if (!mine && (freed || m.leftButton.wasPressedThisFrame)) Cursor.lockState = CursorLockMode.Locked;
             }
-            return rig.Step(d, dt);
+            freed = player.Cursor; return player.Slowly(d, ref dt);
         }
+        bool freed;
     }
 }
