@@ -100,7 +100,7 @@ namespace Outbreak.Simulation
             GameMode.Hunt => new MatchRules { mode = m, length = 360, tasks = 0, alphas = 2 },
             GameMode.Blackout => new MatchRules { mode = m, length = 540, tasks = 2 },
             GameMode.Training => new MatchRules { mode = m, level = "training", length = 3600, tasks = 0, alphas = 0, events = false, fillWithBots = false },
-            GameMode.Story or GameMode.Expedition or GameMode.LastStand => new MatchRules { mode = m, length = 600, tasks = 0, alphas = 0, events = false, fillWithBots = false, rescues = true },
+            GameMode.Story or GameMode.Expedition or GameMode.LastStand or GameMode.Refuge => new MatchRules { mode = m, length = 600, tasks = 0, alphas = 0, events = false, fillWithBots = false, rescues = true },
             _ => new MatchRules(),
         };
 
@@ -113,7 +113,7 @@ namespace Outbreak.Simulation
         /// <summary>Whatever a lobby sends, a match must be able to run on it.</summary>
         public void Clean()
         {
-            bool alone = mode >= GameMode.Training; if (mode > GameMode.LastStand) mode = GameMode.Outbreak; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone) tasks = 1;
+            bool alone = mode >= GameMode.Training; if (mode > GameMode.Refuge) mode = GameMode.Outbreak; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone) tasks = 1;
             alphas = Mathx.Clamp(alphas, alone ? 0 : 1, 3); rounds = Mathx.Clamp(rounds, 1, 5); infectionSpeed = Mathx.Clamp(infectionSpeed, 0.25f, 3); botSkill = Mathx.Clamp(botSkill, 0, 2); fill = Mathx.Clamp(fill, 2, MatchState.Players); if ((creatures & 0b11110) == 0) creatures = 0b11110;
         }
     }

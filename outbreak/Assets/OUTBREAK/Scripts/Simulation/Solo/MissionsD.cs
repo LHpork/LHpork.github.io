@@ -5,12 +5,19 @@ namespace Outbreak.Simulation
     /// <summary>8 NO ONE LEFT and 9 CONTAINMENT ZERO.</summary>
     public sealed partial class Story
     {
+
         // ---- the people of Site 09
 
         static Cosmetics.Outfit Dress(int suit, int trim, int glow, int pattern, int eyes, int head, int back, int gloves, int number) => new Cosmetics.Outfit { suit = (byte)suit, trim = (byte)trim, glow = (byte)glow, pattern = (byte)pattern, eyes = (byte)eyes, head = (byte)head, back = (byte)back, gloves = (byte)gloves, number = (ushort)number };
-        Companion Person(string name, Cosmetics.Outfit o, string spot, bool here = true) { Spot s = SpotOf(spot); Companion c = Meet(name, o.Look, o.LookHead, o.LookBack, s.position, s.yaw); c?.Stay(); return c; }
+        Companion Person(string name, Cosmetics.Outfit o, string spot, bool here = true) { Spot s = SpotOf(spot); Companion c = Meet(name, o.Look, o.LookHead, o.LookBack, s.position, s.yaw); c?.Stay(); Ensoul(c, book.Person(IdOf_(name))); return c; }
+        static ushort IdOf_(string name) => name switch { "MARA" => Chronicle.Mara, "DR. OKAFOR" => Chronicle.Ines, "TOMAS" => Chronicle.Tomas, "ANNA" => Chronicle.Anna, _ => Chronicle.Voss };
+        static readonly Cosmetics.Outfit mara_ = Dress(10, 2, 2, 1, 2, 1, 5, 1, 117), ines_ = Dress(4, 1, 1, 0, 1, 0, 2, 0, 31), tomas_ = Dress(6, 3, 1, 5, 0, 5, 4, 4, 204), anna_ = Dress(11, 5, 5, 0, 0, 4, 0, 0, 205);
+        /// <summary>What somebody looks like, wherever one meets them.</summary>
+        public static (uint look, ushort head, ushort back) LookOf(Soul s) { if (s.id > Chronicle.Anna) return (s.look, s.head, s.back); Cosmetics.Outfit o = s.id switch { Chronicle.Mara => mara_, Chronicle.Ines => ines_, Chronicle.Tomas => tomas_, _ => anna_ }; return (o.Look, o.LookHead, o.LookBack); }
         /// <summary>Mara Lindqvist, Security.</summary>
-        Companion Mara(string spot) { Companion c = Person("MARA", Dress(10, 2, 2, 1, 2, 1, 5, 1, 117), spot); if (c != null) c.ducked = down => { if (Vec3.Distance(c.Body.pose.head, me.pose.head) < 12) Say(down ? "m_hide" : "m_clear", () => c.Body.pose.head); }; return c; }
+        Companion Mara(string spot) { Companion c = Person("MARA", mara_, spot); if (c != null) c.ducked = down => { if (Vec3.Distance(c.Body.pose.head, me.pose.head) < 12) Say(down ? "m_hide" : "m_clear", () => c.Body.pose.head); }; return c; }
+        /// <summary>What becomes of somebody. Whoever stays behind is missed by those who knew that they were there.</summary>
+        void Fates(Soul s, bool safe) { s.fate = safe ? Fate.Refuge : Fate.Lost; s.seen = book.Now; if (safe) s.mind.Believe(Known.IsAt, You, Here, 0.6f, book.Now); }
         void Settle(Decision d, bool yes) => save.Decide(d, yes);
         Func<Vec3> Mouth(Companion c) => () => c.Body.pose.head;
 
@@ -23,12 +30,12 @@ namespace Outbreak.Simulation
             extra.Add(Dev("q_lever")); extra.Add(Dev("q_jack")); extra.Add(Dev("q_radio"));
 
             // whoever is here, and may be found or not
-            mara = Mara("mara"); ines = Person("DR. OKAFOR", Dress(4, 1, 1, 0, 1, 0, 2, 0, 31), "ines"); ines.careful = false; ines.Body.life = Life.Downed; ines.Body.timer = 99999; Companion tomas = Person("TOMAS", Dress(6, 3, 1, 5, 0, 5, 4, 4, 204), "tomas"), other = Person("ANNA", Dress(11, 5, 5, 0, 0, 4, 0, 0, 205), "child"); tomas.careful = other.careful = false;
-            void MaraOut(bool now) { flags |= 1; Open("q_post", now); Finish("q_lever"); if (now) { mara.Follow(); return; } After(1.4f, () => { Say("m_free", Mouth(mara)); mara.Follow(); }); }
-            void InesOut(bool now) { flags |= 2; Finish("q_jack"); ines.Body.life = Life.Active; ines.Body.health = 100; if (now) { m.Warp(ines.Body, SpotAt("ines_home"), 0); ines.Stay(); return; } Say("i_thanks", Mouth(ines), 0.6f); if (save.Found(Outbreak.Simulation.Find.In(2)[5].id)) Say("i_truth", Mouth(ines), 0.5f); News("Dr. Okafor is free. She knows a place to hide", "people"); save.xp += 150; save.Count(SoloStat.Rescues); After(8, () => ines.Go(SpotAt("ines_home"), 2)); }
+            mara = Mara("mara"); ines = Person("DR. OKAFOR", ines_, "ines"); ines.careful = false; ines.Body.life = Life.Downed; ines.Body.timer = 99999; Companion tomas = Person("TOMAS", tomas_, "tomas"), other = Person("ANNA", anna_, "child"); tomas.careful = other.careful = false;
+            void MaraOut(bool now) { flags |= 1; Mark_(mara.soul, Deed.Freed, 95, 80, 0.3f, 0.5f); Open("q_post", now); Finish("q_lever"); if (now) { mara.Follow(); return; } After(1.4f, () => { Say("m_free", Mouth(mara)); mara.Follow(); }); }
+            void InesOut(bool now) { flags |= 2; Mark_(ines.soul, Deed.Rescued, 95, 80, 0.3f, 0.6f); Finish("q_jack"); ines.Body.life = Life.Active; ines.Body.health = 100; if (now) { m.Warp(ines.Body, SpotAt("ines_home"), 0); ines.Stay(); return; } Say("i_thanks", Mouth(ines), 0.6f); if (save.Found(Outbreak.Simulation.Find.In(2)[5].id)) Say("i_truth", Mouth(ines), 0.5f); News("Dr. Okafor is free. She knows a place to hide", "people"); save.xp += 150; save.Count(SoloStat.Rescues); After(8, () => ines.Go(SpotAt("ines_home"), 2)); }
             if (Free()) MaraOut(true); else { When(() => Near(SpotAt("post_out"), 6) && !Free(), () => { Say("m_door", () => At("q_post")); Sound("pound", At("q_post"), 0.8f, 26); }); When(() => Done("q_lever"), () => { save.xp += 150; save.Count(SoloStat.Rescues); MaraOut(false); }); }
             if ((flags & 2) != 0) InesOut(true); else { When(() => Near(ines.Body.pose.head, 13) && me.pose.head.x < -8, () => Say("i_help", Mouth(ines))); When(() => Done("q_jack"), () => InesOut(false)); }
-            if ((flags & 4) != 0) Finish("q_radio"); else When(() => Done("q_radio"), () => { flags |= 4; Finish("q_radio"); Say("t_radio", () => At("q_radio")); Say("t_stay", () => At("q_radio"), 0.8f); save.xp += 60; });
+            if ((flags & 4) != 0) Finish("q_radio"); else When(() => Done("q_radio"), () => { flags |= 4; Finish("q_radio"); Say("t_radio", () => At("q_radio")); Say("t_stay", () => At("q_radio"), 0.8f); foreach (Companion c in new[] { tomas, other }) Mark_(c.soul, Deed.Promised, 90, 40, 0.1f); save.xp += 60; });
             When(() => Free() && In("CANTEEN") && Near(mara.Body.pose.head, 9), () => Say("m_canteen", Mouth(mara), 1)); When(() => Free() && director.Escapes > 0 && director.Dread <= Dread.Unease && Near(mara.Body.pose.head, 9), () => Say("m_look", Mouth(mara), 0.5f)); Sound("pa_chime", new Vec3(0, 3, 14), 0.4f, 30);
 
             B("Somebody is knocking, on the left.", "The lever beside the security post opens it. Or walk on, to the canteen.").Use("q_lever").At(() => SpotAt("canteen")).Begin(() => { director.pressure = 0.3f; Say("a_buses", () => new Vec3(0, 3.4f, 20), 7); }).Until(() => Free() && Since0 > 8 || In("CANTEEN") || me.pose.head.z > 24);
@@ -43,7 +50,7 @@ namespace Outbreak.Simulation
             B("Go!", "Through the gate, and shut it behind you: the lever on the right.").Use("q_shut").At(() => SpotAt("in")).Begin(() => { director.relentless = true; director.pressure = 1.5f; Bring(Creature.Brute, 0, "SQUARE", "STREET", "SITE"); After(1, () => { foreach (HunterBrain h in Hunters) h.Set(me); }); if (Free()) mara.Go(SpotAt("in_mara"), 4.2f, () => mara.Stay()); }).Until(() =>
             {
                 if (Done("q_shut") && Now("q_gate").goal != 0 && Value("q_gate") > 0.02f) { DeviceNow n = Now("q_gate"); n.goal = 0; n.rate = 1.4f; } return In("GATE") && Done("q_shut") && Value("q_gate") < 0.03f;
-            }).Then(() => { Shut("q_gate", true, true); Settle(Decision.SavedOfficer, Free()); Settle(Decision.SavedResearcher, (flags & 2) != 0); Settle(Decision.AnsweredRadio, (flags & 4) != 0); Settle(Decision.ReadTheTruth, (flags & 2) != 0 && save.Found(Outbreak.Simulation.Find.In(2)[5].id)); });
+            }).Then(() => { Shut("q_gate", true, true); Fates(mara.soul, Free()); Fates(ines.soul, (flags & 2) != 0); Fates(tomas.soul, true); Fates(other.soul, true); Settle(Decision.SavedOfficer, Free()); Settle(Decision.SavedResearcher, (flags & 2) != 0); Settle(Decision.AnsweredRadio, (flags & 4) != 0); Settle(Decision.ReadTheTruth, (flags & 2) != 0 && save.Found(Outbreak.Simulation.Find.In(2)[5].id)); });
             B("").Begin(() => { beats[At].quiet = true; director.Dismiss(true); if (Free()) mara.Follow(); Sound("pound", At("q_gate"), 1, 40); Sound("pound", At("q_gate"), 1, 40, 0.9f, 1.3f); }).Until(() => Since0 > 4);
         }
         void Radio(float dt) { if (Near(At("q_radio"), 2.4f)) Touch("q_radio", 2, dt); }

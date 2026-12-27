@@ -1,4 +1,4 @@
-"""The voices of the campaign: takes spoken with ElevenLabs (story.opus, story.txt; see ASSETS.md), cut into lines and put where they are heard from:
+"""The voices of the campaign: takes spoken with ElevenLabs (story.opus and people.opus, with a .txt each that says where every take begins; see ASSETS.md), cut into lines and put where they are heard from:
 the loudspeaker, the radio, an old tape, or the room itself."""
 import os, re, subprocess
 import numpy as np
@@ -12,7 +12,13 @@ TAKES = dict(
     voss3='r v_confess v_core', voss4='r v_look v_coolant v_warm v_top v_burn m_alone', voss5='t 12 51',
     mara1='r m_first m_name m_dish m_come m_bloom | c m_door m_free m_look m_hide m_clear m_canteen m_voss',
     mara2='c m_cells m_palms m_now m_warden m_run m_lift m_wait | r m_burn m_lock m_lock2 m_after',
-    wren='p w_hello w_way w_open w_nine | t 30', ines='c i_help i_thanks i_truth | t 35', tomas='r t_radio t_stay', men='t 7 18 24', origin='o o_nine o_cold o_hand o_together o_all')
+    wren='p w_hello w_way w_open w_nine | t 30', ines='c i_help i_thanks i_truth | t 35', tomas='r t_radio t_stay', men='t 7 18 24', origin='o o_nine o_cold o_hand o_together o_all',
+    mara3='c m_back m_kept m_long m_gone m_late m_wreck m_away m_killed m_locker m_loud m_same m_years',
+    mara4='c m_above m_dark m_getup m_never m_over m_thanks m_yes m_notyet m_nodeal m_fine m_friend',
+    mara5='c m_tip m_tip2 m_hold m_promise x_worked x_and x_scratch x_allright x_radio x_address x_fold',
+    ines2='c i_back i_nobody i_hear i_look i_study i_same i_still i_thank i_yes i_no', ines3='c i_fine i_tip i_tip2 i_promise x_with x_nohelp x_hand x_word x_big',
+    tomas2='c t_back t_kept t_late t_feed t_hear t_fine t_friend t_no', tomas3='c t_thank t_tip t_promise x_enough x_wrong x_said x_company x_blanket',
+    anna='c n_back n_kept n_drawn n_hear n_fine n_no n_thank n_tip n_promise x_left x_yesterday x_coming x_people x_drew x_also', voss6='r v_camera v_killed')
 def words():
     """What each line says: a long line has to come out longer than a short one."""
     said = {'vo_' + k: s for k, s in re.findall(r'\["(\w+)"\] = \(\w+, "([^"]*)"\)', open(os.path.join(SOLO, 'Script.cs'), encoding='utf-8').read())}
@@ -49,8 +55,9 @@ def organism(x):
     """Many throats saying the same thing, not quite together."""
     pad = lambda y, at: np.concatenate([np.zeros(round(at * R)), y, np.zeros(round(.8 * R))]); parts = [pad(shift(x, .84), 0), pad(shift(x, .62), .02) * .8, pad(shift(x, 1.12), .05) * .4, pad(shift(x, .42), 0) * .55]; n = max(map(len, parts)); y = sum(np.pad(p, (0, n - len(p))) for p in parts); return reverb(filt(y, 60, 7000), .45, 2.4, 2600, tail=False).mean(1)
 HEARD = dict(p=horn, r=radio, t=tape, c=lambda x: filt(x, 80, 14000), o=organism)
-def run(put):
-    said = words(); x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, 'story.opus'), '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, '<f4').astype('f8')
-    for q in open(os.path.join(HERE, 'story.txt')).read().split():
+def run(put, tapes='story'):
+    said = words(); x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, tapes + '.opus'), '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, '<f4').astype('f8')
+    for q in open(os.path.join(HERE, tapes + '.txt')).read().split():
         take, a, l = q.split(':'); names = order(take); parts, fit = cut(x[int(a):int(a) + int(l)], [said[n] for _, n in names]); print(take, ' '.join(f'{n[3:]}={len(y) / R:.1f}s/{f:.2f}' for (_, n), y, f in zip(names, parts, fit)))
         for (how, n), y in zip(names, parts): put(n, level(edges(HEARD[how](y), .004, .06), -2, -17 if how != 'o' else -15), 'speech')
+def people(put): run(put, 'people')

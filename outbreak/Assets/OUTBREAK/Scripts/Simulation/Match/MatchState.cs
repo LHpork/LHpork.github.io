@@ -9,7 +9,7 @@ namespace Outbreak.Simulation
     /// <summary>The Warden and the Origin are met only when one plays alone.</summary>
     public enum Creature : byte { None, Stalker, Howler, Brute, Spore, Warden, Origin }
     /// <summary>From Story on: for one player, with nobody else and without a network.</summary>
-    public enum GameMode : byte { Outbreak, Hunt, Blackout, Training, Story, Expedition, LastStand }
+    public enum GameMode : byte { Outbreak, Hunt, Blackout, Training, Story, Expedition, LastStand, Refuge }
     /// <summary>What a creature is in the middle of. Everybody sees it: it is the warning before the blow.</summary>
     public enum Act : byte { None, Coil, Pounce, Inhale, Scream, Pulse, RaiseFists, Slam, Brace, Charge, Exhale, Grow, Stunned, Feeding, Jam }
 

@@ -170,6 +170,8 @@ namespace Outbreak.Simulation
         }
         public void Go(Contract c) { alone.contract = c; Descend(new SoloPlan { mode = GameMode.Expedition, contract = c, level = c.Where.level, difficulty = (Difficulty)c.difficulty, seed = c.seed + c.depth }); }
         public void Go(int arena, Difficulty d) => Descend(new SoloPlan { mode = GameMode.LastStand, arena = arena, level = Arena.All[arena].level, difficulty = d });
+        /// <summary>To the people who wait in the laundry.</summary>
+        public void Visit() { if (!Refuge.Lives(alone)) return; Descend(new SoloPlan { mode = GameMode.Refuge, level = "quarters", difficulty = (Difficulty)alone.difficulty }); }
         /// <summary>Comes up with what has been found.</summary>
         public void Extract() { Contract c = alone.contract; if (c == null || c.finished == 0) return; c.Bank(alone, 1); alone.Count(SoloStat.Extractions); alone.contract = null; Kept(0); }
         /// <summary>The same thing once more: a mission from the last place that was written down, an arena from the first wave.</summary>

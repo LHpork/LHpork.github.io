@@ -6,7 +6,7 @@ namespace Outbreak.Simulation
     /// <summary>Everything that is said aloud in the campaign: who says it, and the words. The recordings are called vo_ and the name of the line.</summary>
     public static class Script
     {
-        public const string Voss = "DR. VOSS", Mara = "MARA", Admin = "THE ADMINISTRATOR", Wren = "WREN", Ines = "DR. OKAFOR", Tomas = "TOMAS", Origin = "NINE";
+        public const string Voss = "DR. VOSS", Mara = "MARA", Admin = "THE ADMINISTRATOR", Wren = "WREN", Ines = "DR. OKAFOR", Tomas = "TOMAS", Anna = "ANNA", Origin = "NINE";
         static readonly Dictionary<string, (string who, string text)> lines = new Dictionary<string, (string, string)>
         {
             // 1 WAKE UP

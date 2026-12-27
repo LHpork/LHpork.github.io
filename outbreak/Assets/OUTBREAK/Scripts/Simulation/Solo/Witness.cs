@@ -41,6 +41,6 @@ namespace Outbreak.Simulation
         }
         partial void People(in GameEvent e);
         /// <summary>The run is over, one way or the other: everybody takes with them what they know.</summary>
-        protected void Disperse() { foreach (Actor a in m.Actors) if (a.used && souls[a.index] != null && souls[a.index].Beast) Part_(a); }
+        protected void Disperse() { foreach (Actor a in m.Actors) if (a.used && souls[a.index] != null) { if (souls[a.index].Beast) Part_(a); else { souls[a.index].seen = book.Now; souls[a.index].mind.Settle(book.Now); } } }
     }
 }

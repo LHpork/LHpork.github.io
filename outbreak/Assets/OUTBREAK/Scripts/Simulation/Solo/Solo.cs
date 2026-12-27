@@ -15,7 +15,7 @@ namespace Outbreak.Simulation
         public GameMode mode = GameMode.Story; public string level = "ward"; public int mission; public Difficulty difficulty = Difficulty.Normal; public SoloSave save = new SoloSave(); public Checkpoint from; public Contract contract; public int arena; public uint seed = 1;
         /// <summary>Leaves the career alone: for tests.</summary>
         public bool plus;
-        public Solo Attach(Match m) { Solo s = mode == GameMode.Expedition ? new Expedition(m, this) : mode == GameMode.LastStand ? (Solo)new LastStand(m, this) : new Story(m, this); m.solo = s; return s; }
+        public Solo Attach(Match m) { Solo s = mode == GameMode.Expedition ? new Expedition(m, this) : mode == GameMode.Refuge ? new Refuge(m, this) : mode == GameMode.LastStand ? (Solo)new LastStand(m, this) : new Story(m, this); m.solo = s; return s; }
     }
 
     /// <summary>
@@ -49,7 +49,7 @@ namespace Outbreak.Simulation
         public void Saw(in GameEvent e) => inbox.Add(e);
         public void Step(float dt)
         {
-            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; book.clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); Large(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
+            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; book.clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); if (people.Count > 0) Notice_(dt); Large(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
         }
         protected abstract void Run(float dt); protected virtual void Ticks() { }
         protected virtual void Over(float dt) { }
@@ -62,7 +62,7 @@ namespace Outbreak.Simulation
                 case EventKind.ItemUsed: case EventKind.Injected: case EventKind.Bandaged: if (e.actor == me.index) { Used++; save.Count(SoloStat.Used); } break;
                 case EventKind.Wounded: if (e.actor >= 0 && e.target == me.index) Brain(m.Actors[e.actor])?.Suffered((Harm)(e.extra >> 4), e.value); break;
                 case EventKind.Stunned: if (e.actor >= 0 && m.Actors[e.actor].Infected) { save.stunned[Beast.Index(m.Actors[e.actor])]++; save.Count(SoloStat.Stunned); Learn(m.Actors[e.actor], Insight.Weakness); director.Beaten(m.Actors[e.actor]); if (e.target == me.index) Brain(m.Actors[e.actor])?.WasStunned(); } break;
-                case EventKind.Died: if (e.actor >= 0) { Actor d = m.Actors[e.actor]; Slain(d, e.target); if (d.Kin == Variant.Spawn) { save.xp += 5; break; } save.Count(SoloStat.Killed); save.xp += 40 + (int)m.balance.Of(d).tough / 4; Learn(d, Insight.Biology); director.Killed(d); } break;
+                case EventKind.Died: if (e.actor >= 0) { Actor d = m.Actors[e.actor]; Slain(d, e.target); if (d.Kin == Variant.Spawn) { save.xp += 5; break; } save.Count(SoloStat.Killed); if (e.target == me.index && ++slain == 2) Watched("v_killed", 6); save.xp += 40 + (int)m.balance.Of(d).tough / 4; Learn(d, Insight.Biology); director.Killed(d); } break;
                 case EventKind.Interrupted: if (e.actor >= 0) Learn(m.Actors[e.actor], Insight.Weakness); break;
                 case EventKind.PounceGo: case EventKind.Scream: case EventKind.Slam: case EventKind.ChargeGo: case EventKind.SporeBurst: if (e.actor >= 0 && m.Actors[e.actor].Infected && Vec3.Distance(m.Actors[e.actor].pose.head, me.pose.head) < 14) Learn(m.Actors[e.actor], Insight.Strength); break;
             }
@@ -114,7 +114,7 @@ namespace Outbreak.Simulation
         /// <summary>What is locked in the story stays locked, whoever leans on it.</summary>
         public bool Firm(int device) => S.devices[device].Has(DeviceFlags.Locked) && !weak.Contains(device); protected readonly HashSet<int> weak = new HashSet<int>();
         /// <summary>The player was hunted and got away.</summary>
-        public virtual void Escaped(float near) { save.Count(SoloStat.Escapes); foreach (HunterBrain h in Hunters) if (!h.passive) { save.escaped[Beast.Index(h.Body)]++; break; } save.xp += 25; }
+        public virtual void Escaped(float near) { GotAway(); save.Count(SoloStat.Escapes); foreach (HunterBrain h in Hunters) if (!h.passive) { save.escaped[Beast.Index(h.Body)]++; break; } save.xp += 25; }
         /// <summary>The serum has been taken.</summary>
         public virtual void Cured() { } public virtual void Pulled(string name) { } public virtual void Pressed(string name) { } /// <summary>Whether the lights may fail for a moment.</summary>
         public bool mayBlink = true;
@@ -209,7 +209,7 @@ namespace Outbreak.Simulation
         {
             if ((beastIn -= dt) > 0) return; beastIn = 0.25f; foreach (Actor a in m.Actors)
             {
-                if (!a.Up || !a.Infected) continue; int k = Beast.Index(a); float d = Vec3.Distance(a.pose.head, me.pose.head); if (d < 22 && Sees(a.pose.head)) { if (counted.Add(a.index)) { save.met[k]++; } Learn(a, Insight.Appearance); watched[k] += 0.25f * (1 + save.Rank(Skill.Researcher)); if (watched[k] > 14) Learn(a, Insight.Behaviour); if (k < SoloSave.Kinds && a.look != 0 && (save.variants & 1 << k) == 0) { save.variants |= (ushort)(1 << k); save.xp += 150; News("A rare " + Beast.Of(a.creature).name + ". Something in the issue room is yours.", "star"); } }
+                if (!a.Up || !a.Infected) continue; int k = Beast.Index(a); float d = Vec3.Distance(a.pose.head, me.pose.head); if (d < 22 && Sees(a.pose.head)) { if (counted.Add(a.index)) { save.met[k]++; Known_(a); } Learn(a, Insight.Appearance); watched[k] += 0.25f * (1 + save.Rank(Skill.Researcher)); if (watched[k] > 14) Learn(a, Insight.Behaviour); if (k < SoloSave.Kinds && a.look != 0 && (save.variants & 1 << k) == 0) { save.variants |= (ushort)(1 << k); save.xp += 150; News("A rare " + Beast.Of(a.creature).name + ". Something in the issue room is yours.", "star"); } }
             }
         }
 
@@ -295,7 +295,7 @@ namespace Outbreak.Simulation
             int slot = -1; for (int i = 1; i < MatchState.Players; i++) if (!m.Actors[i].used) { slot = i; break; } if (slot < 0) return null; Actor a = m.Join(slot, name, true, look, head, back); a.team = Team.Survivor; a.life = Life.Active; a.creature = Creature.None; a.health = 100; a.infection = 0; a.downs = 0; m.Warp(a, at, yaw); var c = new Companion(m, a, this); m.brains[slot] = c; c.Placed(at, yaw); people.Add(c); return c;
         }
         public Companion Person(string name) => people.Find(p => p.Body.name == name && p.Body.used);
-        public void Part(Companion c) { if (c == null) return; people.Remove(c); c.Body.used = false; c.Body.life = Life.Out; m.brains[c.Body.index] = null; }
+        public void Part(Companion c) { if (c == null) return; people.Remove(c); if (c.soul != null) c.soul.seen = book.Now; souls[c.Body.index] = null; c.Body.used = false; c.Body.life = Life.Out; m.brains[c.Body.index] = null; }
     }
 
     public sealed partial class Match
