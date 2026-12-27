@@ -10,14 +10,14 @@ namespace Outbreak
     /// </summary>
     public sealed class VoiceIn : IDisposable
     {
-        const int Rate = 16000; readonly Game game; AudioClip tape; int read; float[] piece = new float[1600]; bool asked, paused; float retry;
+        const int Rate = 16000; readonly Game game; AudioClip tape; int read; readonly float[] piece = new float[Rate / 50]; bool asked, paused; float retry;
         public VoiceIn(Game g) { game = g; }
 
         public void Update()
         {
             bool want = game.settings.microphone && !game.Alone && !paused; if (want && !Allowed()) want = false; if (!want) { Close(); game.hasMicrophone = false; return; }
             if (tape == null) { if ((retry -= Time.unscaledDeltaTime) > 0) return; retry = 3; if (Microphone.devices.Length == 0) { game.hasMicrophone = false; return; } tape = Microphone.Start(null, true, 1, Rate); read = 0; if (tape == null) return; }
-            game.hasMicrophone = true; int at = Microphone.GetPosition(null), n = (at - read + tape.samples) % tape.samples; if (n < Rate / 100) return; if (piece.Length < n) piece = new float[n]; else if (piece.Length != n) piece = new float[n]; tape.GetData(piece, read); read = at; game.Microphone(piece, n, tape.frequency);
+            game.hasMicrophone = true; int at = Microphone.GetPosition(null); while ((at - read + tape.samples) % tape.samples >= piece.Length) { tape.GetData(piece, read); read = (read + piece.Length) % tape.samples; game.Microphone(piece, piece.Length, tape.frequency); }
         }
 
         /// <summary>The system asks the player, once, and only when there is somebody to talk to.</summary>

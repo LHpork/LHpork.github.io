@@ -6,19 +6,21 @@
 #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
 
 TEXTURE2D_ARRAY(_ObAlbedo); SAMPLER(sampler_ObAlbedo); TEXTURE2D_ARRAY(_ObSurface); SAMPLER(sampler_ObSurface); TEXTURE2D_ARRAY(_ObLight); SAMPLER(sampler_ObLight);
-TEXTURE2D_ARRAY(_ObReflectMains); SAMPLER(sampler_ObReflectMains); TEXTURE2D_ARRAY(_ObReflectEmergency); TEXTURE2D(_ObDecals); SAMPLER(sampler_ObDecals);
+TEXTURE2D(_ObReflectMains); SAMPLER(sampler_ObReflectMains); TEXTURE2D(_ObReflectEmergency); TEXTURE2D(_ObDecals); SAMPLER(sampler_ObDecals);
 float _ObTime, _ObFog, _ObExposure, _ObPages; int _ObLamps; float4 _ObFogColor, _ObLampAt[6], _ObLampColor[6];
 
 static const half METAL[16] = { 0, 0, 0, 1, .3, .85, .85, 0, 0, 0, 0, 0, 0, 0, 0, .2 };
 half Lum(half3 c) { return dot(c, half3(.2126, .7152, .0722)); }
 float2 Octa(float3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); float2 p = d.xz; if (d.y < 0) p = (1 - abs(p.yx)) * float2(p.x >= 0 ? 1 : -1, p.y >= 0 ? 1 : -1); return p * (126.0 / 128.0) * .5 + .5; }
 
-// What a room looks like from its middle, in four degrees of blur: a sheet for the mains and one for the emergency lamps.
+// What a room looks like from its middle, in four degrees of blur: a sheet of 16 by 16 tiles, read like a page, for the mains and one for
+// the emergency lamps. The tiles repeat their neighbours' texels at the edge, so they can lie side by side.
+float2 Tile(float2 p, float n) { float row = floor(n / 16); return (float2(n - row * 16, 15 - row) + p) / 16; }
 half3 SeenIn(float2 p, float layer, half mix, half power)
 {
-    half3 a = 0, c = 0;
-    UNITY_BRANCH if (power > .004) { half3 m = SAMPLE_TEXTURE2D_ARRAY_LOD(_ObReflectMains, sampler_ObReflectMains, p, layer, 0).rgb, n = SAMPLE_TEXTURE2D_ARRAY_LOD(_ObReflectMains, sampler_ObReflectMains, p, layer + 1, 0).rgb; m = lerp(m, n, mix); a = m * m; }
-    UNITY_BRANCH if (power < .996) { half3 m = SAMPLE_TEXTURE2D_ARRAY_LOD(_ObReflectEmergency, sampler_ObReflectMains, p, layer, 0).rgb, n = SAMPLE_TEXTURE2D_ARRAY_LOD(_ObReflectEmergency, sampler_ObReflectMains, p, layer + 1, 0).rgb; m = lerp(m, n, mix); c = m * m; }
+    half3 a = 0, c = 0; float2 u = Tile(p, layer), v = Tile(p, layer + 1);
+    UNITY_BRANCH if (power > .004) { half3 m = SAMPLE_TEXTURE2D_LOD(_ObReflectMains, sampler_ObReflectMains, u, 0).rgb, n = SAMPLE_TEXTURE2D_LOD(_ObReflectMains, sampler_ObReflectMains, v, 0).rgb; m = lerp(m, n, mix); a = m * m; }
+    UNITY_BRANCH if (power < .996) { half3 m = SAMPLE_TEXTURE2D_LOD(_ObReflectEmergency, sampler_ObReflectMains, u, 0).rgb, n = SAMPLE_TEXTURE2D_LOD(_ObReflectEmergency, sampler_ObReflectMains, v, 0).rgb; m = lerp(m, n, mix); c = m * m; }
     return lerp(c, a, power) * 4;
 }
 half3 Seen(float3 d, half blur, float room, half power) { half b = clamp(blur, 0, 3), f = floor(min(b, 2)); return SeenIn(Octa(d), room * 4 + f, b - f, power); }

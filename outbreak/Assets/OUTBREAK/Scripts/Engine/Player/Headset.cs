@@ -18,7 +18,7 @@ namespace Outbreak
     {
         public Camera Eye { get; private set; } public GameObject Ears => Eye.gameObject; /// <summary>No headset: played with mouse and keys, to try things out at a desk.</summary>
         public bool Flat { get; private set; }
-        sealed class Hand { public InputAction at, turn, aim, grip, trigger, low, high, stick, press, menu, buzz; } readonly Hand[] hands = new Hand[2]; InputAction headAt, headTurn, worn; Transform room; Desk desk; Material veil; GameObject veilBowl; float black; readonly List<XRInputSubsystem> trackers = new List<XRInputSubsystem>(); bool floor;
+        sealed class Hand { public InputAction at, turn, aim, grip, trigger, low, high, stick, press, menu, buzz; } readonly Hand[] hands = new Hand[2]; InputAction headAt, headTurn, worn; Transform room; Desk desk; Material veil; GameObject veilBowl; float black; readonly List<XRInputSubsystem> trackers = new List<XRInputSubsystem>(); bool floor, centred;
         static readonly int Edge = Shader.PropertyToID("_Edge"), Dark = Shader.PropertyToID("_Dark");
 
         public static Headset Make(Transform under)
@@ -51,7 +51,7 @@ namespace Outbreak
 
         public RigInput Read()
         {
-            if (Flat) return desk.Read(Eye); if (!floor) { SubsystemManager.GetSubsystems(trackers); foreach (XRInputSubsystem s in trackers) floor |= s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor); }
+            if (Flat) return desk.Read(Eye); if (!floor) { SubsystemManager.GetSubsystems(trackers); foreach (XRInputSubsystem s in trackers) if (s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor)) { floor = true; s.trackingOriginUpdated += _ => centred = true; } }
             var r = new RigInput(); r.body.head = headAt.ReadValue<Vector3>().G(); r.body.headRot = headTurn.ReadValue<Quaternion>().G().Safe(); if (r.body.head.SqrLength < 1e-6f) r.body.head = new Vec3(0, 1.6f, 0);
             for (int i = 0; i < 2; i++)
             {
@@ -63,6 +63,8 @@ namespace Outbreak
             }
             return r;
         }
+        /// <summary>True once after the player has centred the view. The room starts anew from there, and nothing is thrown.</summary>
+        public bool Centred { get { bool c = centred; centred = false; return c; } }
         readonly bool[] gripWas = new bool[2], pullWas = new bool[2]; static bool Held(ref bool was, float v) => was = v > (was ? 0.35f : 0.55f);
 
         /// <summary>After the game has moved the player: the room follows, and the hands feel what happened.</summary>

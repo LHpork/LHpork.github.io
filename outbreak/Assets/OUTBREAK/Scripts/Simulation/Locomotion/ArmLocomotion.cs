@@ -124,6 +124,9 @@ namespace Outbreak.Simulation
         }
         public void Teleport(Vec3 headPosition) => Teleport(headPosition, yaw);
 
+        /// <summary>The headset has moved the origin of its space (the player centred the view): the next frame starts from there, and the body stays where it is.</summary>
+        public void Restart() { goalHead = previousHead = Vec3.Zero; trail.Clear(); }
+
         /// <summary>Snap or smooth turning. It pivots on the head, so the view turns but never slides.</summary>
         public void TurnBy(float radians)
         {

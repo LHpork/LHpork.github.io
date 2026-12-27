@@ -19,11 +19,11 @@ namespace Outbreak
 
         IEnumerator Start()
         {
-            Application.runInBackground = true; Screen.sleepTimeout = SleepTimeout.NeverSleep; QualitySettings.vSyncCount = 0;
+            Application.runInBackground = true; Screen.sleepTimeout = SleepTimeout.NeverSleep; Airwaves.Listen(true); QualitySettings.vSyncCount = 0;
             headset = Headset.Make(transform); headset.Black(1); yield return null;      // the dark is up before anything is slow
             foreach (string id in new[] { "site09", "training" }) { byte[] nav = Files.Bytes("Nav/" + id); if (nav != null) using (var m = new MemoryStream(nav)) MatchWorld.Provide(id, NavGraph.Load(m)); else Debug.LogWarning("Nav/" + id + " is missing, so the paths are worked out now, which takes long."); yield return null; }
             var files = new GameFiles { folder = Application.persistentDataPath, letters = Letters.Parse(Files.Text("Look/letters")), bank = SoundBank.Parse(Files.Text("Sound/bank")), bones = Files.Bones };
-            var balance = new Balance(); TextAsset tuned = Resources.Load<TextAsset>("Config/balance"); if (tuned != null) JsonUtility.FromJsonOverwrite(tuned.text, balance);
+            BalanceAsset tuned = Resources.Load<BalanceAsset>("Config/Balance"); Balance balance = tuned != null ? tuned.values : new Balance();
             IOnline online; try { online = OnlineSetup.Open(); } catch (Exception e) { Debug.LogException(e); online = new NoOnline("Online play could not start: " + e.Message); }
             game = new Game(files, balance, online); stage = new Stage(game); picture = new Picture(game, stage, headset); display = new Display(game, headset); sound = SoundOut.Make(game, headset.Ears); microphone = new VoiceIn(game); game.Moved += Moved; yield return Fetch(game.place.level.id);
             if (startIn == "training") game.Train(); else if (startIn == "site09") game.Solo(GameMode.Outbreak);
@@ -35,14 +35,14 @@ namespace Outbreak
 
         void Update()
         {
-            if (game == null) return; float dt = Time.unscaledDeltaTime; RigInput rig = headset.Read(); microphone.Update();
-            try { game.Update(dt, rig); } catch (Exception e) { Debug.LogException(e); if (++failures > 20) throw; }      // one bad frame must not end a match for eight people
+            if (game == null) return; float dt = Time.unscaledDeltaTime; RigInput rig = headset.Read(); if (headset.Centred) game.body.arms.Restart(); microphone.Update();
+            try { game.Update(dt, rig); } catch (Exception e) { if (failures++ < 20) Debug.LogException(e); }      // one bad frame must not end a match for eight people
             headset.Follow(game, stage); picture.Draw(); sound.Follow(); display.Update(dt);
         }
         int failures;
 
-        void OnApplicationPause(bool on) { if (game == null || on == paused) return; paused = on; game.Pause(on); microphone.Pause(on); }
+        void OnApplicationPause(bool on) { if (game == null || on == paused) return; paused = on; game.Pause(on); microphone.Pause(on); Airwaves.Listen(!on); }
         void OnApplicationQuit() => Close(); void OnDestroy() => Close();
-        void Close() { if (game == null) return; microphone.Dispose(); game.Dispose(); game = null; }
+        void Close() { if (game == null) return; microphone.Dispose(); Airwaves.Listen(false); game.Dispose(); game = null; }
     }
 }

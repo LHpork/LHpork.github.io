@@ -13,7 +13,6 @@ namespace Outbreak
     /// </summary>
     public sealed class Picture
     {
-        sealed class RoomView { public Mesh solid, marks; public Material look, stuck; public Bounds box; }
         sealed class Slab { public Mesh mesh; public int version = -1, room; public ushort[] order = Array.Empty<ushort>(); public readonly MaterialPropertyBlock look = new MaterialPropertyBlock(); }
 
         static readonly int Albedo = Id("_ObAlbedo"), Surface = Id("_ObSurface"), Decals = Id("_ObDecals"), Puffs = Id("_ObPuffs"), LettersAt = Id("_ObLetters"), LightAt = Id("_ObLight"), Mains = Id("_ObReflectMains"), Emergency = Id("_ObReflectEmergency"), Clock = Id("_ObTime"), Fog = Id("_ObFog"), FogColor = Id("_ObFogColor"), Exposure = Id("_ObExposure"), Pages = Id("_ObPages"), LampCount = Id("_ObLamps"), LampAt = Id("_ObLampAt"), LampColor = Id("_ObLampColor");
@@ -21,7 +20,7 @@ namespace Outbreak
         static readonly int Suit = Id("_Suit"), Trim = Id("_Trim"), Glow = Id("_Glow"), GloveL = Id("_GloveL"), GloveR = Id("_GloveR"), Face = Id("_Face"), Face2 = Id("_Face2"), Bone = Id("_Bone"), Pulse = Id("_Pulse"), Infected = Id("_Infected"), Pattern = Id("_Pattern"), Flash = Id("_Flash"), Solid = Id("_Solid"), BodyA = Id("_A"), BodyB = Id("_B"), Mask = Id("_Mask");
         static int Id(string s) => Shader.PropertyToID(s);
 
-        readonly Game game; readonly Stage stage; readonly Headset headset; RoomView[] rooms = Array.Empty<RoomView>(); LevelDef level; Texture2DArray light, reflectMains, reflectEmergency; readonly Material facility, facilityMarks, thing, thingMarks, glass, puff, panel; readonly Material[] solid = new Material[5], fading = new Material[5]; readonly Mesh pane;
+        readonly Game game; readonly Stage stage; readonly Headset headset; RoomView[] rooms = Array.Empty<RoomView>(); LevelDef level; Texture2DArray light; Texture2D reflectMains, reflectEmergency; readonly Material facility, facilityMarks, thing, thingMarks, glass, puff, panel; readonly Material[] solid = new Material[5], fading = new Material[5]; readonly Mesh pane;
         readonly Dictionary<string, (Mesh mesh, Mesh marks)> things = new Dictionary<string, (Mesh, Mesh)>(); readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); readonly Vector4[] cube = new Vector4[6], lampAt = new Vector4[Stage.Lamps], lampColor = new Vector4[Stage.Lamps], bones = new Vector4[BodyShot.Most * 3];
         readonly Mesh smoke; readonly Dictionary<Panel, Slab> slabs = new Dictionary<Panel, Slab>(); readonly Mesh beams; readonly UiPoint[] beam = new UiPoint[8]; static readonly VertexAttributeDescriptor[] puffLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 1) },
             panelLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4) };
@@ -35,26 +34,25 @@ namespace Outbreak
             smoke = Dynamic("smoke", stage.puffs.Length, puffLayout); smoke.SetIndexBufferParams(stage.puffs.Length / 4 * 6, IndexFormat.UInt16); smoke.SetIndexBufferData(Shapes.Quads(stage.puffs.Length / 4), 0, 0, stage.puffs.Length / 4 * 6, Quiet);
             beams = Dynamic("beams", 8, panelLayout); beams.SetIndexBufferParams(12, IndexFormat.UInt16); beams.SetIndexBufferData(Shapes.Quads(2), 0, 0, 12, Quiet); for (int i = 0; i < 8; i++) { int c = i & 3; beam[i] = new UiPoint { u = c == 1 || c == 2 ? 1 : -1, v = c >= 2 ? 100 : -100, sx = 1, sy = 100, mode = 1 }; }
         }
-        static Mesh Dynamic(string name, int points, VertexAttributeDescriptor[] layout) { var m = new Mesh { name = name, hideFlags = HideFlags.HideAndDontSave, bounds = Everywhere }; m.MarkDynamic(); m.SetVertexBufferParams(points, layout); return m; }
+        static Mesh Dynamic(string name, int points, VertexAttributeDescriptor[] layout) { var m = new Mesh { name = name, hideFlags = HideFlags.HideAndDontSave, bounds = Everywhere }; m.MarkDynamic(); m.subMeshCount = 1; m.SetVertexBufferParams(points, layout); return m; }
 
         /// <summary>Fetches a place, a little every frame, so that the dark in the headset stays smooth.</summary>
         public IEnumerator Enter(string id, Func<bool> wanted)
         {
             string at = "Levels/" + id + "/"; rooms = Array.Empty<RoomView>(); level = null; foreach (Slab s in slabs.Values) UnityEngine.Object.Destroy(s.mesh); slabs.Clear(); LevelDef l = Levels.Get(id); LevelInfo info = LevelInfo.Parse(Files.Text(at + "info")); yield return null;
-            ResourceRequest a = Resources.LoadAsync<Texture2DArray>(at + "light"), b = Resources.LoadAsync<Texture2DArray>(at + "reflect_mains"), c = Resources.LoadAsync<Texture2DArray>(at + "reflect_emergency"); var all = new RoomView[l.rooms.Count];
+            ResourceRequest a = Resources.LoadAsync<Texture2DArray>(at + "light"), b = Resources.LoadAsync<Texture2D>(at + "reflect_mains"), c = Resources.LoadAsync<Texture2D>(at + "reflect_emergency"); var all = new RoomView[l.rooms.Count];
             for (int i = 0; i < all.Length; i++)
             {
-                Room r = l.rooms[i]; var v = new RoomView { solid = Files.Model(at + r.name), marks = Files.Model(at + r.name + "_d"), look = new Material(facility) { hideFlags = HideFlags.HideAndDontSave }, stuck = new Material(facilityMarks) { hideFlags = HideFlags.HideAndDontSave } }; foreach (Material m in new[] { v.look, v.stuck }) { m.SetVector(RoomMin, r.box.min.U4()); m.SetVector(RoomMax, r.box.max.U4()); m.SetVector(RoomEye, info.eyes[i].U4()); m.SetFloat(RoomNo, i); }
-                v.box = v.solid != null ? v.solid.bounds : new Bounds(); all[i] = v; if (i % 3 == 2) yield return null; if (!wanted()) { Free(all); yield break; }
+                all[i] = RoomView.Fetch(l, info, i, facility, facilityMarks); if (i % 3 == 2) yield return null; if (!wanted()) { Free(all); yield break; }
             }
             yield return a; yield return b; yield return c; if (!wanted()) { Free(all); yield break; }
-            Free(shown); shown = all; Texture2DArray[] old = { light, reflectMains, reflectEmergency }; light = Need(a, at + "light"); reflectMains = Need(b, at + "reflect_mains"); reflectEmergency = Need(c, at + "reflect_emergency"); Shader.SetGlobalTexture(LightAt, light); Shader.SetGlobalTexture(Mains, reflectMains); Shader.SetGlobalTexture(Emergency, reflectEmergency); Shader.SetGlobalFloat(Pages, info.pages);
-            foreach (Texture2DArray t in old) if (t != null && t != light && t != reflectMains && t != reflectEmergency) Resources.UnloadAsset(t); stage.Enter(id, ProbeFile.Read(Files.Bytes(at + "probes")), info); rooms = all; level = l; yield return null;
+            Free(shown); shown = all; Texture[] old = { light, reflectMains, reflectEmergency }; light = Need<Texture2DArray>(a, at + "light"); reflectMains = Need<Texture2D>(b, at + "reflect_mains"); reflectEmergency = Need<Texture2D>(c, at + "reflect_emergency"); Shader.SetGlobalTexture(LightAt, light); Shader.SetGlobalTexture(Mains, reflectMains); Shader.SetGlobalTexture(Emergency, reflectEmergency); Shader.SetGlobalFloat(Pages, info.pages);
+            foreach (Texture t in old) if (t != null && t != light && t != reflectMains && t != reflectEmergency) Resources.UnloadAsset(t); stage.Enter(id, ProbeFile.Read(Files.Bytes(at + "probes")), info); rooms = all; level = l; yield return null;
             foreach (string n in ThingsOf(l)) { Get(n); if (++fetched % 6 == 0) yield return null; }       // so that nothing has to be fetched while somebody is running
         }
         int fetched; RoomView[] shown = Array.Empty<RoomView>();
-        static Texture2DArray Need(ResourceRequest r, string path) => r.asset as Texture2DArray != null ? (Texture2DArray)r.asset : Files.Picture<Texture2DArray>(path);
-        static void Free(RoomView[] all) { foreach (RoomView v in all) { if (v == null) continue; UnityEngine.Object.Destroy(v.solid); UnityEngine.Object.Destroy(v.marks); UnityEngine.Object.Destroy(v.look); UnityEngine.Object.Destroy(v.stuck); } }
+        static T Need<T>(ResourceRequest r, string path) where T : Texture => r.asset is T t && t != null ? t : Files.Picture<T>(path);
+        static void Free(RoomView[] all) { foreach (RoomView v in all) v?.Free(); }
         static IEnumerable<string> ThingsOf(LevelDef l)
         {
             foreach (DeviceDef d in l.devices) foreach (string k in d.kind switch { DeviceKind.Door => new[] { "door", "torn" }, DeviceKind.Shutter => new[] { "shutter", "torn" }, DeviceKind.BlastDoor => new[] { "blast" }, DeviceKind.Pane => new[] { "pane", "shards" }, DeviceKind.GrowthNode => new[] { "membrane" }, DeviceKind.Platform => new[] { "raft" }, _ => Array.Empty<string>() }) yield return ThingShow.Leaf(k, d.half);
@@ -68,7 +66,7 @@ namespace Outbreak
 
         // ---- one frame
 
-        static RenderParams With(Material m, MaterialPropertyBlock b, Bounds where) => new RenderParams(m) { matProps = b, worldBounds = where, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, lightProbeUsage = LightProbeUsage.Off, reflectionProbeUsage = ReflectionProbeUsage.Off, motionVectorMode = MotionVectorGenerationMode.ForceNoMotion };
+        internal static RenderParams With(Material m, MaterialPropertyBlock b, Bounds where) => new RenderParams(m) { matProps = b, worldBounds = where, shadowCastingMode = ShadowCastingMode.Off, receiveShadows = false, lightProbeUsage = LightProbeUsage.Off, reflectionProbeUsage = ReflectionProbeUsage.Off, motionVectorMode = MotionVectorGenerationMode.ForceNoMotion };
 
         public void Draw()
         {
@@ -82,7 +80,7 @@ namespace Outbreak
         {
             for (int i = 0; i < rooms.Length; i++)
             {
-                RoomView v = rooms[i]; if (i >= game.sight.seen.Length || !game.sight.seen[i]) continue; float p = stage.power[i]; if (v.solid != null) { v.look.SetFloat(Power, p); Graphics.RenderMesh(With(v.look, null, v.box), v.solid, 0, Matrix4x4.identity); } if (v.marks != null) { v.stuck.SetFloat(Power, p); Graphics.RenderMesh(With(v.stuck, null, v.box), v.marks, 0, Matrix4x4.identity); }
+                if (i < game.sight.seen.Length && game.sight.seen[i]) rooms[i].Draw(stage.power[i]);
             }
         }
 
