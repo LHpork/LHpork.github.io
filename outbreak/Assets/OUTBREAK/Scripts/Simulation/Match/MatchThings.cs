@@ -88,7 +88,7 @@ namespace Outbreak.Simulation
                         if (n.Has(DeviceFlags.Done)) { n.value = 1; break; } bool on = n.holder >= 0 && state.actors[n.holder].Up && state.actors[n.holder].Survivor && Vec3.Distance(d.position, Nearer(state.actors[n.holder].pose, d.position)) < 0.55f; if (!on) n.holder = -1;
                         float latch = state.Count(a => a.Survivor && a.Up) <= 1 ? 32 : 14; n.value = on ? Math.Min(1, n.value + dt * (solo != null && solo.save.Rank(Skill.Hacker) > 0 ? 2.4f : 1.2f)) : Math.Max(0, n.value - dt / latch); break;
                     case DeviceKind.Platform:
-                        bool weight = false; foreach (Actor o in state.actors) if (o.InPlay) { Vec3 q = o.pose.head - DevicePlace(i); if (Math.Abs(q.x) < d.half.x && Math.Abs(q.z) < d.half.z && q.y > 0 && q.y < 1.5f) weight = true; } n.value = Mathx.MoveTowards(n.value, weight ? 1 : 0, dt * (weight ? 0.22f : 0.4f)); break;
+                        bool weight = false; foreach (Actor o in state.actors) if (o.InPlay) { Vec3 q = o.pose.Low - DevicePlace(i); if (Math.Abs(q.x) < d.half.x && Math.Abs(q.z) < d.half.z && q.y > 0 && q.y < 1.5f) weight = true; } n.value = Mathx.MoveTowards(n.value, weight ? 1 : 0, dt * (weight ? 0.22f : 0.4f)); break;
                 }
             }
         }
@@ -233,9 +233,9 @@ namespace Outbreak.Simulation
                 switch (h.kind)
                 {
                     case HazardKind.SporeCloud:
-                        if (beat) h.beat = 0.25f; foreach (Actor v in state.actors) if (v.Up && v.Survivor && Vec3.Distance(v.pose.head, h.position) < h.radius) { v.infection = Math.Min(1, v.infection + balance.cloudInfection * Pace(v) * dt); v.spores = h.owner; v.slow = Math.Max(v.slow, 0.3f); if ((v.coughs -= dt) < 0) { v.coughs = rng.Range(1.1f, 2.2f); MakeNoise(v.pose.head, balance.noiseVoice * 0.7f, v.index); Say(EventKind.Cough, v.index, -1, v.pose.head); } } break;
+                        if (beat) h.beat = 0.25f; foreach (Actor v in state.actors) if (v.Up && v.Survivor && Vec3.Distance(v.pose.Low, h.position) < h.radius) { v.infection = Math.Min(1, v.infection + balance.cloudInfection * Pace(v) * dt); v.spores = h.owner; v.slow = Math.Max(v.slow, 0.3f); if ((v.coughs -= dt) < 0) { v.coughs = rng.Range(1.1f, 2.2f); MakeNoise(v.pose.head, balance.noiseVoice * 0.7f, v.index); Say(EventKind.Cough, v.index, -1, v.pose.head); } } break;
                     case HazardKind.SporePatch:
-                        foreach (Actor v in state.actors) if (v.Up && v.Survivor && Math.Abs(v.pose.head.y - h.position.y) < 1.5f && Vec3.FlatDistance(v.pose.head, h.position) < h.radius) { if (v.marked < 1 && h.owner >= 0) { Earn(state.actors[h.owner], balance.pointsReveal); Say(EventKind.Echo, h.owner, v.index, v.pose.head, balance.markTime, 1, h.owner); } v.marked = balance.markTime; v.infection = Math.Min(1, v.infection + 0.035f * Pace(v) * dt); v.spores = h.owner; } break;
+                        foreach (Actor v in state.actors) if (v.Up && v.Survivor && Math.Abs(v.pose.Low.y - h.position.y) < 1.5f && Vec3.FlatDistance(v.pose.head, h.position) < h.radius) { if (v.marked < 1 && h.owner >= 0) { Earn(state.actors[h.owner], balance.pointsReveal); Say(EventKind.Echo, h.owner, v.index, v.pose.head, balance.markTime, 1, h.owner); } v.marked = balance.markTime; v.infection = Math.Min(1, v.infection + 0.035f * Pace(v) * dt); v.spores = h.owner; } break;
                     case HazardKind.Gas:
                         foreach (Actor v in state.actors) if (v.Up && v.Survivor && h.room >= 0 && level.rooms[h.room].Contains(v.pose.head)) { v.health = Math.Max(12, v.health - balance.gasDamage * dt); if ((v.coughs -= dt) < 0) { v.coughs = rng.Range(1.2f, 2.4f); MakeNoise(v.pose.head, balance.noiseVoice * 0.6f, v.index); Say(EventKind.Cough, v.index, -1, v.pose.head); } } break;
                     case HazardKind.Arc:      // it crackles for a second, then everything metal is live for an instant: be in the air

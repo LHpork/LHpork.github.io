@@ -10,7 +10,7 @@ namespace Outbreak.Simulation
         static Cosmetics.Outfit Dress(int suit, int trim, int glow, int pattern, int eyes, int head, int back, int gloves, int number) => new Cosmetics.Outfit { suit = (byte)suit, trim = (byte)trim, glow = (byte)glow, pattern = (byte)pattern, eyes = (byte)eyes, head = (byte)head, back = (byte)back, gloves = (byte)gloves, number = (ushort)number };
         Companion Person(string name, Cosmetics.Outfit o, string spot, bool here = true) { Spot s = SpotOf(spot); Companion c = Meet(name, o.Look, o.LookHead, o.LookBack, s.position, s.yaw); c?.Stay(); return c; }
         /// <summary>Mara Lindqvist, Security.</summary>
-        Companion Mara(string spot) { Companion c = Person("MARA", Dress(10, 2, 2, 1, 2, 1, 5, 1, 117), spot); if (c != null) c.ducked = down => { if (Vec3.Distance(c.Body.pose.head, me.pose.head) < 12) Say(down ? "m_hide" : "m_clear", () => c.Body.pose.head); }; return c; }
+        Companion Mara(string spot) { Companion c = Person("MARA", Dress(10, 2, 2, 1, 2, 1, 5, 1, 117), spot); if (c != null) c.ducked = down => { if (Vec3.Distance(c.Body.pose.head, me.pose.Low) < 12) Say(down ? "m_hide" : "m_clear", () => c.Body.pose.head); }; return c; }
         void Settle(Decision d, bool yes) => save.Decide(d, yes);
         Func<Vec3> Mouth(Companion c) => () => c.Body.pose.head;
 
@@ -27,11 +27,11 @@ namespace Outbreak.Simulation
             void MaraOut(bool now) { flags |= 1; Open("q_post", now); Finish("q_lever"); if (now) { mara.Follow(); return; } After(1.4f, () => { Say("m_free", Mouth(mara)); mara.Follow(); }); }
             void InesOut(bool now) { flags |= 2; Finish("q_jack"); ines.Body.life = Life.Active; ines.Body.health = 100; if (now) { m.Warp(ines.Body, SpotAt("ines_home"), 0); ines.Stay(); return; } Say("i_thanks", Mouth(ines), 0.6f); if (save.Found(Outbreak.Simulation.Find.In(2)[5].id)) Say("i_truth", Mouth(ines), 0.5f); News("Dr. Okafor is free. She knows a place to hide", "people"); save.xp += 150; save.Count(SoloStat.Rescues); After(8, () => ines.Go(SpotAt("ines_home"), 2)); }
             if (Free()) MaraOut(true); else { When(() => Near(SpotAt("post_out"), 6) && !Free(), () => { Say("m_door", () => At("q_post")); Sound("pound", At("q_post"), 0.8f, 26); }); When(() => Done("q_lever"), () => { save.xp += 150; save.Count(SoloStat.Rescues); MaraOut(false); }); }
-            if ((flags & 2) != 0) InesOut(true); else { When(() => Near(ines.Body.pose.head, 13) && me.pose.head.x < -8, () => Say("i_help", Mouth(ines))); When(() => Done("q_jack"), () => InesOut(false)); }
+            if ((flags & 2) != 0) InesOut(true); else { When(() => Near(ines.Body.pose.head, 13) && me.pose.Low.x < -8, () => Say("i_help", Mouth(ines))); When(() => Done("q_jack"), () => InesOut(false)); }
             if ((flags & 4) != 0) Finish("q_radio"); else When(() => Done("q_radio"), () => { flags |= 4; Finish("q_radio"); Say("t_radio", () => At("q_radio")); Say("t_stay", () => At("q_radio"), 0.8f); save.xp += 60; });
             When(() => Free() && In("CANTEEN") && Near(mara.Body.pose.head, 9), () => Say("m_canteen", Mouth(mara), 1)); When(() => Free() && director.Escapes > 0 && director.Dread <= Dread.Unease && Near(mara.Body.pose.head, 9), () => Say("m_look", Mouth(mara), 0.5f)); Sound("pa_chime", new Vec3(0, 3, 14), 0.4f, 30);
 
-            B("Somebody is knocking, on the left.", "The lever beside the security post opens it. Or walk on, to the canteen.").Use("q_lever").At(() => SpotAt("canteen")).Begin(() => { director.pressure = 0.3f; Say("a_buses", () => new Vec3(0, 3.4f, 20), 7); }).Until(() => Free() && Since0 > 8 || In("CANTEEN") || me.pose.head.z > 24);
+            B("Somebody is knocking, on the left.", "The lever beside the security post opens it. Or walk on, to the canteen.").Use("q_lever").At(() => SpotAt("canteen")).Begin(() => { director.pressure = 0.3f; Say("a_buses", () => new Vec3(0, 3.4f, 20), 7); }).Until(() => Free() && Since0 > 8 || In("CANTEEN") || me.pose.Low.z > 24);
             B("The square is shut. The switch is in the site office, behind the kitchen.", "The office wants a card. The manager lived at number 14.").Save("post_out").At(() => SpotAt("card")).Begin(() => { Bring(Creature.Stalker, 16, street); director.pressure = 0.8f; Need(ItemKind.KeycardAmber, "card"); }).Each(Radio).Until(() => Carries(ItemKind.KeycardAmber));
             B("The card opens the site office. Through the canteen, then the kitchen.", "Somebody is calling from the west wing. You do not have to go. You could.").Save("street_mid").Use("q_read").Begin(() => { Need(ItemKind.KeycardAmber, "card"); Bring(Creature.Stalker, 4, street); if (role?.actor != null) Brain(role.actor)?.Nudge(new Vec3(0, 1, 30)); }).Each(Radio).Until(() => Done("q_read")).Then(() => { Finish("q_read"); Open("q_office"); TakeAway(ItemKind.KeycardAmber); });
             B("The screen on the east wall. Keep a hand on it.", "It is the only one in the building that is still logged in.").Save("canteen").Use("q_signed").Begin(() => Bring(Creature.Stalker, 25, street)).Each(dt => { if (Near(At("q_radio"), 2.4f)) Radio(dt); else Touch("q_signed", 3, dt); }).Until(() => Done("q_signed")).Then(() => { Finish("q_signed"); Open("q_side"); Open("q_square", false, 0.4f); });
@@ -58,7 +58,7 @@ namespace Outbreak.Simulation
             void Cage(Creature c, string spot) { Spot s = SpotOf(spot); Actor a = Release(c, s.position, s.yaw, true); if (a != null) inside.Add(a); }
             void Inmates() { inside.Clear(); Cage(Creature.Stalker, "m9_w1"); Cage(Creature.Howler, "m9_e1"); if (plan.difficulty >= Difficulty.Normal) Cage(Creature.Brute, "m9_w3"); if (plan.difficulty >= Difficulty.Hard) Cage(Creature.Spore, "m9_e3"); }
             // his keys: whoever has seen them knows what he wants to hear
-            When(() => !spared && Seen(3) && warden?.actor != null && warden.actor.used && Vec3.Distance(warden.actor.pose.head, me.pose.head) < 9 && Sees(warden.actor.pose.head, 9), () => { spared = true; flags |= 1; save.Decide(Decision.SparedWarden); HunterBrain h = Brain(warden.actor); h?.Leave(me.pose.head, 9999); director.cast.Remove(warden); Learn(Creature.Warden, Insight.Behaviour); News("You hold up the keys. He stops. He counts them. He goes back on duty", "crown"); Sound("groan", warden.actor.pose.head, 0.8f, 24, 0.7f); save.xp += 200; });
+            When(() => !spared && Seen(3) && warden?.actor != null && warden.actor.used && Vec3.Distance(warden.actor.pose.head, me.pose.Low) < 9 && Sees(warden.actor.pose.head, 9), () => { spared = true; flags |= 1; save.Decide(Decision.SparedWarden); HunterBrain h = Brain(warden.actor); h?.Leave(me.pose.Low, 9999); director.cast.Remove(warden); Learn(Creature.Warden, Insight.Behaviour); News("You hold up the keys. He stops. He counts them. He goes back on duty", "crown"); Sound("groan", warden.actor.pose.head, 0.8f, 24, 0.7f); save.xp += 200; });
 
             B("The freight lift is on the far side of the cells.", "They are all shut. Something is looking out of every one of them.").Save("m9_start").At(() => SpotAt("m9_block")).Begin(() => { director.pressure = 0.4f; Inmates(); Open("shutter_alpha", false, 0.3f); Sound("lift_loop", At("shutter_alpha"), 0.6f, 30); if (with) After(1, () => mara.Follow()); }).Until(() => In("CELLS") && Since0 > 4);
             B("The shutter to the south has a hand plate on either side, up on the walks.", "West and east. They have to be held together.").Save("m9_block").Use("palm_west", "palm_east").Begin(() =>
@@ -67,7 +67,7 @@ namespace Outbreak.Simulation
             }).Until(() => Value("palm_east") > 0.55f && Value("palm_west") > 0.05f).Then(() => { foreach (string p in new[] { "palm_east", "palm_west" }) Finish(p); });
             B("It is quiet.", "Somebody has turned the speakers on.").Save("m9_ctrl").At(() => SpotAt("m9_ctrl")).Begin(() =>
             {
-                if (inside.Count == 0) Inmates(); mara?.Follow(); director.pressure = 0.2f; if (warden?.actor != null) Brain(warden.actor)?.Leave(me.pose.head, 40); Say("v_confess"); Say("a_phase", () => new Vec3(0, 7, 25), 0.6f); After(12, () => Flicker(Zone.Containment, 0.8f));
+                if (inside.Count == 0) Inmates(); mara?.Follow(); director.pressure = 0.2f; if (warden?.actor != null) Brain(warden.actor)?.Leave(me.pose.Low, 40); Say("v_confess"); Say("a_phase", () => new Vec3(0, 7, 25), 0.6f); After(12, () => Flicker(Zone.Containment, 0.8f));
             }).Until(() => Since0 > 15);
             B("The freight lift. Run.", "Down through the cells or down the stairs, then south, always south. Its lever is beside the gate.").Save("m9_ctrl").Use("call_lift").Begin(() =>
             {
@@ -79,7 +79,7 @@ namespace Outbreak.Simulation
             {
                 if (Done("m9_down") && Now("exit_lift").goal != 0 && Value("exit_lift") > 0.02f) { DeviceNow n = Now("exit_lift"); n.goal = 0; n.rate = 1.6f; } return In("LIFT") && Done("m9_down") && Value("exit_lift") < 0.03f;
             }).Then(() => Shut("exit_lift", true, true));
-            B("").Begin(() => { beats[At].quiet = true; director.Dismiss(true); foreach (Actor a in m.Actors) if (a.used && a.Infected) Remove(a); if (with) Say("m_wait", () => new Vec3(3.9f, 1.2f, -37)); Sound("lift_loop", me.pose.head, 0.8f, 20); }).Until(() => Since0 > (with ? 8 : 4));
+            B("").Begin(() => { beats[At].quiet = true; director.Dismiss(true); foreach (Actor a in m.Actors) if (a.used && a.Infected) Remove(a); if (with) Say("m_wait", () => new Vec3(3.9f, 1.2f, -37)); Sound("lift_loop", me.pose.Low, 0.8f, 20); }).Until(() => Since0 > (with ? 8 : 4));
         }
     }
 }

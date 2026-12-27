@@ -17,7 +17,7 @@ namespace Outbreak.Simulation
         public bool Grip(int i) => i == 0 ? leftGrip : rightGrip;
     }
 
-    public enum MoveEventKind : byte { Touch, Push, Grab, Release, Slip, Land, Bump, Splash, Stroke, Rescue }
+    public enum MoveEventKind : byte { Touch, Push, Grab, Release, Slip, Land, Bump, Splash, Stroke, Rescue, Step }
 
     /// <summary>Something the player should hear, see or feel. Read and emptied once a frame.</summary>
     public struct MoveEvent
@@ -487,6 +487,19 @@ namespace Outbreak.Simulation
             if (lost) { Vec3 back = SafeSpot; velocity = Vec3.Zero; if (!headLocal.IsFinite) headLocal = new Vec3(0, 1.5f, 0); Teleport(back); Emit(MoveEventKind.Rescue, -1, back, Vec3.Up, 0, null); return; }
             safeAge += dt;
             if (safeAge > 1.5f && Grounded && velocity.Length < 6 && world.Free(head, body.headRadius - 0.01f)) { SafeSpot = head + Vec3.Up * 0.05f; safeAge = 0; }
+        }
+
+        /// <summary>For somebody on legs, never with a headset: the walk decides where the body is, and the arms only hang on it and reach for things.</summary>
+        public void Carried(float dt, in TrackedInput input, WalkLocomotion walk)
+        {
+            for (int i = 0; i < 2; i++) { HandState h = hands[i]; h.grip = input.Grip(i); h.holding = h.touching = h.gripBlocked = false; h.previousLocal = h.local; h.local = h.goalLocal = input.Hand(i); }
+            headLocal = previousHead = goalHead = input.head; headLocalRot = input.headRot; headRotation = ToWorld(headLocalRot); head = walk.Head; rig = head - Turn(headLocal); velocity = walk.velocity; airborneLock = walk.thrown; Grounded = walk.Grounded; Ground = walk.Ground; GroundSurface = Ground?.surface ?? GroundSurface; Flow = 0; Wet = walk.mode == WalkMode.Swim ? walk.Wet : 0; Tuck = walk.eye < walk.body.crouch + 0.12f && walk.body.crouch < walk.body.stand ? 1 : 0; SafeSpot = walk.SafeSpot; trail.Clear();
+            for (int i = 0; i < 2; i++)
+            {
+                HandState h = hands[i]; Vec3 before = h.position; h.target = head + Turn(h.local - headLocal); if (walk.Climbing && !h.busy) { h.holding = true; h.position = h.target = walk.holds[i]; } else if (h.busy) h.position = h.target; else { h.position = world.SphereCast(head, h.target, tuning.handRadius, out Hit hit, Skip) ? hit.position : h.target; Vec3 p = h.position; world.PushOut(ref p, tuning.handRadius, null, Skip); h.position = p; }
+                h.anchor = h.position; h.normal = Vec3.Up; h.velocity = (h.position - before) / dt;
+            }
+            foreach (MoveEvent e in walk.events) if (events.Count < 24) events.Add(e); walk.events.Clear();
         }
 
         /// <summary>Whether the body really is caught: no room to breathe, or pushed at from two sides.</summary>

@@ -25,6 +25,10 @@ namespace Outbreak.Simulation
         public bool Has(int bit) => (flags & bit) != 0;
         /// <summary>The middle of the chest.</summary>
         public Vec3 Chest => head + Vec3.Down * 0.3f;
+        /// <summary>From the eyes to the soles of somebody who stands on two legs, in metres. 0: goes on the hands, as with a headset, and as everything else in here does.</summary>
+        public float tall;
+        /// <summary>Where the head of somebody who goes on the hands would be: for whatever looks for a body near the ground.</summary>
+        public Vec3 Low => tall > 0.8f ? head + Vec3.Down * (tall - 0.8f) : head;
         public bool IsFinite => head.IsFinite && left.IsFinite && right.IsFinite && velocity.IsFinite && headRot.IsFinite && leftRot.IsFinite && rightRot.IsFinite;
 
         public static Pose At(Vec3 head, float yaw)
@@ -35,9 +39,9 @@ namespace Outbreak.Simulation
         public void Io(Wire w, float arm = 2)
         {
             w.Place(ref head); Vec3 l = left - head, r = right - head; w.Offset(ref l, arm); w.Offset(ref r, arm); if (!w.writing) { left = head + l; right = head + r; }
-            w.Rotation(ref headRot); w.Rotation(ref leftRot); w.Rotation(ref rightRot); w.Direction(ref velocity, 16); w.Byte(ref flags);
+            w.Rotation(ref headRot); w.Rotation(ref leftRot); w.Rotation(ref rightRot); w.Direction(ref velocity, 16); w.Byte(ref flags); w.Unit(ref tall, 0, 2.55f);
         }
-        public static Pose Lerp(in Pose a, in Pose b, float t) => new Pose { head = Vec3.Lerp(a.head, b.head, t), left = Vec3.Lerp(a.left, b.left, t), right = Vec3.Lerp(a.right, b.right, t), velocity = Vec3.Lerp(a.velocity, b.velocity, t), headRot = Quat.Slerp(a.headRot, b.headRot, t), leftRot = Quat.Slerp(a.leftRot, b.leftRot, t), rightRot = Quat.Slerp(a.rightRot, b.rightRot, t), flags = t < 0.5f ? a.flags : b.flags };
+        public static Pose Lerp(in Pose a, in Pose b, float t) => new Pose { head = Vec3.Lerp(a.head, b.head, t), left = Vec3.Lerp(a.left, b.left, t), right = Vec3.Lerp(a.right, b.right, t), velocity = Vec3.Lerp(a.velocity, b.velocity, t), headRot = Quat.Slerp(a.headRot, b.headRot, t), leftRot = Quat.Slerp(a.leftRot, b.leftRot, t), rightRot = Quat.Slerp(a.rightRot, b.rightRot, t), flags = t < 0.5f ? a.flags : b.flags, tall = a.tall > 0 && b.tall > 0 ? Mathx.Lerp(a.tall, b.tall, t) : t < 0.5f ? a.tall : b.tall };
     }
 
     /// <summary>One player, bot or loose creature.</summary>

@@ -2,7 +2,8 @@
 // (Assets/OUTBREAK/Scripts/Engine/Rendering/Picture.cs). Nothing here decides what is to be seen.
 import { build, programs } from './look.js';
 import { get, shape, each, picture, unpack, mesh, drop } from './files.js';
-const BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], ALWAYS = -2;
+/** The last one stands on legs: whoever plays with keyboard and mouse. Its number comes after the creatures' (Cast.Upright). */
+const BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore', 'person'], UPRIGHT = 7, ALWAYS = -2;
 
 export class Picture {
   constructor(gl, core) {
@@ -18,7 +19,7 @@ export class Picture {
     const gl = this.gl; await Promise.all([
       this.#sheets('env_albedo', 16, 1024).then((t) => { this.albedo = t; }), this.#sheets('env_surface', 16, 1024).then((t) => { this.surface = t; }),
       this.#flat('Look/decals.png', true).then((t) => { this.decals = t; }), this.#flat('Look/puffs.png', true).then((t) => { this.puffs = t; }), this.#flat('Look/letters.png', false).then((t) => { this.letters = t; }),
-      each(BODIES, 5, (n, i) => this.body(n, i))]);
+      each(BODIES, 5, (n, i) => this.body(n, n === 'person' ? UPRIGHT : i))]);
   }
   /** Fetches a body. Gives back its file. */
   async body(n, i) { const [b, A, B] = await Promise.all([get(`Bodies/${n}.bytes`), this.#flat(`Bodies/${n}_a.png`, true), this.#flat(`Bodies/${n}_b.png`, true)]); this.bodies[i] = { ...mesh(this.gl, b, true), A, B }; return b; }
@@ -101,7 +102,7 @@ export class Picture {
   #far(at, f) { return Math.hypot(f[at + 2] - this.eye[0], f[at + 3] - this.eye[1], f[at + 4] - this.eye[2]); }
   #thing(u, at, f, i, lamp) { const gl = this.gl, k = Math.max(0, i[at + 1]); this.#room(u, k, lamp(k)); gl.uniform3fv(u.uCube, f, at + 15, 18); if (u.uOwn) gl.uniform3fv(u.uOwn, f, at + 12, 3); }
   #body(a, f, i, lamp) {
-    const kind = i[a], b = this.bodies[kind], gl = this.gl; if (!b || !this.#sees(f[a + 3], f[a + 4], f[a + 5], kind === 6 ? 20 : kind === 3 || kind === 5 ? 2.6 : 1.9)) return; const u = this.#use('figure'), k = Math.max(0, i[a + 2]); this.#room(u, k, lamp(k)); gl.uniform3fv(u.uCube, f, a + 6, 18); let p = a + 24; for (const n of ['uSuit', 'uTrim', 'uGlow', 'uGloveL', 'uGloveR']) { gl.uniform3fv(u[n], f, p, 3); p += 3; } gl.uniform4fv(u.uFace, f, p, 4); gl.uniform4fv(u.uFace2, f, p + 4, 4); p += 8; for (const n of ['uPulse', 'uInfected', 'uPattern', 'uFlash', 'uSolid']) gl.uniform1f(u[n], f[p++]); gl.uniform4fv(u.uBone, f, p, 480); gl.uniform1f(u.uMask, kind === 0 ? 1 : 0);
+    const kind = i[a], b = this.bodies[kind], gl = this.gl; if (!b || !this.#sees(f[a + 3], f[a + 4], f[a + 5], kind === 6 ? 20 : kind === 3 || kind === 5 ? 2.6 : kind === UPRIGHT ? 2.3 : 1.9)) return; const u = this.#use('figure'), k = Math.max(0, i[a + 2]); this.#room(u, k, lamp(k)); gl.uniform3fv(u.uCube, f, a + 6, 18); let p = a + 24; for (const n of ['uSuit', 'uTrim', 'uGlow', 'uGloveL', 'uGloveR']) { gl.uniform3fv(u[n], f, p, 3); p += 3; } gl.uniform4fv(u.uFace, f, p, 4); gl.uniform4fv(u.uFace2, f, p + 4, 4); p += 8; for (const n of ['uPulse', 'uInfected', 'uPattern', 'uFlash', 'uSolid']) gl.uniform1f(u[n], f[p++]); gl.uniform4fv(u.uBone, f, p, 480); gl.uniform1f(u.uMask, kind === 0 || kind === UPRIGHT ? 1 : 0);
     gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, b.A); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, b.B); this.#draw(b, i[a + 1] ? b.arms : b.count);
   }
   /** The drawings on the screens that have changed. Has to be done once for every step of the game, whether or not it is drawn. */

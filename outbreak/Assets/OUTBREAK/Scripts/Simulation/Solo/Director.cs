@@ -45,7 +45,7 @@ namespace Outbreak.Simulation
         /// <summary>One that is already there belongs to the area from now on.</summary>
         public Role Adopt(Actor a, params string[] rooms) { var r = new Role { kind = a.creature, actor = a, grounds = Rooms(rooms) }; cast.Add(r); HunterBrain h = s.Brain(a); if (h != null) { h.Grounds = r.grounds; h.passive = false; } return r; }
         /// <summary>Everybody leaves. Those that can be seen walk away first.</summary>
-        public void Dismiss(bool atOnce = false) { foreach (Role r in cast) if (r.actor != null && r.actor.used) { if (atOnce) s.Remove(r.actor); else { leaving.Add(r.actor); s.Brain(r.actor)?.Leave(s.me.pose.head, 60); } } cast.Clear(); Stress = 0; }
+        public void Dismiss(bool atOnce = false) { foreach (Role r in cast) if (r.actor != null && r.actor.used) { if (atOnce) s.Remove(r.actor); else { leaving.Add(r.actor); s.Brain(r.actor)?.Leave(s.me.pose.Low, 60); } } cast.Clear(); Stress = 0; }
         /// <summary>Nothing goes in there.</summary>
         public void Safe(params string[] rooms) { safe.Clear(); foreach (string r in rooms) safe.Add(s.level.Find(r).id); }
         public bool Taboo(int room) => room >= 0 && safe.Contains(room);
@@ -65,7 +65,7 @@ namespace Outbreak.Simulation
         public void Step(float dt)
         {
             Since += dt; if (blink > 0 && (blink -= dt) <= 0) m.state.Power(blinked, true); habits.Fade(dt, s.hard.memory); traces.RemoveAll(t => m.time - t.time > 70 * s.hard.memory); relief = Math.Max(0, relief - dt); Hiding(dt); if ((thinkIn -= dt) > 0) return; float step = 0.25f; thinkIn = step;
-            for (int i = leaving.Count - 1; i >= 0; i--) { Actor a = leaving[i]; if (!a.used || s.Hidden(a.pose.head) && Vec3.Distance(a.pose.head, s.me.pose.head) > 9) { s.Remove(a); leaving.RemoveAt(i); } }
+            for (int i = leaving.Count - 1; i >= 0; i--) { Actor a = leaving[i]; if (!a.used || s.Hidden(a.pose.head) && Vec3.Distance(a.pose.head, s.me.pose.Low) > 9) { s.Remove(a); leaving.RemoveAt(i); } }
             Judge(step); foreach (Role r in cast) Fill(r, step); Nudge(step); if (ambient) Building(step);
         }
 
@@ -73,12 +73,12 @@ namespace Outbreak.Simulation
         {
             Dread now = Dread.Calm; float near = 99; foreach (HunterBrain h in s.Hunters)
             {
-                if (h.passive) continue; float d = Vec3.Distance(h.Body.pose.head, s.me.pose.head); if (d < 30) d = m.place.acoustics.Distance(h.Body.pose.head, s.me.pose.head, 40); near = Math.Min(near, d); Dread one = Dread.Calm;
+                if (h.passive) continue; float d = Vec3.Distance(h.Body.pose.head, s.me.pose.Low); if (d < 30) d = m.place.acoustics.Distance(h.Body.pose.head, s.me.pose.Low, 40); near = Math.Min(near, d); Dread one = Dread.Calm;
                 if (h.Target == s.me.index && (h.State == HunterState.Chase || h.State == HunterState.Attack || h.State == HunterState.Recover)) one = h.SeenAgo < 2.5f ? Dread.Chase : Dread.Hunt; else if (h.State == HunterState.Search && h.SeenAgo < 40) one = Dread.Hunt; else if (d < 13 && (h.State == HunterState.Investigate || h.State == HunterState.Search || h.Awareness > 0.4f)) one = Dread.Threat; else if (h.State == HunterState.Investigate || h.State == HunterState.Search || d < 11) one = Dread.Suspicion; else if (d < 24) one = Dread.Unease; if (one > now) now = one;
             }
-            if (now == Dread.Chase || now == Dread.Hunt) { hunted += dt; TimeInDanger += dt; if (now == Dread.Chase) wasHunted = true; } else { if (wasHunted) { wasHunted = false; Escapes++; s.Escaped(near); Room r = s.level.RoomAt(s.me.pose.head); if (r != null) { habits.Went(r.id); if (r.style == RoomStyle.Duct) habits.ducts++; } } hunted = 0; }
+            if (now == Dread.Chase || now == Dread.Hunt) { hunted += dt; TimeInDanger += dt; if (now == Dread.Chase) wasHunted = true; } else { if (wasHunted) { wasHunted = false; Escapes++; s.Escaped(near); Room r = s.level.RoomAt(s.me.pose.Low); if (r != null) { habits.Went(r.id); if (r.style == RoomStyle.Duct) habits.ducts++; } } hunted = 0; }
             float up = now == Dread.Chase ? 0.045f : now == Dread.Hunt ? 0.028f : now == Dread.Threat ? 0.012f : now == Dread.Suspicion ? 0.002f : -0.02f; if ((s.me.health < 45 || gentle) && up > 0) up *= 1.5f; Stress = Mathx.Clamp01(Stress + up * dt / Math.Max(0.3f, pressure));
-            if (Stress >= 1 && !relentless && relief <= 0) { relief = s.hard.relief / Math.Max(0.5f, pressure) * (gentle ? 1.6f : 1); Stress = 0.25f; foreach (HunterBrain h in s.Hunters) if (!h.passive && h.SeenAgo > 1.2f) h.Leave(s.me.pose.head, relief * 0.8f); else if (!h.passive) h.Tire(); }
+            if (Stress >= 1 && !relentless && relief <= 0) { relief = s.hard.relief / Math.Max(0.5f, pressure) * (gentle ? 1.6f : 1); Stress = 0.25f; foreach (HunterBrain h in s.Hunters) if (!h.passive && h.SeenAgo > 1.2f) h.Leave(s.me.pose.Low, relief * 0.8f); else if (!h.passive) h.Tire(); }
             if (now < least) { now = least; if (now >= Dread.Hunt) TimeInDanger += dt; }
             Dread = relief > 0 && now < Dread.Hunt ? Dread.Relief : now; calm = Dread <= Dread.Unease ? calm + dt : 0;
         }
@@ -92,7 +92,7 @@ namespace Outbreak.Simulation
         readonly PathAgent legs = new PathAgent { radius = 0.2f, height = 0.7f };
         bool Entrance(Role r, out Vec3 at)
         {
-            at = default; Vec3 e = s.me.pose.head; float top = -99; legs.device = _ => 0.5f; m.Finder.Flood(m.place.nav.Nearest(e, 3, 2, 4), legs, 70); foreach (Spot p in s.level.spots)
+            at = default; Vec3 e = s.me.pose.Low; float top = -99; legs.device = _ => 0.5f; m.Finder.Flood(m.place.nav.Nearest(e, 3, 2, 4), legs, 70); foreach (Spot p in s.level.spots)
             {
                 if (p.kind != SpotKind.Patrol && p.kind != SpotKind.Alpha && p.kind != SpotKind.Hide || p.room < 0 || r.grounds != null && !r.grounds.Contains(p.room) || safe.Contains(p.room)) continue; float d = Vec3.Distance(p.position, e); if (d < 9 || !s.Hidden(p.position)) continue; int n = m.place.nav.Nearest(p.position, 2.4f, 1, 3); if (n < 0) continue; float way = m.Finder.CostTo(n); if (way < 16) continue; if (float.IsInfinity(way)) way = 60;
                 float v = -Math.Abs(way - 28) * 0.1f + s.rng.Range(0f, 2f) + (Vec3.Dot((p.position - e).Normalized, s.me.pose.headRot.Forward) > 0 ? 1 : 0); if (v > top) { top = v; at = p.position; }
@@ -103,13 +103,13 @@ namespace Outbreak.Simulation
         /// <summary>If it has been quiet for long, one of them happens to look in a room nearby. Never the very place.</summary>
         void Nudge(float dt)
         {
-            if (relief > 0 || pressure <= 0 || Dread > Dread.Unease) { nudgeIn = 22 / Math.Max(0.4f, pressure); return; } if ((nudgeIn -= dt) > 0) return; nudgeIn = s.rng.Range(24f, 44f) / pressure; Room here = s.level.RoomAt(s.me.pose.head); if (here == null) return; HunterBrain best = null; float far = 0; foreach (HunterBrain h in s.Hunters) { if (h.passive || h.State > HunterState.Listen) continue; float d = Vec3.Distance(h.Body.pose.head, s.me.pose.head); if (d > far) { far = d; best = h; } } if (best == null || far < 14) return;
+            if (relief > 0 || pressure <= 0 || Dread > Dread.Unease) { nudgeIn = 22 / Math.Max(0.4f, pressure); return; } if ((nudgeIn -= dt) > 0) return; nudgeIn = s.rng.Range(24f, 44f) / pressure; Room here = s.level.RoomAt(s.me.pose.Low); if (here == null) return; HunterBrain best = null; float far = 0; foreach (HunterBrain h in s.Hunters) { if (h.passive || h.State > HunterState.Listen) continue; float d = Vec3.Distance(h.Body.pose.head, s.me.pose.Low); if (d > far) { far = d; best = h; } } if (best == null || far < 14) return;
             var next = new List<int>(); foreach (Hole o in here.holes) if (o.other >= 0 && !safe.Contains(o.other) && (best.Grounds == null || best.Grounds.Contains(o.other))) next.Add(o.other); if (next.Count == 0) { if (best.Grounds == null || best.Grounds.Contains(here.id)) next.Add(here.id); else return; } Room go = s.level.rooms[next[s.rng.Range(0, next.Count)]]; Box b = go.box; best.Nudge(new Vec3(s.rng.Range(b.min.x + 0.6f, b.max.x - 0.6f), b.min.y + 0.8f, s.rng.Range(b.min.z + 0.6f, b.max.z - 0.6f)));
         }
 
         void Hiding(float dt)
         {
-            bool inside = false; foreach (Spot p in s.level.spots) if (p.kind == SpotKind.Hide && p.tag != null && Vec3.Distance(p.position, s.me.pose.head) < 0.75f) { DeviceDef d = s.level.Device(p.tag); if (d != null && m.state.devices[d.id].value < 0.4f && !m.state.devices[d.id].Has(DeviceFlags.Broken)) inside = true; } bool was = hidFor > 3; hidFor = inside ? hidFor + dt : 0; Hidden = inside; if (inside && !was && hidFor > 3 && Dread >= Dread.Threat) { habits.lockers++; s.save.Count(SoloStat.Hidden); }
+            bool inside = false; foreach (Spot p in s.level.spots) if (p.kind == SpotKind.Hide && p.tag != null && Vec3.Distance(p.position, s.me.pose.Low) < 0.75f) { DeviceDef d = s.level.Device(p.tag); if (d != null && m.state.devices[d.id].value < 0.4f && !m.state.devices[d.id].Has(DeviceFlags.Broken)) inside = true; } bool was = hidFor > 3; hidFor = inside ? hidFor + dt : 0; Hidden = inside; if (inside && !was && hidFor > 3 && Dread >= Dread.Threat) { habits.lockers++; s.save.Count(SoloStat.Hidden); }
         }
         /// <summary>In a locker, with the door shut.</summary>
         public bool Hidden { get; private set; }
@@ -120,7 +120,7 @@ namespace Outbreak.Simulation
         /// <summary>Things that have nothing to do with anybody. Never close, never loud, never twice in a row.</summary>
         void Building(float dt)
         {
-            if (Dread > Dread.Suspicion || (scareIn -= dt) > 0) return; scareIn = s.rng.Range(16f, 46f) * (gentle ? 2 : 1); Vec3 e = s.me.pose.head; float a = s.rng.Range(0, Mathx.Tau), r = s.rng.Range(9f, 18f); Vec3 at = e + new Vec3((float)Math.Cos(a) * r, s.rng.Range(-1f, 2.5f), (float)Math.Sin(a) * r); int what = s.rng.Range(0, 9);
+            if (Dread > Dread.Suspicion || (scareIn -= dt) > 0) return; scareIn = s.rng.Range(16f, 46f) * (gentle ? 2 : 1); Vec3 e = s.me.pose.Low; float a = s.rng.Range(0, Mathx.Tau), r = s.rng.Range(9f, 18f); Vec3 at = e + new Vec3((float)Math.Cos(a) * r, s.rng.Range(-1f, 2.5f), (float)Math.Sin(a) * r); int what = s.rng.Range(0, 9);
             if (what < 5) { s.Sound(far[what], at, 0.6f, 40, s.rng.Range(0.8f, 1.1f)); return; }
             if (what == 5) { for (int i = 0; i < 4; i++) s.Sound("hand_metal", at + new Vec3(i * 0.8f, 0, 0), 0.5f, 30, 0.8f, i * 0.42f); return; }      // steps on metal, somewhere above
             if (what == 6) { Room h = s.level.RoomAt(e); if (h != null && m.state.Powered(h.zone) && blink <= 0 && s.mayBlink && !gentle) { blinked = h.zone; m.state.Power(h.zone, false); blink = 0.45f; s.Sound("spark", at.WithY(h.box.max.y - 0.3f), 0.5f, 20); } return; }

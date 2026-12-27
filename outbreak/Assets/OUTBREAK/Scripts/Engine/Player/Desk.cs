@@ -18,7 +18,7 @@ namespace Outbreak
             player ??= new DeskPlayer(game); game.desk = player; var d = new DeskKeys { aspect = eye.aspect }; Keyboard k = Keyboard.current; Mouse m = Mouse.current; eye.fieldOfView = game.settings.field; bool mine = Cursor.lockState == CursorLockMode.Locked;
             if (k != null)
             {
-                d.ahead = (Is(k.wKey) || Is(k.upArrowKey) ? 1 : 0) - (Is(k.sKey) || Is(k.downArrowKey) ? 1 : 0); d.side = (Is(k.dKey) || Is(k.rightArrowKey) ? 1 : 0) - (Is(k.aKey) || Is(k.leftArrowKey) ? 1 : 0); d.run = Is(k.shiftKey); d.jump = Is(k.spaceKey); d.duck = Is(k.cKey) || Is(k.leftCtrlKey);
+                d.ahead = (Is(k.wKey) || Is(k.upArrowKey) ? 1 : 0) - (Is(k.sKey) || Is(k.downArrowKey) ? 1 : 0); d.side = (Is(k.dKey) || Is(k.rightArrowKey) ? 1 : 0) - (Is(k.aKey) || Is(k.leftArrowKey) ? 1 : 0); d.run = Is(k.shiftKey); d.jump = Is(k.spaceKey); d.duck = Is(k.cKey) || Is(k.leftCtrlKey); d.crawl = Is(k.zKey);
                 d.use = Is(k.eKey); d.swap = Is(k.qKey); d.power = Is(k.rKey); d.stow = Is(k.fKey); d.hurl = Is(k.gKey); d.drop = Is(k.xKey); d.band = Is(k.tabKey); d.menu = Is(k.escapeKey); d.talk = Is(k.vKey); d.help = Is(k.hKey);
                 for (int i = 0; i < 9; i++) if (k[Key.Digit1 + i].isPressed) d.slot = i + 1;
             }

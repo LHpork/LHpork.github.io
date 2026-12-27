@@ -73,7 +73,7 @@ namespace Outbreak.Simulation
         }
         void Help(Actor v)
         {
-            body.look = v.pose.head; if (Vec3.Distance(v.pose.Chest, me.pose.Chest) > 1.35f) { GoTo(NodeNear(v.pose.head), Run, 1.5f); return; } body.speed = 0; body.Stop(); int s = m.Carries(me, ItemKind.Stabiliser); body.reach = v.pose.Chest; body.grip = true;
+            body.look = v.pose.head; if (Vec3.Distance(v.pose.Chest, me.pose.Chest) > 1.35f) { GoTo(NodeNear(v.pose.Low), Run, 1.5f); return; } body.speed = 0; body.Stop(); int s = m.Carries(me, ItemKind.Stabiliser); body.reach = v.pose.Chest; body.grip = true;
             if (s >= 0) { int h = me.item0 == s ? 0 : 1; if (now - useAt > 3) { Do(CommandKind.Use, v.index, 0, h); useAt = now; } else if (now - useAt > m.balance.stabiliserTime) { Do(CommandKind.Use, v.index, 1, h); useAt = -9; } } Do(CommandKind.Rescue, v.index, 2);
         }
 
@@ -121,7 +121,7 @@ namespace Outbreak.Simulation
         float Pace() => threat >= 0 && now - threatSeen < 9 ? 1.9f : Run * 0.82f;
         bool Near(Vec3 p, Vec3 facing, float speed) { if (goal < 0) goal = NodeFor(p, facing); if (Vec3.Distance(me.pose.head, p) < 1.15f && !body.Moving) return true; bool there = GoTo(goal, speed, 2.5f); if (there) body.speed = 0; return there; }
 
-        void Follow() { Actor best = null; float d = 60; foreach (Actor o in m.Actors) if (o != me && o.Up && o.Survivor && (o.connected || o.index < me.index) && Vec3.Distance(o.pose.head, me.pose.head) < d) { d = Vec3.Distance(o.pose.head, me.pose.head); best = o; } if (best == null) { if (goal < 0 || body.Arrived) { List<Spot> l = m.level.Spots(SpotKind.Patrol); if (l.Count > 0) goal = NodeNear(l[rng.Range(0, l.Count)].position); } GoTo(goal, 1.6f, 9); return; } if (d > 3.5f) GoTo(NodeNear(best.pose.head), d > 9 ? Run * 0.85f : 1.9f, 2); else { body.speed = 0; body.Stop(); } }
+        void Follow() { Actor best = null; float d = 60; foreach (Actor o in m.Actors) if (o != me && o.Up && o.Survivor && (o.connected || o.index < me.index) && Vec3.Distance(o.pose.head, me.pose.head) < d) { d = Vec3.Distance(o.pose.head, me.pose.head); best = o; } if (best == null) { if (goal < 0 || body.Arrived) { List<Spot> l = m.level.Spots(SpotKind.Patrol); if (l.Count > 0) goal = NodeNear(l[rng.Range(0, l.Count)].position); } GoTo(goal, 1.6f, 9); return; } if (d > 3.5f) GoTo(NodeNear(best.pose.Low), d > 9 ? Run * 0.85f : 1.9f, 2); else { body.speed = 0; body.Stop(); } }
 
         void Leave()
         {
