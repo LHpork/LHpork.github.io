@@ -6,9 +6,10 @@ As of 27 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 163 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 164 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
 | Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all five arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
 | Every line of the story has a voice, every document and recording can be found, everything the growth tree and the clothes ask for exists | tests |
+| Browser: all ten missions and all five arenas are entered and left again without an error; the first mission also in the emulated Quest 3 | Chromium |
 | Browser without internet: the page starts again and a mission is played | Chromium with the line cut |
 | Every draw of tasks can be finished | tested over many seeds |
 | Eight players over real sockets, a killed host replaced by the next player, a lost connection picked up again, bad networks (delay, loss, doubled packets) | `Tools/Sim/net-test.sh` and the tests in `NetTests` |

@@ -11,6 +11,7 @@ namespace Outbreak.Tests
 /// <summary>The campaign, the expeditions and the arenas themselves, without a headset.</summary>
 public class DescentTests
 {
+    static SoundBank bank; static SoundBank Bank => bank ??= SoundBank.Parse(File.ReadAllText(Path.Combine(Baked.Resources, "Sound", "bank.txt")));
     /// <summary>One run by the understudy. watch sees every step.</summary>
     static Match Play(SoloPlan plan, bool brave, float limit, Action<Match> watch = null, bool keeps = false)
     {
@@ -18,7 +19,7 @@ public class DescentTests
         while (!m.Over && m.time < limit && (keeps || m.solo.Result == Outcome.None)) { if (brave) { a.health = Math.Max(a.health, 60); a.infection = 0; a.immune = 1; } m.Step(1 / 30f); watch?.Invoke(m); if (m.solo is Story s && s.At != beat) { beat = s.At; u.Onward(); } m.solo.speeches.Clear(); m.solo.cues.Clear(); m.solo.news.Clear(); m.events.Clear(); } return m;
     }
 
-    [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(5)] [TestCase(6)] [TestCase(7)] [TestCase(8)] public void Every_Mission_Can_Be_Finished(int i) { var plan = new SoloPlan { mission = i, level = MissionInfo.Of(i).level, seed = 3 }; Match m = Play(plan, true, 2400); Assert.AreEqual(Outcome.Won, m.solo.Result, $"{m.solo.Order} after {m.solo.Time:0} s at {m.level.RoomAt(m.solo.me.pose.head)?.name}"); Assert.IsTrue(plan.save.Did(i)); Assert.That(plan.save.xp, Is.GreaterThan(0)); Assert.IsNull(plan.save.going, "nothing is left to go on with"); TestContext.WriteLine($"{m.solo.Time:0} s"); }
+    [TestCase(0)] [TestCase(1)] [TestCase(2)] [TestCase(3)] [TestCase(4)] [TestCase(5)] [TestCase(6)] [TestCase(7)] [TestCase(8)] public void Every_Mission_Can_Be_Finished(int i) { var plan = new SoloPlan { mission = i, level = MissionInfo.Of(i).level, seed = 3 }; var silent = new HashSet<string>(); Match m = Play(plan, true, 2400, x => { foreach (Cue c in x.solo.cues) if (!Bank.Has(c.sound)) silent.Add(c.sound); }); Assert.That(silent, Is.Empty, "sounds that do not exist"); Assert.AreEqual(Outcome.Won, m.solo.Result, $"{m.solo.Order} after {m.solo.Time:0} s at {m.level.RoomAt(m.solo.me.pose.head)?.name}"); Assert.IsTrue(plan.save.Did(i)); Assert.That(plan.save.xp, Is.GreaterThan(0)); Assert.IsNull(plan.save.going, "nothing is left to go on with"); TestContext.WriteLine($"{m.solo.Time:0} s"); }
     [TestCase("burn", 0)] [TestCase("lock", 1)] [TestCase("hand", 2)] public void It_Ends_In_Three_Ways(string wish, int ending)
     {
         string was = Understudy.Wish; Understudy.Wish = wish; try { var plan = new SoloPlan { mission = 9, level = MissionInfo.Of(9).level, seed = 3 }; Match m = Play(plan, true, 2400); var s = (Story)m.solo; Assert.AreEqual(Outcome.Won, s.Result, s.Order + " " + s.Time); Assert.AreEqual(1, SoloSave.CountBits(plan.save.endings)); TestContext.WriteLine(s.Ending + " " + Story.Endings[s.Ending].name + ": " + Story.Endings[s.Ending].line); seen.Add(s.Ending); if (seen.Count > 1) Assert.AreEqual(seen.Count, seen.Distinct().Count(), "each way is another ending"); } finally { Understudy.Wish = was; }
