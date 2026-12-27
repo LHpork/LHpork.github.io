@@ -134,6 +134,10 @@ namespace Outbreak.Simulation
         }
         void Note(string text, Vec3 at, float seconds = 2.2f) { foreach (Caption c in captions) if (c.text == text && Vec3.Distance(c.at, at) < 6) { c.left = seconds; c.at = at; return; } if (captions.Count < 6) captions.Add(new Caption { text = text, at = at, placed = true, left = seconds }); }
 
+        /// <summary>A dead one comes down; a piece of one lands.</summary>
+        public void Fell(Vec3 at, Creature c) { bool big = c == Creature.Brute || c == Creature.Warden; Play("fall_heavy", at, big ? 1.1f : 0.7f, big ? 46 : 26, big ? 0.85f : 1.15f); }
+        public void Splat(Vec3 at, float speed) => Play("gore_drop", at, 0.25f + 0.4f * Mathx.Clamp01(speed / 6), 14);
+
         // ---- what happens
 
         static string Call(Creature c) => c switch { Creature.Stalker => "stalker", Creature.Howler => "howler", Creature.Brute => "brute", Creature.Warden => "brute", Creature.Origin => "howler", _ => "spore" };
@@ -208,10 +212,24 @@ namespace Outbreak.Simulation
                 case EventKind.PowerOut: Flat("power_down", 0.8f); Say("dark"); break; case EventKind.PowerBack: Flat("power_up", 0.6f); Say("power"); break; case EventKind.Lockdown: if (mine || a != null) Play("door", at, 0.9f, 30, 0.8f); else Say("lockdown"); Play("lockdown_loop", at, 0.5f, 26); break; case EventKind.LockdownOver: if (time - lockSaid > 20) { lockSaid = time; Play("device_ok", at, 0.6f, 20); } break;
                 case EventKind.GasLeak: Play("gas_burst", at, 1, 40); Say("gas"); break; case EventKind.GasOver: Say("gas_over"); break; case EventKind.Flood: Flat("groan", 0.6f, 0.8f); Say("flood"); break; case EventKind.FloodOver: Say("flood_over"); break; case EventKind.ElectricFault: Play("arc", at, 1, 36); Say("fault"); break; case EventKind.ArcFired: Play("arc", at, 1.1f, 40, 0.9f); Note("[a spark jumps]", at, 1); break; case EventKind.Alarm: Say("alarm"); break; case EventKind.Breach: Play("doorbreak", at, 1.1f, 80, 0.75f); Play(Roar(c), at, 0.9f, 60, 0.9f, 1.4f); Say("wall"); break;
                 case EventKind.NoteFound: Flat("note_found", 0.8f); break; case EventKind.Noise: if (e.value > 1.5f) Play("hand_metal", at, 1, 34, 1.1f); break; case EventKind.Cough: if (mine) Flat("cough", 0.8f); else { Play("cough", at, 1, 30); Note("[cough]", at, 1.4f); } break;
+                // ---- a fight
+                case EventKind.Shot: ItemKind gun = e.target >= 0 && state != null && e.target < state.items.Length ? state.items[e.target].kind : ItemKind.None; if (gun == ItemKind.FlareGun) { Play("flare_shot", at, 1.05f, 70); Note("[a shot]", at, 1.2f); } else if (gun == ItemKind.BoltGun) { Play("bolt_shot", at, 1.05f, 55); Note("[a heavy clank]", at, 1.2f); } else if (gun == ItemKind.Disperser) Play("disperse", at, 0.8f, 24); break;
+                case EventKind.ShotHit: if ((Ammo)e.extra == Ammo.Shell) Play("flare_start", at, 0.8f, 34, 1.15f); if (e.target < 0) Play("bolt_hit", at, (Ammo)e.extra == Ammo.Bolt ? 1 : 0.45f, 46); else Play("bone", at, 0.9f, 30, 0.9f); break;
+                case EventKind.Dry: Play("dry", at, 0.7f, 9); break; case EventKind.Loaded: Play("load", at, 0.8f, 12); break; case EventKind.Opened: Play(e.value > 0.5f ? "breech_open" : "breech_shut", at, 0.75f, 14); break; case EventKind.Stowed: Play("pickup", at, 0.45f, 8, 1.2f); break; case EventKind.Recharged: Play("recharge", at, 0.7f, 16); break;
+                case EventKind.PulseWave: Play("pulse_shot", at, 1.1f, 60); Note("[a deep pulse]", at); break;
+                case EventKind.Zap: if (e.target < 0 && e.extra < 1000) Play("baton_on", at, 0.55f, 14); else { Play("zap", at, 0.95f, 34); Note("[a shock]", at, 1); } break;
+                case EventKind.Swung: Play("throw", at, 0.35f + 0.3f * Mathx.Clamp01(e.value / 6), 10, 0.85f); break; case EventKind.Ignited: Play("flare_start", at, 0.9f, 34, 0.8f); Note("[it is burning]", at); break;
+                case EventKind.Wounded:
+                    Harm harm = (Harm)(e.extra >> 4); float bad = Mathx.Clamp01(e.value / 45); if (harm == Harm.Fire || harm == Harm.Chem) { if (e.value > 12 && c != Creature.None) Play(Call(c) + "_pain", at, 0.7f, 30, Deep(a)); break; } if (harm != Harm.Shock && harm != Harm.Pulse) { Play("flesh", at, 0.45f + 0.55f * bad, 28); if ((HitZone)(e.extra & 15) == HitZone.Head || bad > 0.6f) Play("bone", at, 0.4f + 0.5f * bad, 26); }
+                    if (e.value > 5 && time - cried > 0.5f && c != Creature.None && a.life == Life.Active) { cried = time; Play(Call(c) + "_pain", a.pose.head, 0.5f + 0.5f * bad, 38, Deep(a) * (1.1f - 0.2f * bad)); if (bad > 0.25f) Note("[it cries out]", at, 1.4f); } break;
+                case EventKind.Interrupted: Play("stunned", at, 0.7f, 30, Deep(a) * 1.15f); break; case EventKind.Crippled: Play("bone", at, 1, 34, 0.8f); Note("[bone gives way]", at); break; case EventKind.LimbLost: Play("limb_off", at, 1, 36); Note("[something tears off]", at); break;
+                case EventKind.Enraged: Play(Roar(c), at, 0.95f, 60, Deep(a) * 0.9f); Note("[it is furious]", at); break; case EventKind.Fled: Play(Call(c) + "_pain", at, 0.7f, 34, Deep(a) * 1.15f); Note("[it draws back]", at); break;
+                case EventKind.Died: Play("dead_" + Call(c), at, 1.05f, 62, Deep(a)); Note(c switch { Creature.Howler => "[its last cry dies away]", Creature.Spore => "[it bursts]", Creature.Stalker => "[joints cracking, then nothing]", _ => "[something huge comes down]" }, at, 3); break;
                 case EventKind.LastSurvivor: Sting("last"); Say("last"); break; case EventKind.TimeWarning: Say(e.value > 100 ? "three_minutes" : e.value > 45 ? "sixty" : e.value > 20 ? "thirty" : "ten"); break;
             }
         }
         float lockSaid = -99;
+        float cried = -9; static float Deep(Actor a) => a == null ? 1 : a.creature == Creature.Origin ? 0.6f : a.creature == Creature.Warden ? 0.85f : 1;
         static string Roar(Creature c) => c switch { Creature.Howler => "howler_scream", Creature.Brute => "brute_roar", Creature.Warden => "brute_roar", Creature.Origin => "howler_scream", Creature.Spore => "spore_burst", _ => "stalker_leap" };
         DeviceKind Kind(int device) => place != null && device >= 0 && device < place.level.devices.Count ? place.level.devices[device].kind : DeviceKind.Door;
         /// <summary>The detector is held by somebody: only they and those next to them hear it tick; a find rings from its own place in the picture, not in the room.</summary>
@@ -257,6 +275,7 @@ namespace Outbreak.Simulation
                     case DeviceKind.HoldPad: if (v > was && v < 1) Keep("pad" + i, "door_motor", d.position, 0.15f + v * 0.2f, 10, 1.4f + v); break;
                 }
             }
+            foreach (Item it in state.items) if (it.kind == ItemKind.Baton && it.where == ItemWhere.Held && it.holder >= 0 && (it.mode & Match.ModeLive) != 0) Keep("baton" + it.index, "baton_loop", state.actors[it.holder].pose.Hand(it.hand), 0.42f, 13);
             doorsKnown = true;
             foreach (Hazard h in state.hazards) switch (h.kind)
             {
@@ -281,6 +300,7 @@ namespace Outbreak.Simulation
                     if (on && !touched && s.quiet <= 0 && speed > 0.5f && speed < 25) { s.quiet = 0.09f; bool heavy = a.creature == Creature.Brute || a.creature == Creature.Warden || a.creature == Creature.Origin; float v = Mathx.Clamp01(speed / 7); Play(Hand(solid.surface), p, (heavy ? 0.6f : 0.25f) + 0.6f * v, heavy ? 34 : a.creature == Creature.Stalker ? 15 : 22, heavy ? 0.7f : a.creature != Creature.None ? 0.85f : 1); if (heavy) Play("land", p, 0.35f + 0.5f * v, 34, 0.8f); else if (a.Infected && a.creature == Creature.Spore) Play("hand_organic", p, 0.3f, 14); }
                     if (h == 0) { s.left = p; s.on0 = on; } else { s.right = p; s.on1 = on; }
                 }
+                if (a.burn > 0) Keep("burn" + a.index, "burn_loop", a.pose.Chest, 0.8f, 22);
                 if (a.Up && a.Infected && a.creature != Creature.None && a.act != Act.Stunned && (s.call -= dt * (1 + Chase)) <= 0) { s.call = rng.Range(3.5f, 9f); Play(Call(a.creature) + "_idle", a.pose.head, a.hidden > 0.6f ? 0.18f : 0.8f, a.creature == Creature.Brute ? 30 : 20); if (a.hidden < 0.6f && far < 16) Note(a.creature switch { Creature.Stalker => "[clicking]", Creature.Howler => "[rattling breath]", Creature.Brute => "[heavy grunting]", _ => "[bubbling]" }, a.pose.head); }
                 if (a.life == Life.Downed && (s.call -= dt) <= 0) { s.call = rng.Range(3f, 6f); Play("grunt", a.pose.head, 0.5f, 16, 0.9f); Play("cough", a.pose.head, 0.4f, 16, 0.9f, 0.7f); }
             }

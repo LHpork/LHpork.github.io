@@ -16,13 +16,19 @@ Shader "Outbreak/Figure"
             #pragma multi_compile_local_fragment _ OB_FADES
             #include "Facility.hlsl"
             TEXTURE2D(_A); SAMPLER(sampler_A); TEXTURE2D(_B); SAMPLER(sampler_B);
-            CBUFFER_START(UnityPerMaterial) float4 _RoomMin, _RoomMax, _RoomEye, _Cube[6], _Suit, _Trim, _Glow, _GloveL, _GloveR, _Face, _Face2, _Bone[120]; float _Room, _Power, _Mask, _Pulse, _Infected, _Pattern, _Flash, _Solid; CBUFFER_END
+            CBUFFER_START(UnityPerMaterial) float4 _RoomMin, _RoomMax, _RoomEye, _Cube[6], _Suit, _Trim, _Glow, _GloveL, _GloveR, _Face, _Face2, _Inner, _Smear, _Wound[8], _Bone[120]; float _Room, _Power, _Mask, _Pulse, _Infected, _Pattern, _Flash, _Solid; CBUFFER_END
             struct In { float3 position : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; float2 uv : TEXCOORD0; float4 bones : TEXCOORD1; float4 weights : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct Mid { float4 clip : SV_POSITION; float3 pos : TEXCOORD0; float3 normal : TEXCOORD1; float4 tangent : TEXCOORD2; float2 uv : TEXCOORD3; float3 rest : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
             Mid Vert(In i)
             {
                 Mid o = (Mid)0; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); int4 b = (int4)(i.bones * 255 + .5) * 3; float4 w = i.weights; float4 x = _Bone[b.x] * w.x + _Bone[b.y] * w.y + _Bone[b.z] * w.z + _Bone[b.w] * w.w, y = _Bone[b.x + 1] * w.x + _Bone[b.y + 1] * w.y + _Bone[b.z + 1] * w.z + _Bone[b.w + 1] * w.w, z = _Bone[b.x + 2] * w.x + _Bone[b.y + 2] * w.y + _Bone[b.z + 2] * w.z + _Bone[b.w + 2] * w.w;
                 float4 p = float4(i.position, 1); o.pos = float3(dot(x, p), dot(y, p), dot(z, p)); o.clip = TransformWorldToHClip(o.pos); o.normal = float3(dot(x.xyz, i.normal), dot(y.xyz, i.normal), dot(z.xyz, i.normal)); o.tangent = float4(dot(x.xyz, i.tangent.xyz), dot(y.xyz, i.tangent.xyz), dot(z.xyz, i.tangent.xyz), i.tangent.w); o.uv = i.uv; o.rest = i.position; return o;
+            }
+            // Where the skin is torn: x how deep, y how wet around it.
+            float2 Torn(float3 r)
+            {
+                if (_Inner.w < .5 && _Smear.w < .01) return 0; float n = Soft(r * 34) * .6 + Soft(r * 83) * .3; float2 t = 0; UNITY_BRANCH if (_Inner.w > .5) for (int i = 0; i < 8; i++) { float4 w = _Wound[i]; if (w.w <= 0) continue; float d = length(r - w.xyz) / w.w + n * .42; t = max(t, float2(1 - smoothstep(.70, .92, d), 1 - smoothstep(.75, 1.9, d))); }
+                if (_Smear.w > .01) { float where = _Mask > .5 ? smoothstep(.36, .62, abs(r.x)) : 1; t.y = max(t.y, .92 * where * smoothstep(-.10, .12, _Smear.w * 1.7 - 1.05 + Soft(r * 11) * .55 + n * .35)); } return t;
             }
             float Oval(float2 q, float2 r) { return length(q / r) - 1; }
             float Eye(float2 q, float s, float k)       // below 0 inside. q.x grows away from the nose
@@ -58,10 +64,11 @@ Shader "Outbreak/Figure"
                 {
                     half rest = max(0, 1 - max(a.r, max(a.g, a.b)) * 1.4), grow = 0; half3 base = (Printed(i.rest, _Suit.rgb, _Trim.rgb) * a.r + _Trim.rgb * a.g + (i.rest.x < 0 ? _GloveL.rgb : _GloveR.rgb) * a.b) * 1.05 + half3(.012, .014, .016) * rest, light = a.a > .3 ? _Glow.rgb * a.a * a.a * 1.6 : 0;
                     UNITY_BRANCH if (_Infected > .01) { float3 q = i.rest * 9; grow = smoothstep(-.06, .06, _Infected * 1.5 - .62 - .5 * (Soft(q) + .5 * Soft(q * 2.3 + 5) + .3 * Soft(q * 5.1)) - (b.a - .7) * .3); base = lerp(base, half3(.20, .055, .06), grow * .85); }
+                    float2 hole = Torn(i.rest); base = lerp(base, _Smear.w > .01 && abs(i.rest.x) > .36 ? _Smear.rgb : half3(.16, .006, .006), hole.y * .86); base = lerp(base, _Inner.rgb, hole.x); b.z = lerp(b.z, .16, hole.y);
                     float2 f = (i.rest.xy - float2(0, .796)) / float2(.108, .083); float ff = dot(f, f); if (i.rest.z > .10 && ff < 1) { half2 e = Visor(f); base = lerp(half3(.009, .011, .013), base, smoothstep(.86, 1, ff)); b.z = .08; N = Ng; light += lerp(_Glow.rgb, half3(1, .16, .05), saturate(_Infected * 1.6 - .3)) * (e.x * 1.5 + e.y); grow = 0; }
                     return Finish(Lit(o, i.pos, V, N, Ng, base, lerp(b.z, .3, grow), 0, CUBE(N, _Cube) * b.w) + light + base * _Flash, o, i.pos, i.clip.xy);
                 }
-                half3 skin = a.rgb * a.rgb, six = CUBE(N, _Cube), c = Lit(o, i.pos, V, N, Ng, skin, b.z, 0, six * b.w); half rim = pow(1 - saturate(dot(N, V)), 3); c += six * rim * .25 * skin + skin * a.a * (1.6 + _Pulse * 3) * 2.2 + skin * _Flash; return Finish(c, o, i.pos, i.clip.xy);
+                half3 skin = a.rgb * a.rgb; float2 hole = Torn(i.rest); half strands = .72 + .40 * Soft(i.rest * float3(150, 38, 150)) + .18 * Soft(i.rest * 95); skin = lerp(skin, _Smear.rgb * 1.5, hole.y * .8); skin = lerp(skin, _Inner.rgb * strands, hole.x) * (1 - 2.6 * hole.x * (1 - hole.x)); b.z = lerp(b.z, .14, hole.y); a.a *= 1 - hole.x; half3 raw = _Inner.rgb * hole.x * strands * strands * (.030 + _Pulse * .09); half3 six = CUBE(N, _Cube), c = Lit(o, i.pos, V, N, Ng, skin, b.z, 0, six * b.w); half rim = pow(1 - saturate(dot(N, V)), 3); c += six * rim * .25 * skin + skin * a.a * (1.6 + _Pulse * 3) * 2.2 + skin * _Flash + raw; return Finish(c, o, i.pos, i.clip.xy);
             }
             ENDHLSL
         }

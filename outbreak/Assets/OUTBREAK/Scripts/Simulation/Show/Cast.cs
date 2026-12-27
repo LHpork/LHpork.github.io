@@ -8,7 +8,12 @@ namespace Outbreak.Simulation
     {
         public int index; public Creature kind; public BodyRig rig; public Pose pose; public BodyLook look; public bool shown, own; public string name = "";
         public Cosmetics.Outfit fit; public Vec3 suit, trim, glow, gloveL, gloveR; /// <summary>0..1: how far the growth has spread over the suit; how solid the body is (people who come too close fade); how loud it speaks.</summary>
-        public float infected, solid = 1, talk; internal uint dressed = uint.MaxValue; internal int dressed2 = -1; internal float hurt; /// <summary>1 when struck just now, fading.</summary>
+        public float infected, solid = 1, talk; /// <summary>Where it is torn: places on the resting skin, and how large. The first eight count.</summary>
+        public readonly Vec4[] wounds = new Vec4[8]; int wound; public Vec4 smeared; /// <summary>Blood on the hands: whose, and how much of it.</summary>
+        public float bloody; public Creature whose; internal Vec3 push; internal float flinch; internal Maim shown_; internal byte variant;
+        public void Clear() { Array.Clear(wounds, 0, wounds.Length); wound = 0; shown_ = 0; bloody = 0; flinch = 0; }
+        public void Tear(Vec3 rest, float size) { int k = -1; for (int i = 0; i < wounds.Length; i++) { Vec4 w = wounds[i]; if (w.w > 0 && Vec3.Distance(new Vec3(w.x, w.y, w.z), rest) < w.w * 0.8f) { k = i; size = Math.Min(w.w + size * 0.35f, 0.3f); rest = new Vec3(w.x, w.y, w.z); break; } } if (k < 0) { k = wound; wound = (wound + 1) % wounds.Length; } wounds[k] = new Vec4(rest.x, rest.y, rest.z, size); }
+        internal uint dressed = uint.MaxValue; internal int dressed2 = -1; internal Creature dressedAs; internal float hurt; /// <summary>1 when struck just now, fading.</summary>
         public float hurtNow => Mathx.Clamp01(hurt / 0.6f);
         public void Dress(uint look, ushort head, ushort back) { int b = head << 16 | back; if (look == dressed && b == dressed2) return; dressed = look; dressed2 = b; fit = Cosmetics.Outfit.From(look, head, back); suit = ThingShow.Linear(Cosmetics.Get(LookSlot.Suit, fit.suit).color); trim = ThingShow.Linear(Cosmetics.Get(LookSlot.Trim, fit.trim).color); glow = ThingShow.Linear(Cosmetics.Get(LookSlot.Glow, fit.glow).color); gloveL = ThingShow.Linear(Cosmetics.Glove(fit.gloves, 0)); gloveR = ThingShow.Linear(Cosmetics.Glove(fit.gloves, 1)); }
     }
@@ -20,7 +25,7 @@ namespace Outbreak.Simulation
         public Cast(Func<Creature, Bone[]> bones) { this.bones = bones; for (int i = 0; i < all.Length; i++) all[i] = new Figure { index = i }; }
         public void Enter(MatchWorld w) { place = w; foreach (Figure f in all) { f.shown = false; f.rig = null; } }
 
-        Figure Show(int i, Creature k, in Pose p) { Figure f = all[i]; if (f.rig == null || f.kind != k) { f.kind = k; f.rig = new BodyRig(bones(k), k) { floor = Floor }; } if (!f.shown) f.rig.Reset(); f.shown = true; f.pose = p; return f; }
+        Figure Show(int i, Creature k, in Pose p) { Figure f = all[i]; if (f.rig == null || f.kind != k) { f.kind = k; f.rig = new BodyRig(bones(k), k) { floor = Floor }; } if (!f.shown) f.rig.Reset(); if (!f.shown || f.dressedAs != k) { f.dressedAs = k; f.Clear(); } f.shown = true; f.pose = p; return f; }
         float Floor(Vec3 p, float down) => place != null && place.world.Raycast(p, p + Vec3.Down * down, out Hit h, ColliderFlags.Minor) ? h.position.y : float.NaN;
 
         /// <param name="talk">How loudly each seat speaks at the moment.</param>
@@ -31,10 +36,20 @@ namespace Outbreak.Simulation
             {
                 Figure f = all[a.index]; if (!a.InPlay) { f.shown = false; continue; } bool own = a.index == me; f = Show(a.index, a.life == Life.Turning ? Creature.None : a.creature, own ? mine : a.pose); f.own = own; f.name = a.name; f.Dress(a.look, a.lookHead, a.lookBack); f.hurt = Math.Max(0, f.hurt - dt); float t = a.index < talk.Length ? talk[a.index] : 0; f.talk += (t - f.talk) * Mathx.Clamp01(dt * 18);
                 f.infected = a.life == Life.Turning ? Mathx.Clamp01(1 - a.timer / 5 * 0.7f) : a.creature != Creature.None ? 1 : a.infection * 0.6f; float scared = a.Survivor ? Mathx.Clamp01((60 - a.health) / 60 + (a.life == Life.Downed ? 0.6f : 0)) : 0; Actor near = null; float d = 7; foreach (Actor o in s.actors) if (o != a && o.InPlay) { float x = Vec3.Distance(o.pose.head, a.pose.head); if (o.Infected && a.Survivor) { if (x < 9) scared = Math.Max(scared, 1 - x / 9); } if (x < d) { d = x; near = o; } }
-                f.look = new BodyLook { kind = f.kind, life = a.life, act = a.act, actTime = a.actTime, actLength = a.actLength, infection = a.infection, turning = a.life == Life.Turning ? 5 - a.timer : -1, holdsLeft = a.item0 >= 0, holdsRight = a.item1 >= 0, stun = a.act == Act.Stunned ? 1 : 0, talk = f.talk, fear = own ? fear : scared, hurt = f.hurt, lookAt = near?.pose.head ?? default, looks = near != null }; f.rig.Update(f.pose, f.look, dt);
-                Actor I = me >= 0 ? s.actors[me] : null; f.solid = own || I == null || a.Infected != I.Infected || s.phase == MatchPhase.Results ? 1 : Near(a.pose.head, mine.head, space);
+                f.look = new BodyLook { kind = f.kind, life = a.life, act = a.act, actTime = a.actTime, actLength = a.actLength, maim = a.Infected ? a.maim : 0, variant = a.variant, fury = a.fury, push = f.push, flinch = f.flinch * f.flinch, dies = a.life == Life.Dying && !own, dead = Math.Max(0, Outbreak.Simulation.Match.CorpseTime - a.timer), infection = a.infection, turning = a.life == Life.Turning ? 5 - a.timer : -1, holdsLeft = a.item0 >= 0, holdsRight = a.item1 >= 0, stun = a.act == Act.Stunned ? 1 : 0, talk = f.talk, fear = own ? fear : scared, hurt = f.hurt, lookAt = near?.pose.head ?? default, looks = near != null }; Damaged(f, a, dt); f.rig.Update(f.pose, f.look, dt); if (f.rig.Thud()) fell(f.rig.place[f.rig.Index("chest")], f.kind);
+                Actor I = me >= 0 ? s.actors[me] : null; f.solid = own || I == null || a.Infected != I.Infected || s.phase == MatchPhase.Results ? 1 : Near(a.pose.head, mine.head, space); if (a.life == Life.Dying) f.solid = Math.Min(f.solid, Mathx.Clamp01((a.timer - (s.mode >= GameMode.Story ? 0 : Outbreak.Simulation.Match.CorpseTime - Outbreak.Simulation.Match.ReformTime)) / 1.6f));
             }
         }
+        /// <summary>A dead one has hit the floor.</summary>
+        public Action<Vec3, Creature> fell = (at, c) => { }; /// <summary>Whether wounds are to be seen at all.</summary>
+        public bool gore = true;
+        /// <summary>Damage that everybody knows of has its fixed place; the rest is where the blows were.</summary>
+        void Damaged(Figure f, Actor a, float dt)
+        {
+            f.flinch = Math.Max(0, f.flinch - dt * 3.6f); f.bloody = Math.Max(0, f.bloody - dt * 0.006f); if (a.act == Act.Stunned && a.actAim.SqrLength > 0.1f) f.push = a.actAim.Flat.Normalized; if (!a.Infected || a.maim == f.shown_) return; if (a.maim == 0) { f.Clear(); return; } float big = a.creature == Creature.Brute || a.creature == Creature.Warden ? 1.5f : a.creature == Creature.Origin ? 4 : 1;
+            foreach (Maim m in kinds) if ((a.maim & m) != 0 && (f.shown_ & m) == 0) f.Tear(f.rig.RestOf(m), (m == Maim.Ragged ? 0.15f : m == Maim.Torn ? 0.12f : m == Maim.LostLeft || m == Maim.LostRight ? 0.09f : m == Maim.HurtHead ? 0.055f : 0.07f) * big); f.shown_ = a.maim;
+        }
+        static readonly Maim[] kinds = { Maim.HurtLeft, Maim.HurtRight, Maim.HurtLegs, Maim.HurtHead, Maim.Torn, Maim.Ragged, Maim.LostLeft, Maim.LostRight };
         static float Near(Vec3 a, Vec3 b, float space) => space < 0.05f ? 1 : Mathx.Smooth(Mathx.Clamp01((Vec3.Distance(a, b) - space * 0.6f) / (space * 0.5f)));
 
         /// <summary>The holding area. Whoever has a seat and has been heard from stands about.</summary>
@@ -49,7 +64,13 @@ namespace Outbreak.Simulation
             Vec3 to = mine.head - at.position; float yaw = Vec3.Distance(mine.head, at.position) < 6 ? (float)Math.Atan2(to.x, to.z) : at.yaw, turn = m.shown ? m.pose.headRot.Yaw : at.yaw; turn += Mathx.Clamp(Mathx.WrapAngle(yaw - turn), -dt, dt); Pose p = Pose.At(at.position + Vec3.Up * (1.02f + 0.01f * Mathx.Sin(time * 1.3f)), turn); Quat q = Quat.FromYaw(turn); p.left = p.head + q * new Vec3(-0.36f, -0.3f + 0.05f * Mathx.Sin(time * 0.8f), 0.18f); p.right = p.head + q * new Vec3(0.36f, -0.22f + 0.1f * Mathx.Sin(time * 0.55f + 1), 0.22f);
             m = Show(Double, Creature.None, p); m.own = false; m.Dress(look, head, back); m.infected = 0; m.look = new BodyLook { life = Life.Active, turning = -1, lookAt = mine.head, looks = true }; m.rig.Update(p, m.look, dt);
         }
-        public void Event(in GameEvent e) { if (e.kind == EventKind.Hurt && e.actor >= 0 && e.actor < all.Length) all[e.actor].hurt = 0.6f; if (e.kind == EventKind.Strike && e.target >= 0 && e.target < all.Length) all[e.target].hurt = 0.5f; }
+        public void Event(in GameEvent e)
+        {
+            if (e.kind == EventKind.Wounded && e.actor >= 0 && e.actor < MatchState.Actors) { Figure v = all[e.actor], by = e.target >= 0 && e.target < MatchState.Actors ? all[e.target] : null; Harm harm = (Harm)(e.extra >> 4); if (v.shown && v.rig != null && v.kind != Creature.None) { v.push = by != null && by.shown ? (v.pose.head - by.pose.head).Flat.Normalized : v.pose.headRot.Forward.Flat * -1; v.flinch = Math.Min(1, v.flinch * 0.5f + e.value / 34); v.hurt = Math.Max(v.hurt, Math.Min(0.35f, e.value / 60)); if (e.value > 6 && harm != Harm.Shock && harm != Harm.Pulse && harm != Harm.Chem) v.Tear(v.rig.ToRest(e.position, (HitZone)(e.extra & 15)), (0.035f + 0.075f * Mathx.Clamp01(e.value / 60)) * ((HitZone)(e.extra & 15) == HitZone.Head ? 0.65f : 1) * (v.kind == Creature.Brute || v.kind == Creature.Warden ? 1.35f : v.kind == Creature.Origin ? 4 : 1)); if (by != null && by.kind == Creature.None && harm <= Harm.Edge) { by.bloody = Math.Min(1, by.bloody + 0.12f + e.value / 160); by.whose = v.kind; } } return; }
+            if (e.kind == EventKind.Hurt && e.actor >= 0 && e.actor < MatchState.Actors) { Figure v = all[e.actor]; if (v.kind == Creature.None) { v.bloody = Math.Min(1, v.bloody + e.value / 130); v.whose = Creature.None; if (v.shown && v.rig != null && e.value > 4) { Figure by = e.target >= 0 && e.target < MatchState.Actors ? all[e.target] : null; Vec3 side = by != null && by.shown ? (by.pose.head - v.pose.head).Flat.Normalized : v.pose.headRot.Forward; v.Tear(v.rig.ToRest(v.pose.Chest + side * 0.17f + Vec3.Up * (0.16f * (e.value % 3 - 1)), HitZone.Body), 0.05f + e.value / 500); } } }
+            if (e.kind == EventKind.Bandaged && e.actor >= 0 && e.actor < MatchState.Actors) { int w = e.target >= 0 && e.target < MatchState.Actors ? e.target : e.actor; all[w].Clear(); }
+            if (e.kind == EventKind.Hurt && e.actor >= 0 && e.actor < all.Length) all[e.actor].hurt = 0.6f; if (e.kind == EventKind.Strike && e.target >= 0 && e.target < all.Length) all[e.target].hurt = 0.5f;
+        }
 
         /// <summary>Every machine and everything that lies about or is carried, in the rooms that can be seen.</summary>
         public void Things(MatchWorld w, MatchState s, int me, in Pose mine, Func<int, bool> seen, List<Part> into, PlayerBody body = null)

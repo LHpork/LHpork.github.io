@@ -15,6 +15,7 @@ namespace Outbreak
     {
         sealed class Slab { public Mesh mesh; public int version = -1, room; public ushort[] order = Array.Empty<ushort>(); public readonly MaterialPropertyBlock look = new MaterialPropertyBlock(); }
 
+        static readonly int InnerAt = Id("_Inner"), Smear = Id("_Smear"), Wound = Id("_Wound"); readonly Vector4[] wounds = new Vector4[8];
         static readonly int Albedo = Id("_ObAlbedo"), Surface = Id("_ObSurface"), Decals = Id("_ObDecals"), Puffs = Id("_ObPuffs"), LettersAt = Id("_ObLetters"), LightAt = Id("_ObLight"), Mains = Id("_ObReflectMains"), Emergency = Id("_ObReflectEmergency"), Clock = Id("_ObTime"), Fog = Id("_ObFog"), FogColor = Id("_ObFogColor"), Exposure = Id("_ObExposure"), Pages = Id("_ObPages"), LampCount = Id("_ObLamps"), LampAt = Id("_ObLampAt"), LampColor = Id("_ObLampColor");
         static readonly int RoomMin = Id("_RoomMin"), RoomMax = Id("_RoomMax"), RoomEye = Id("_RoomEye"), RoomNo = Id("_Room"), Power = Id("_Power"), Own = Id("_Own"), Cube = Id("_Cube"), Size = Id("_Size"), Bright = Id("_Bright");
         static readonly int Suit = Id("_Suit"), Trim = Id("_Trim"), Glow = Id("_Glow"), GloveL = Id("_GloveL"), GloveR = Id("_GloveR"), Face = Id("_Face"), Face2 = Id("_Face2"), Bone = Id("_Bone"), Pulse = Id("_Pulse"), Infected = Id("_Infected"), Pattern = Id("_Pattern"), Flash = Id("_Flash"), Solid = Id("_Solid"), BodyA = Id("_A"), BodyB = Id("_B"), Mask = Id("_Mask");
@@ -106,7 +107,7 @@ namespace Outbreak
             foreach (BodyShot b in stage.bodies)
             {
                 if (!b.shown || b.solid < 0.02f) continue; Files.Body f = Files.Figure(b.kind); block.Clear(); LitBy(block, b.room, b.light, 0); for (int i = 0; i < b.count * 3; i++) bones[i] = new Vector4(b.bones[i * 4], b.bones[i * 4 + 1], b.bones[i * 4 + 2], b.bones[i * 4 + 3]); block.SetVectorArray(Bone, bones);
-                block.SetVector(Suit, b.suit.U4()); block.SetVector(Trim, b.trim.U4()); block.SetVector(Glow, b.glow.U4()); block.SetVector(GloveL, b.gloveL.U4()); block.SetVector(GloveR, b.gloveR.U4()); block.SetVector(Face, b.face.U4()); block.SetVector(Face2, b.face2.U4()); block.SetFloat(Pulse, b.pulse); block.SetFloat(Infected, b.infected); block.SetFloat(Pattern, b.pattern); block.SetFloat(Flash, b.flash); block.SetFloat(Solid, b.solid);
+                block.SetVector(Suit, b.suit.U4()); block.SetVector(Trim, b.trim.U4()); block.SetVector(Glow, b.glow.U4()); block.SetVector(GloveL, b.gloveL.U4()); block.SetVector(GloveR, b.gloveR.U4()); block.SetVector(Face, b.face.U4()); block.SetVector(Face2, b.face2.U4()); block.SetFloat(Pulse, b.pulse); block.SetFloat(Infected, b.infected); block.SetFloat(Pattern, b.pattern); block.SetFloat(Flash, b.flash); block.SetFloat(Solid, b.solid); block.SetVector(InnerAt, b.inner.U4()); block.SetVector(Smear, b.smear.U4()); for (int i = 0; i < 8; i++) wounds[i] = new Vector4(b.wounds[i * 4], b.wounds[i * 4 + 1], b.wounds[i * 4 + 2], b.wounds[i * 4 + 3]); block.SetVectorArray(Wound, wounds);
                 Graphics.RenderMesh(With(b.solid < 0.995f ? fading[(int)b.kind] : solid[(int)b.kind], block, new Bounds(b.at.U(), Vector3.one * (b.kind == Creature.Origin ? 40 : b.kind == Creature.Brute || b.kind == Creature.Warden ? 5 : 3.6f))), b.own ? f.arms : f.whole, 0, Matrix4x4.identity);
             }
         }

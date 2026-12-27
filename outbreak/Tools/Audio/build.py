@@ -14,7 +14,7 @@ def part(arg):
         dsp.save(out, name, x, Q[kind]); rows.append((name, kind, int(loop), len(x) / dsp.R, 1 if x.ndim == 1 else 2, 20 * np.log10(np.sqrt((x ** 2).mean()) + 1e-9), 20 * np.log10(np.abs(x).max() + 1e-9)))
     getattr(m, fn)(put); return rows
 if __name__ == '__main__':
-    out = sys.argv[1]; mods = sys.argv[2:] or ['music.cells', 'cuts.run', 'story.run', 'synth.ambience', 'synth.machines', 'music.hits', 'synth.body', 'synth.interface']; os.makedirs(out, exist_ok=True); bank = os.path.join(out, 'bank.txt'); old = {}
+    out = sys.argv[1]; mods = sys.argv[2:] or ['music.cells', 'cuts.run', 'story.run', 'synth.ambience', 'synth.machines', 'music.hits', 'synth.body', 'synth.interface', 'fight.weapons', 'fight.flesh', 'fight.voices', 'fight.dread']; os.makedirs(out, exist_ok=True); bank = os.path.join(out, 'bank.txt'); old = {}
     if os.path.exists(bank): old = {l.split()[0]: l.split() for l in open(bank).read().split('\n')[1:] if l}
     with ProcessPoolExecutor(4) as ex:
         for rows in ex.map(part, [(*m.split('.'), out) for m in mods]): old.update({r[0]: [r[0], r[1], str(r[2]), f'{r[3]:.3f}', str(r[4]), f'{r[5]:.1f}', f'{r[6]:.1f}'] for r in rows})

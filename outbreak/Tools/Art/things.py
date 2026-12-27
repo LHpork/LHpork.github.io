@@ -239,6 +239,20 @@ def Axe(m):
         for s in (-1, 1): m.quad((s * t[i], a0, z0), (s * t[i], b0, z0), (s * t[i + 1], b1, z1), (s * t[i + 1], a1, z1), mt, normal=(s, 0, 0))
         m.quad((-t[i], b0, z0), (t[i], b0, z0), (t[i + 1], b1, z1), (-t[i + 1], b1, z1), mt, normal=(0, 1, 0)); m.quad((-t[i], a0, z0), (t[i], a0, z0), (t[i + 1], a1, z1), (-t[i + 1], a1, z1), mt, normal=(0, -1, 0))
     m.tube([(0, .550, -.020), (0, .548, -.060), (0, .530, -.105)], .0095, P['steel'], 7); m.box((0, .5895, 0), (.012, .008, .022), P['steel'], .002)
+# ---- what comes off them. The cut end is at the origin, the rest hangs along +y.
+def flesh(c=0x8A3438): return M('growth', c)
+def cutend(m, r): m.cyl((0, .004, 0), r * .90, .026, flesh(0xB02A28), 12, bevel=.004); m.cyl((r * .15, -.022, 0), r * .30, .026, M('plastic', 0xC8B898), 8, bevel=.004); m.cyl((-r * .45, -.014, r * .2), r * .16, .016, M('plastic', 0xB8A888), 7, bevel=.003); [m.tube([(math.cos(a) * r * .7, .004, math.sin(a) * r * .7), (math.cos(a) * r * .8, -.022, math.sin(a) * r * .8), (math.cos(a + .4) * r * .7, -.045, math.sin(a + .4) * r * .7)], r * .10, flesh(0x7A1A1E), 5) for a in (.4, 1.9, 3.3, 5.0)]
+def limb(L, r, skin, claw, fat):
+    def f(m):
+        cutend(m, r); n = 11; blob(m, [((.004 * math.sin(q * 5), r * .80 + (L - r * .8) * q, .006 * math.sin(q * 3)), r * (.86 + .20 * math.sin(min(1, q * 1.5) * 3.14) - .16 * q)) for q in np.linspace(0, 1, n)] + [((0, L + .03, .004), r * .95), ((0, L + .055, .008), r * .85)], 33, 'growth', .006, skin)
+        for i, a in enumerate((-.42, -.12, .16, .44)):
+            u = np.array((math.sin(a), math.cos(a), .10)); b = np.array((0, L + .055, .006)) + u * .02; k = b + u * .065 * fat; e = k + (u + np.array((0, -.25, .85))) * .055 * fat; m.tube([b, k, e], r * .36, M('growth', skin), 6); m.tube([e, e + (u * .4 + np.array((0, -.1, .9))) * .022 * fat, e + (u * .2 + np.array((0, -.5, .9))) * .050 * fat], r * .20, M('plastic', claw), 5)
+    return f
+T['LimbLong'] = limb(.40, .028, 0xB49A8C, 0xB9AD94, 1.15); T['LimbHeavy'] = limb(.34, .080, 0x8A746A, 0x9A8A70, 1.5); T['LimbSoft'] = limb(.26, .046, 0x8A8576, 0xCFC6A4, .8)
+@thing
+def Gib0(m): blob(m, [((0, 0, 0), .026), ((.024, .006, .008), .018), ((-.016, .010, -.012), .017)], 12, 'growth', .010, 0x8A2A2C); m.tube([(-.02, .0, 0), (-.045, .012, .008), (-.062, .002, .02)], .0050, flesh(0x6A181C), 5)
+@thing
+def Gib1(m): blob(m, [((0, 0, 0), .019), ((.010, .022, .0), .016)], 13, 'growth', .008, 0x9A3A34); m.tube([(-.004, -.01, 0), (.004, -.04, .004), (.012, -.062, -.004)], .0070, M('plastic', 0xC8B898), 6)
 def main(*a):
     plans, tex, out = a[:-2], a[-2], a[-1]; kit.sheet(os.path.join(tex, 'decals.json')); made = {}
     def put(name, f, *q):

@@ -52,8 +52,30 @@ def letters(out):
     Image.fromarray(sheet).save(os.path.join(out, 'letters.png')); info.insert(0, f's {W} {H} {SPREAD}')
     for g in glyphs: x, y = put.get(id(g), (0, 0)); h, w = g[2].shape if g[2] is not None else (0, 0); info.append(f'g {g[0]} {g[1]} {x} {y} {w} {h} {g[3]:.2f} {g[4]:.2f} {g[5]:.2f}')
     open(os.path.join(out, 'letters.txt'), 'w').write('\n'.join(info) + '\n'); print('letters', W, H, len(glyphs))
+def stains(n, X, Y, R, A, noise):
+    """What stays on floors and walls."""
+    r = np.random.default_rng(31); out = []; soft = lambda f, w: np.clip(f / w + .5, 0, 1); rim = np.clip((1 - R) * 8, 0, 1)
+    def balls(c): f = np.zeros_like(R); [np.add(f, c_ * np.exp(-(((X - x) ** 2 + (Y - y) ** 2) / (s_ * s_))), out=f) for x, y, s_, c_ in c]; return f
+    def wet(f, k=.09): gx, gy = np.gradient(gaussian_filter(f, 4)); shine = np.clip((gx * .8 + gy * .6) * 26 - .25, 0, 1); return np.clip(.40 + .22 * noise(9, 3, 77) + shine * .55, .12, 1), soft(f - .5, k) * rim
+    for i in range(4):
+        c = [(r.normal(0, .10), r.normal(0, .10), r.uniform(.12, .24), 1.) for _ in range(7)]
+        for _ in range(26): a = r.uniform(0, 6.283); d = r.uniform(.25, .86); w = r.uniform(.018, .062) * (1.25 - d); [c.append((math.cos(a) * d * q, math.sin(a) * d * q, w * (.5 + .5 * q), .9)) for q in ((1, .93, .86, .78) if r.random() < .55 else (1,))]
+        out.append(wet(balls(c)))
+    for i in range(2):
+        c = [(r.uniform(-.35, .35), .62 + r.uniform(-.1, .12), r.uniform(.07, .16), 1.) for _ in range(8)]
+        for _ in range(9): x = r.uniform(-.55, .55); l = r.uniform(.3, 1.3); w = r.uniform(.016, .040); c += [(x + math.sin(q * 5 + i) * .015, .62 - q * l, w * (.8 + .5 * (q > .93)), .8) for q in np.linspace(0, 1, 28)]
+        out.append(wet(balls(c), .12))
+    for i in range(2): out.append(wet(np.clip(1.15 - R * 1.15 + noise(3, 4, 60 + i) * .26, 0, 1.2) * .95, .10))
+    v = noise(6, 5, 70); out.append((np.clip(.16 + v * .08, .02, .4), np.clip(1.05 - R * 1.25 + v * .30, 0, 1) ** 1.4 * rim))
+    g = 0; [g := np.maximum(g, np.clip(1 - np.abs((X * math.sin(a) - Y * math.cos(a)) + noise(5, 3, 80 + k) * .05) * (30 + 50 * R), 0, 1) * (X * math.cos(a) + Y * math.sin(a) > 0) * np.clip((l - R) * 6, 0, 1)) for k, (a, l) in enumerate(zip(np.linspace(0, 6.283, 9, endpoint=False) + r.uniform(-.25, .25, 9), r.uniform(.4, .95, 9)))]
+    d = R + noise(7, 3, 71) * .05; out.append((np.where(d < .17, .05, .55 + .4 * np.clip(1 - np.abs(d - .24) / .07, 0, 1)), np.clip(np.maximum(soft(.25 - d, .05), g * .8), 0, 1)))
+    f = balls([(r.normal(0, .3), r.normal(0, .3), r.uniform(.05, .12), .8) for _ in range(14)] + [q for _ in range(12) for a, b, e, h in [(r.uniform(0, 6.283), r.uniform(0, 6.283), r.uniform(.2, .8), r.uniform(.012, .03))] for q in [(math.cos(a + (b - 3) * .15 * t) * e * t, math.sin(a + (b - 3) * .15 * t) * e * t, h * (1.3 - t), .85) for t in np.linspace(.05, 1, 26)]]); out.append(wet(f))
+    c = [(x, y, .11, .7) for x in np.linspace(-.22, .22, 5) for y in np.linspace(-.45, -.02, 5)] + [(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, .062, .9) for x0, y0, x1, y1 in ((-.24, .02, -.34, .58), (-.08, .05, -.10, .74), (.08, .05, .12, .70), (.22, .0, .33, .52), (.24, -.30, .56, .02)) for t in np.linspace(0, 1, 9)]; q = balls(c); out.append((np.full_like(R, .5), soft(q - .55, .18) * np.clip(.65 + noise(14, 3, 90) * .7, 0, 1) * rim))
+    for i in range(4): out.append(wet(balls([(r.normal(0, .36), r.normal(0, .36), r.uniform(.03, .13), .95) for _ in range(5 + i * 3)])))
+    return out
 def puffs(out, n=256):
-    """Sixteen shapes in a 4 x 4 sheet: brightness (rgb) and cover (a). 0-3 smoke, 4-5 fire, 6-7 lightning, 8 glow, 9 spark, 10 ring, 11 drop, 12 motes, 13 splinter, 14 flare, 15 splash."""
+    """Shapes in a sheet of 4 x 8. The upper sixteen float in the air: brightness (rgb) and cover (a). 0-3 smoke, 4-5 fire, 6-7 lightning, 8 glow, 9 spark, 10 ring, 11 drop, 12 motes, 13 splinter, 14 flare, 15 splash.
+    The lower sixteen lie on something: 16-19 splashes, 20-21 streaks, 22-23 pools, 24 soot, 25 a hole in a hard wall, 26 torn threads, 27 a hand, 28-31 drops."""
     r = np.random.default_rng(8); q = (np.arange(n) + .5) / n * 2 - 1; X, Y = np.meshgrid(q, -q); R = np.hypot(X, Y); A = np.arctan2(X, Y)
     def noise(f, o=5, s=0):
         g = np.random.default_rng(s); v = 0; a = 1
@@ -73,7 +95,7 @@ def puffs(out, n=256):
     d = np.hypot(X, Y + .2) / .55; out_.append((np.clip(.45 + .8 * np.exp(-((X + .18) ** 2 + (Y + .02) ** 2) * 40), 0, 1), np.clip((1 - np.hypot(X / (.42 * np.clip((.95 - Y) / 1.3, .02, 1)), (Y + .22) / .70)) * 6, 0, 1)))
     m = np.zeros_like(R); [np.maximum(m, np.clip(1 - np.hypot(X - a, Y - b) / c, 0, 1) ** 1.2, out=m) for a, b, c in zip(r.uniform(-.75, .75, 22), r.uniform(-.75, .75, 22), r.uniform(.03, .11, 22))]; out_.append((np.ones_like(R), m))
     im = Image.new('L', (n * 4, n * 4), 0); ImageDraw.Draw(im).polygon([(n * 1.6, n * .3), (n * 2.7, n * 1.5), (n * 2.3, n * 3.7), (n * 1.3, n * 2.4)], fill=255); a = np.asarray(im.resize((n, n), Image.LANCZOS), float) / 255; out_.append((np.clip(.55 + X * .5 + Y * .3, .2, 1), a)); out_.append((np.ones_like(R), np.clip(g ** 3 + np.exp(-np.abs(Y) * 40) * g ** 1.3 * .8 + np.exp(-np.abs(X) * 60) * g ** 2 * .4, 0, 1)))
-    v = np.interp((A / 6.2832 + .5) * 36 % 36, np.arange(37), np.append(s := r.uniform(.25, .95, 36), s[0])); c = np.clip((v - R) * 9, 0, 1) * np.clip((R - .10) * 6, .35, 1); out_.append((np.clip(.6 + noise(8, 3, 40) * .3, .2, 1), c * edge)); sheet = np.zeros((n * 4, n * 4, 4), np.uint8)
+    v = np.interp((A / 6.2832 + .5) * 36 % 36, np.arange(37), np.append(s := r.uniform(.25, .95, 36), s[0])); c = np.clip((v - R) * 9, 0, 1) * np.clip((R - .10) * 6, .35, 1); out_.append((np.clip(.6 + noise(8, 3, 40) * .3, .2, 1), c * edge)); [out_.append(x) for x in stains(n, X, Y, R, A, noise)]; sheet = np.zeros((n * 8, n * 4, 4), np.uint8)
     for i, (l, c) in enumerate(out_): y, x = divmod(i, 4); sheet[y * n:(y + 1) * n, x * n:(x + 1) * n] = np.dstack([np.round(np.clip(l, 0, 1) * 255)] * 3 + [np.round(np.clip(c, 0, 1) * 255)])
     Image.fromarray(sheet).save(os.path.join(out, 'puffs.png')); print('puffs', len(out_))
 if __name__ == '__main__': os.makedirs(sys.argv[1], exist_ok=True); letters(sys.argv[1]); puffs(sys.argv[1])

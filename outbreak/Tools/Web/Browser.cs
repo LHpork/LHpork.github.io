@@ -61,7 +61,20 @@ namespace Outbreak.Web
 
         [JSExport] internal static void Play(string what) { if (what == "training") game.Train(); else game.Solo((GameMode)Enum.Parse(typeof(GameMode), what, true)); }
         /// <summary>What a test does without hands: the same calls the terminals make.</summary>
-        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; case "mission": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2]), false, w.Length < 4); break; case "arena": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2])); break; case "up": game.Ascend(); break; case "friend": game.online.AddFriend(w[1], t => game.Tell(t)); break; case "accept": foreach (Friend f in new List<Friend>(game.online.Friends)) if (f.asks) game.online.Accept(f); break; case "invite": game.Share(false, c => { if (c != null) game.online.Invite(game.online.Friends[0], c); }); break; } }
+        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; case "mission": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2]), false, w.Length < 4); break; case "arena": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2])); break; case "up": game.Ascend(); break; case "friend": game.online.AddFriend(w[1], t => game.Tell(t)); break; case "accept": foreach (Friend f in new List<Friend>(game.online.Friends)) if (f.asks) game.online.Accept(f); break; case "invite": game.Share(false, c => { if (c != null) game.online.Invite(game.online.Friends[0], c); }); break; default: Stage_(w); break; } }
+        /// <summary>For pictures, and only for somebody who plays alone: a creature that stands still, and what is done to it.</summary>
+        static void Stage_(string[] w)
+        {
+            Match m = game.Alone ? game.Hosted : null; if (m == null) return; Actor me = m.state.actors[game.Seat], v = m.state.actors[7]; float N(int k, float or) => w.Length > k ? float.Parse(w[k], System.Globalization.CultureInfo.InvariantCulture) : or; T E<T>(int k) => (T)Enum.Parse(typeof(T), w[k], true);
+            switch (w[0])
+            {
+                case "beast": foreach (Actor x in m.state.actors) if (x != me) { x.used = false; m.brains[x.index] = null; } v.used = true; v.connected = false; v.team = Team.Infected; v.life = Life.Active; v.creature = E<Creature>(1); Match.Mend(v); v.act = Act.None; Vec3 f = me.pose.headRot.Forward.Flat.Normalized, at = me.pose.head + f * N(2, 2) + Vec3.FromYaw(me.pose.headRot.Yaw + Mathx.Pi / 2) * N(3, 0); if (m.place.world.Raycast(at, at + Vec3.Down * 9, out Hit h, ColliderFlags.Minor)) at = h.position + Vec3.Up * Hitbox.Height(v.creature); v.pose = Pose.At(at, (float)Math.Atan2(-f.x, -f.z) + N(4, 0)); v.history.Clear(); break;
+                case "hit": Vec3 way = (v.pose.head - me.pose.head).Flat.Normalized; HitZone z = E<HitZone>(1); Vec3 on = (z == HitZone.Head ? v.pose.head : z == HitZone.ArmLeft ? v.pose.left : z == HitZone.ArmRight ? v.pose.right : z == HitZone.Legs ? v.pose.head + Vec3.Down * Hitbox.Height(v.creature) * 0.75f : v.pose.Chest) - way * 0.14f + new Vec3(N(5, 0), N(6, 0), 0); v.immune = 0; m.Wound(v, me, E<Harm>(2), N(3, 20), N(4, 5), z, on, way); break;
+                case "die": m.Die(v, me, w.Length > 1 ? E<Harm>(1) : Harm.Blunt); break; case "burn": m.Ignite(v, me, N(1, 6)); break;
+                case "give": Item it = m.Spawn(E<ItemKind>(1), me.pose.right, 0, Match.Charges(E<ItemKind>(1))); m.Apply(me.index, new Command { kind = CommandKind.Take, target = it.index, hand = (int)N(2, 1), position = it.position }); break;
+                case "gore": game.settings.gore = (byte)N(1, 2); break;
+            }
+        }
         [JSExport] internal static void Restart() => game.body.arms.Restart();
         [JSExport] internal static void Pause(bool on) => game.Pause(on);
         [JSExport] internal static string Me() => game.profile.name;
@@ -125,7 +138,7 @@ namespace Outbreak.Web
             int table = 80, section = 0; n = 100; void Next() { ((int*)o)[table + section++] = n; }
             Next(); I(stage.power.Length); for (int k = 0; k < stage.power.Length; k++) { F(k < game.sight.seen.Length && game.sight.seen[k] ? 1 : 0); F(stage.power[k]); }
             Next(); I(stage.parts.Count); for (int k = 0; k < stage.parts.Count; k++) { Part p = stage.parts[k]; I(Number(p.mesh)); I(stage.partRoom[k]); F(p.at); F(p.turn); F(p.scale); F(p.lamp); F(stage.partLight, k * 18, 18); }
-            Next(); int count = n; I(0); foreach (BodyShot b in stage.bodies) { if (!b.shown || b.solid < 0.02f) continue; ((int*)o)[count]++; I((int)b.kind); I(b.own ? 1 : 0); I(b.room); F(b.at); F(b.light, 0, 18); F(b.suit); F(b.trim); F(b.glow); F(b.gloveL); F(b.gloveR); F(b.face); F(b.face2); F(b.pulse); F(b.infected); F(b.pattern); F(b.flash); F(b.solid); F(b.bones, 0, BodyShot.Most * 12); }
+            Next(); int count = n; I(0); foreach (BodyShot b in stage.bodies) { if (!b.shown || b.solid < 0.02f) continue; ((int*)o)[count]++; I((int)b.kind); I(b.own ? 1 : 0); I(b.room); F(b.at); F(b.light, 0, 18); F(b.suit); F(b.trim); F(b.glow); F(b.gloveL); F(b.gloveR); F(b.face); F(b.face2); F(b.pulse); F(b.infected); F(b.pattern); F(b.flash); F(b.solid); F(b.inner); F(b.smear); F(b.wounds, 0, 32); F(b.bones, 0, BodyShot.Most * 12); }
             Next(); I(stage.puffCount); I((int)puffs.AddrOfPinnedObject());
             Next(); count = n; I(0); foreach (Panel p in game.screens.panels) Slab(p, count);
             Next(); for (int h = 0; h < 2; h++) { Beam b = game.screens.beams[h]; F(b.on ? 1 : 0); F(b.from); F(b.to); }

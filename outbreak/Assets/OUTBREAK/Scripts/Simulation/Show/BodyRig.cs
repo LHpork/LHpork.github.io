@@ -11,6 +11,8 @@ namespace Outbreak.Simulation
         public float infection, turning;
         /// <summary>0..1.</summary>
         public float fear, talk, hurt, stun;
+        /// <summary>What no longer works on it; whether it is dying, and for how many seconds; the way it was pushed just now, and how hard (0..1).</summary>
+        public Maim maim; public bool dies; public float dead; public Vec3 push; public float flinch, fury; public byte variant;
         public bool holdsLeft, holdsRight; public Vec3 lookAt; public bool looks;
     }
 
@@ -19,7 +21,7 @@ namespace Outbreak.Simulation
 
     /// <summary>Turns a head and two hands into a whole body: spine, stretching arms, fingers, legs that step or dangle, jaw, ears, sacs.
     /// Bones rest without rotation, so a bone is a place, a turn and a scale, all in the world.</summary>
-    public sealed class BodyRig
+    public sealed partial class BodyRig
     {
         public readonly Bone[] bones; public readonly Vec3[] place, scale; public readonly Quat[] turn;
         /// <summary>For the shader: how brightly the glowing parts burn, 0..1.</summary>
@@ -55,15 +57,15 @@ namespace Outbreak.Simulation
             style = Of(kind); eye = style.eye == Vec3.Zero ? bones[head].rest : style.eye;
         }
         int Find(string s) => id.TryGetValue(s, out int i) ? i : -1; int Need(string s) => id.TryGetValue(s, out int i) ? i : throw new ArgumentException("a body without " + s);
-        Vec3 Rest(int i) => bones[i].rest;
+        public Vec3 Rest(int i) => bones[i].rest;
         public Vec3 Eye => eye; public int Index(string name) => Find(name);
 
         /// <summary>Forgets where the body was. Call it when somebody appears somewhere else.</summary>
         public void Reset() => started = false;
 
-        public void Update(in Pose pose, in BodyLook look, float dt)
+        public void Update(in Pose given, in BodyLook look, float dt)
         {
-            if (!pose.IsFinite) return; dt = Math.Min(dt, 0.1f); time += dt; Vec3 f = pose.headRot * Vec3.Forward; float yaw = Math.Abs(f.y) > 0.97f ? bodyYaw : (float)Math.Atan2(f.x, f.z); bool down = look.life == Life.Downed;
+            if (!given.IsFinite) return; dt = Math.Min(dt, 0.1f); time += dt; Pose pose = Hurts(given, look, dt); if (started && fallen > 0 && !look.dies) started = false; Vec3 f = pose.headRot * Vec3.Forward; float yaw = Math.Abs(f.y) > 0.97f ? bodyYaw : (float)Math.Atan2(f.x, f.z); bool down = look.life == Life.Downed || fallen > 0.35f;
             if (!started || (pose.head - place[head]).SqrLength > 9) { started = true; bodyYaw = yaw; lean = style.lean; hip = Vec3.Zero; hipSpeed = Vec3.Zero; for (int s = 0; s < 2; s++) { stepping[s] = 1; sole[s] = from[s] = pose.head + Quat.FromYaw(yaw) * (Rest(foot[s]) - eye); } }
 
             // which way the body faces: with the head, but late, and pulled along by the hands
@@ -71,11 +73,11 @@ namespace Outbreak.Simulation
             float off = Mathx.WrapAngle(want - bodyYaw); bodyYaw += off * Mathx.Damp(0.09f, dt); off = Mathx.WrapAngle(yaw - bodyYaw); if (Math.Abs(off) > 1) bodyYaw += off - Math.Sign(off); bodyYaw = Mathx.WrapAngle(bodyYaw);
             float pace = pose.velocity.Flat.Length, forward = Vec3.Dot(pose.velocity, Vec3.FromYaw(bodyYaw)), p01 = Phase(look); breath += dt * style.breathRate * (1 + look.fear * 0.8f + pace * 0.12f) * (look.act == Act.Stunned ? 1.6f : 1); float air = (float)Math.Sin(breath * Mathx.Tau * 0.5f);
             if (pose.velocity.y - lastVelocity.y > 1.6f && lastVelocity.y < -1) land = Mathx.Clamp01((pose.velocity.y - lastVelocity.y) * 0.16f); lastVelocity = pose.velocity; land = Math.Max(0, land - dt * 3.4f);
-            float leanTo = style.lean + Mathx.Clamp(forward * 0.05f, -0.25f, 0.4f) + Math.Max(0, -f.y - 0.35f) * 0.5f; if (down) leanTo = 1.32f; else if (look.act == Act.Coil || look.act == Act.Brace) leanTo += 0.45f * p01; else if (look.act == Act.Pounce || look.act == Act.Charge) leanTo += 0.75f; else if (look.act == Act.Inhale) leanTo -= 0.35f * p01; else if (look.act == Act.Scream) leanTo += 0.25f; else if (look.act == Act.RaiseFists) leanTo -= 0.3f * p01; else if (look.act == Act.Slam) leanTo += 0.5f; else if (look.act == Act.Feeding) leanTo += 0.5f;
+            float leanTo = style.lean + Mathx.Clamp(forward * 0.05f, -0.25f, 0.4f) + Math.Max(0, -f.y - 0.35f) * 0.5f; if (down) leanTo = look.dies ? 1.32f * Mathx.Clamp01(fallen * 1.3f) + 0.12f : 1.32f; else if (look.act == Act.Coil || look.act == Act.Brace) leanTo += 0.45f * p01; else if (look.act == Act.Pounce || look.act == Act.Charge) leanTo += 0.75f; else if (look.act == Act.Inhale) leanTo -= 0.35f * p01; else if (look.act == Act.Scream) leanTo += 0.25f; else if (look.act == Act.RaiseFists) leanTo -= 0.3f * p01; else if (look.act == Act.Slam) leanTo += 0.5f; else if (look.act == Act.Feeding) leanTo += 0.5f;
             if ((pose.flags & 32) != 0) leanTo = 1.1f; lean += (leanTo - lean) * Mathx.Damp(0.07f, dt); float tremor = Tremor(look); shake = tremor;
 
             Vec3 Jitter(int k) => tremor <= 0 ? Vec3.Zero : new Vec3((float)Math.Sin(time * 47 + k * 2.1f), (float)Math.Sin(time * 53 + k * 3.7f), (float)Math.Sin(time * 41 + k * 1.3f)) * (tremor * 0.012f);
-            Quat body = Quat.FromYaw(bodyYaw) * Quat.AxisAngle(Vec3.Right, lean) * Quat.AxisAngle(Vec3.Forward, look.act == Act.Stunned ? (float)Math.Sin(time * 5) * 0.12f : 0); Quat skull = pose.headRot; if (look.act == Act.Stunned) skull = skull * Quat.Euler(0.35f + 0.1f * (float)Math.Sin(time * 4.4f), 0, (float)Math.Sin(time * 5.3f) * 0.3f);
+            Quat body = Reeling(look) * Quat.FromYaw(bodyYaw) * Quat.AxisAngle(Vec3.Right, lean) * Quat.AxisAngle(Vec3.Forward, look.act == Act.Stunned ? (float)Math.Sin(time * 5) * 0.12f : 0); Quat skull = pose.headRot; if (look.act == Act.Stunned && !look.dies) skull = skull * Quat.Euler(0.35f + 0.1f * (float)Math.Sin(time * 4.4f), 0, (float)Math.Sin(time * 5.3f) * 0.3f);
             Set(head, pose.head + skull * (Rest(head) - eye) + Jitter(0), skull); int below = head;
             if (neck >= 0) { Hang(neck, below, Quat.Slerp(skull, body, 0.55f)); below = neck; }
             Hang(chest, below, body); scale[chest] = Vec3.One * (1 + (kind == Creature.None ? 0.008f : 0.018f) * air + (look.act == Act.Inhale ? 0.10f * p01 : look.act == Act.Exhale ? -0.04f : 0)); place[chest] += Jitter(1);
@@ -86,11 +88,11 @@ namespace Outbreak.Simulation
             Quat bend = Between(ideal - place[chest], swing) * body; if (spine >= 0) Set(spine, place[chest] + Quat.Slerp(body, bend, 0.5f) * (Rest(spine) - Rest(chest)), Quat.Slerp(body, bend, 0.5f)); Set(pelvis, hip, bend);
 
             for (int s = 0; s < 2; s++) { Arm(s, pose, look, body, dt); Leg(s, pose, look, down, dt); }
-            Extras(pose, look, p01, air, dt);
+            Extras(pose, look, p01, air, dt); Missing(look);
         }
 
         static float Phase(in BodyLook l) => l.actLength > 0.01f ? Mathx.Clamp01(l.actTime / l.actLength) : 1;
-        float Tremor(in BodyLook l) { float t = l.stun * 0.8f + (l.act == Act.Scream ? 1.2f : l.act == Act.Coil || l.act == Act.Brace ? 0.35f : l.act == Act.Inhale ? 0.25f : l.act == Act.RaiseFists ? 0.3f : 0); if (l.turning >= 0) t += 0.4f + 1.6f * Mathx.Clamp01(l.turning / 5); if (l.life == Life.Downed) t += 0.25f; return t + Math.Max(0, l.fear - 0.6f) * 0.5f; }
+        float Tremor(in BodyLook l) { if (l.dies) return writhe; float t = l.stun * 0.8f + (l.act == Act.Scream ? 1.2f : l.act == Act.Coil || l.act == Act.Brace ? 0.35f : l.act == Act.Inhale ? 0.25f : l.act == Act.RaiseFists ? 0.3f : 0); if (l.turning >= 0) t += 0.4f + 1.6f * Mathx.Clamp01(l.turning / 5); if (l.life == Life.Downed) t += 0.25f; return t + Math.Max(0, l.fear - 0.6f) * 0.5f; }
         void Set(int i, Vec3 p, Quat q) { place[i] = p; turn[i] = q; }
         /// <summary>Puts the lower of two bones so that the upper one stays where it is.</summary>
         void Hang(int lower, int upper, Quat q) => Set(lower, place[upper] + q * (Rest(lower) - Rest(upper)), q);
@@ -125,11 +127,11 @@ namespace Outbreak.Simulation
         void Leg(int s, in Pose pose, in BodyLook look, bool down, float dt)
         {
             Quat r = turn[pelvis]; Vec3 root = place[pelvis] + r * (Rest(thigh[s]) - Rest(pelvis)); float a = (Rest(shin[s]) - Rest(thigh[s])).Length, b = (Rest(foot[s]) - Rest(shin[s])).Length, full = (a + b) * 0.985f, ankle = Rest(foot[s]).y; Quat face = Quat.FromYaw(bodyYaw); float g = s == 0 ? -1 : 1;
-            Vec3 side = face * new Vec3(Rest(foot[s]).x, 0, Rest(foot[s]).z - Rest(pelvis).z); Vec3 home = place[pelvis].Flat + side + pose.velocity.Flat * 0.10f; float ground = float.NaN; if (floor != null) ground = floor(new Vec3(home.x, root.y + 0.1f, home.z), full + ankle + 0.35f); bool stands = !float.IsNaN(ground) && root.y - ground < full + ankle + 0.10f && !down && kind != Creature.Origin && look.act != Act.Pounce && (pose.flags & 32) == 0; Vec3 goal; Quat sole_;
+            Vec3 side = face * new Vec3(Rest(foot[s]).x, 0, Rest(foot[s]).z - Rest(pelvis).z); Vec3 home = place[pelvis].Flat + side + pose.velocity.Flat * 0.10f; bool lame = s == 1 && (look.maim & Maim.HurtLegs) != 0; if (lame) home -= pose.velocity.Flat * 0.09f; float ground = float.NaN; if (floor != null) ground = floor(new Vec3(home.x, root.y + 0.1f, home.z), full + ankle + 0.35f); bool stands = !float.IsNaN(ground) && root.y - ground < full + ankle + 0.10f && !down && kind != Creature.Origin && look.act != Act.Pounce && (pose.flags & 32) == 0; Vec3 goal; Quat sole_;
             if (stands)
             {
                 home.y = ground; float gap = (sole[s] - home).FlatLength; bool other = stepping[1 - s] >= 1; if (stepping[s] >= 1 && (gap > style.stepLength && other || gap > style.stepLength * 2.2f || Math.Abs(sole[s].y - ground) > 0.12f)) { stepping[s] = 0; from[s] = sole[s]; }
-                if (stepping[s] < 1) { stepping[s] = Math.Min(1, stepping[s] + dt / (style.stepTime / (1 + pose.velocity.Flat.Length * 0.12f))); float t = Mathx.Smooth(stepping[s]); sole[s] = Vec3.Lerp(from[s], home, t); sole[s].y += (float)Math.Sin(t * Mathx.Pi) * 0.09f; }
+                if (stepping[s] < 1) { stepping[s] = Math.Min(1, stepping[s] + dt / (style.stepTime / (1 + pose.velocity.Flat.Length * 0.12f)) * (lame ? 0.6f : 1)); float t = Mathx.Smooth(stepping[s]); sole[s] = Vec3.Lerp(from[s], home, t); sole[s].y += (float)Math.Sin(t * Mathx.Pi) * (lame ? 0.02f : 0.09f); }
                 goal = sole[s] + Vec3.Up * ankle; sole_ = face;
             }
             else
