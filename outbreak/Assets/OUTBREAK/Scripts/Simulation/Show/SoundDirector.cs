@@ -244,7 +244,7 @@ namespace Outbreak.Simulation
 
         // ---- other bodies: they touch the world too
 
-        sealed class Steps { public Vec3 left, right; public bool on0, on1; public float quiet, call = 3, breath; }
+        sealed class Steps { public Vec3 left, right; public bool on0, on1; public float quiet, call = 3; }
         readonly Dictionary<int, Steps> hands = new Dictionary<int, Steps>();
         void Others(float dt)
         {

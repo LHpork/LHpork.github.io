@@ -13,12 +13,13 @@ namespace Outbreak.Simulation
     public sealed partial class Screens
     {
         enum Page { None, Reveal, Choose, Down, Out, Results, Menu, Link, Invite }
-        readonly Game g; readonly Letters letters; public readonly List<Panel> panels = new List<Panel>(); readonly Panel wrist, front, words; readonly Panel[] tags = new Panel[2]; public readonly Beam[] beams = new Beam[2]; readonly bool[] holds = new bool[2]; float time; Page page; float pageFor; bool menu, menuWas; string asked = "", askedCode = ""; float askedLeft;
+        readonly Game g; readonly Letters letters; public readonly List<Panel> panels = new List<Panel>(); readonly Panel wrist, front, words; readonly Panel[] tags = new Panel[2], names = new Panel[MatchState.Players]; public readonly Beam[] beams = new Beam[2]; readonly bool[] holds = new bool[2]; float time; Page page; float pageFor; bool menu, menuWas; string asked = "", askedCode = ""; float askedLeft;
         Settings S => g.settings; Profile P => g.profile;
 
         public Screens(Game g)
         {
             this.g = g; letters = g.files.letters; wrist = Make("wrist", 430, 320, 0.00036f, Wrist); wrist.every = 0.1f; wrist.glass = true; front = Make("front", 1160, 720, 0.0008f, Front); front.every = 0.05f; front.glass = true; front.shown = false; words = Make("words", 1200, 300, 0.0009f, Words); words.every = 0.1f; words.glass = true; words.touchable = false; for (int h = 0; h < 2; h++) { int k = h; tags[h] = Make("tag" + h, 420, 76, 0.0005f, u => Tag(u, k)); tags[h].every = 0.1f; tags[h].glass = true; tags[h].touchable = false; tags[h].shown = false; }
+            for (int i = 0; i < names.Length; i++) { int k = i; names[i] = Make("name" + i, 520, 84, 0.0007f, u => Name(u, k)); names[i].every = 0.15f; names[i].glass = true; names[i].touchable = false; names[i].shown = false; }
         }
         Panel Make(string id, float w, float h, float unit, Action<Ui> draw) { var p = new Panel(id, letters, w, h, unit) { draw = draw }; p.ui.felt = Felt; p.ui.tint = Tint; return p; }
         void Felt(string kind, int hand) { switch (kind) { case "hover": g.sound.Flat("ui_hover", 0.25f, 1, 0, Bus.Interface); g.body.Shake(hand, 0.12f, 0.012f); break; case "slide": g.sound.Flat("ui_slide", 0.25f, 1, 0, Bus.Interface); g.body.Shake(hand, 0.1f, 0.01f); break; default: g.sound.Flat("ui_press", 0.6f, kind == "off" ? 0.85f : 1, 0, Bus.Interface); g.body.Shake(hand, 0.45f, 0.03f); break; } }
@@ -39,7 +40,7 @@ namespace Outbreak.Simulation
         /// <summary>A new place: its machines get their screens.</summary>
         public void Enter()
         {
-            panels.Clear(); pages.Clear(); panels.Add(wrist); panels.Add(front); panels.Add(words); panels.Add(tags[0]); panels.Add(tags[1]); page = Page.None; menu = false; revealFor = 0; LevelDef l = g.place.level;
+            panels.Clear(); pages.Clear(); panels.Add(wrist); panels.Add(front); panels.Add(words); panels.Add(tags[0]); panels.Add(tags[1]); foreach (Panel n in names) { n.shown = false; panels.Add(n); } page = Page.None; menu = false; revealFor = 0; LevelDef l = g.place.level;
             foreach (DeviceDef d in l.devices) { if (d.kind != DeviceKind.Terminal) continue; Action<Ui> draw = Machine(d.name); if (draw == null) continue; Panel p = Make(d.name, d.half.x * 2000, d.half.y * 2000, 0.001f, draw); p.Face(d.position + d.Facing * (d.half.z + 0.004f), d.Facing, Vec3.Up); p.every = 0.25f; p.touchable = l.id == "lobby"; p.reach = 3.6f; panels.Add(p); }
             if (l.id == "lobby") { Panel w = Make("wall", 2400, 1180, 0.001f, Wall); w.Face(new Vec3(0, 2.72f, 6.82f), Vec3.Forward * -1, Vec3.Up); w.every = 0.12f; w.touchable = false; panels.Add(w); }
         }
@@ -71,6 +72,7 @@ namespace Outbreak.Simulation
             // the words
             wordsTurn = !wordsPlaced ? yaw : wordsTurn + Drift(Mathx.WrapAngle(yaw - wordsTurn), 0.45f) * Mathx.Clamp01(dt * 4); wordsPlaced = true; Vec3 w = Vec3.FromYaw(wordsTurn); words.Face(Room(words, 0.0009f, head, w, 1.25f, 0.46f), (w * -1 + Vec3.Up * 0.33f).Normalized, Vec3.Up); words.shown = HasWords();
             for (int h = 0; h < 2; h++) { Focus f = g.body.focus[h]; bool on = f.Any && S.showHints && page == Page.None && !(g.body.atScreen[h]); tags[h].shown = on; if (!on) continue; Vec3 spot = me.Hand(h) + Vec3.Up * 0.11f; tags[h].Face(spot + (head - spot).Normalized * 0.05f, (head - spot).Normalized, Vec3.Up); }
+            Names(me, a, s);
             foreach (Panel p in panels) { if (p.shown && p.glass == false && Vec3.SqrDistance(p.at, head) > 400) continue; p.Update(dt, time); }
         }
         /// <summary>Where a glass can hang in front of somebody without going into a wall or into the floor. If it has to come nearer it becomes smaller, so that it looks the same.</summary>
@@ -87,7 +89,7 @@ namespace Outbreak.Simulation
             if (!a.used) return Page.Out; if (a.chooses && (a.life == Life.Turning || a.alpha && s.phase == MatchPhase.HeadStart)) return Page.Choose; if (revealFor > 0) return Page.Reveal; if (a.life == Life.Downed) return Page.Down; if (!a.InPlay) return outFor(a) ? Page.Out : Page.None; return Page.None;
         }
         bool outFor(Actor a) => true;
-        float revealFor; bool revealAlpha; string best = ""; float upgradeSaid = -99;
+        float revealFor; bool revealAlpha; float upgradeSaid = -99;
 
         public void Event(in GameEvent e)
         {

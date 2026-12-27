@@ -1,0 +1,69 @@
+// Living things: light from six directions, colour and relief from two pictures. The faces of the subjects are drawn here, behind their visors.
+Shader "Outbreak/Figure"
+{
+    Properties { [NoScaleOffset] _A ("Colour", 2D) = "grey" {} [NoScaleOffset] _B ("Relief", 2D) = "bump" {} _Mask ("Wears a suit", Float) = 0 }
+    SubShader
+    {
+        Tags { "RenderPipeline" = "UniversalPipeline" "RenderType" = "Opaque" "Queue" = "Geometry-10" }
+        Pass
+        {
+            Name "Figure" Tags { "LightMode" = "UniversalForward" } Cull Back ZWrite On
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_fragment _ OB_CHEAP
+            #pragma multi_compile_local_fragment _ OB_FADES
+            #include "Facility.hlsl"
+            TEXTURE2D(_A); SAMPLER(sampler_A); TEXTURE2D(_B); SAMPLER(sampler_B);
+            CBUFFER_START(UnityPerMaterial) float4 _RoomMin, _RoomMax, _RoomEye, _Cube[6], _Suit, _Trim, _Glow, _GloveL, _GloveR, _Face, _Face2, _Bone[120]; float _Room, _Power, _Mask, _Pulse, _Infected, _Pattern, _Flash, _Solid; CBUFFER_END
+            struct In { float3 position : POSITION; float3 normal : NORMAL; float4 tangent : TANGENT; float2 uv : TEXCOORD0; float4 bones : TEXCOORD1; float4 weights : TEXCOORD2; UNITY_VERTEX_INPUT_INSTANCE_ID };
+            struct Mid { float4 clip : SV_POSITION; float3 pos : TEXCOORD0; float3 normal : TEXCOORD1; float4 tangent : TEXCOORD2; float2 uv : TEXCOORD3; float3 rest : TEXCOORD4; UNITY_VERTEX_OUTPUT_STEREO };
+            Mid Vert(In i)
+            {
+                Mid o = (Mid)0; UNITY_SETUP_INSTANCE_ID(i); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o); int4 b = (int4)(i.bones * 255 + .5) * 3; float4 w = i.weights; float4 x = _Bone[b.x] * w.x + _Bone[b.y] * w.y + _Bone[b.z] * w.z + _Bone[b.w] * w.w, y = _Bone[b.x + 1] * w.x + _Bone[b.y + 1] * w.y + _Bone[b.z + 1] * w.z + _Bone[b.w + 1] * w.w, z = _Bone[b.x + 2] * w.x + _Bone[b.y + 2] * w.y + _Bone[b.z + 2] * w.z + _Bone[b.w + 2] * w.w;
+                float4 p = float4(i.position, 1); o.pos = float3(dot(x, p), dot(y, p), dot(z, p)); o.clip = TransformWorldToHClip(o.pos); o.normal = float3(dot(x.xyz, i.normal), dot(y.xyz, i.normal), dot(z.xyz, i.normal)); o.tangent = float4(dot(x.xyz, i.tangent.xyz), dot(y.xyz, i.tangent.xyz), dot(z.xyz, i.tangent.xyz), i.tangent.w); o.uv = i.uv; o.rest = i.position; return o;
+            }
+            float Oval(float2 q, float2 r) { return length(q / r) - 1; }
+            float Eye(float2 q, float s, float k)       // below 0 inside. q.x grows away from the nose
+            {
+                if (k < .5) return Oval(q, float2(.20, .25)); if (k < 1.5) return max(Oval(q, float2(.21, .22)), (q.y - .02 + q.x * .25) * 5); if (k < 2.5) return max(abs(q.x) / .18, abs(q.y) / .20) - 1; if (k < 3.5) return Oval(q, float2(.25, .075));
+                if (k < 4.5) return abs(Oval(q, float2(.20, .24)) + .15) - .17; if (k < 5.5) return s > 0 ? Oval(q, float2(.24, .28)) : Oval(q, float2(.12, .13)); if (k < 6.5) return max(min(abs(q.x + q.y), abs(q.x - q.y)) / .05, max(abs(q.x), abs(q.y)) / .19) - 1; return Oval(q, float2(.20, .25));
+            }
+            // What the lamps behind the visor show: x = light, y = the soft halo. p: -1..1 across the glass.
+            half2 Visor(float2 p)
+            {
+                float open = _Face.x, wide = _Face.y, k = _Face2.z, d = 9, row = floor(p.y * 14), bad = _Face2.y; p.x += bad * step(.62, Hash(float3(row, floor(_ObTime * 11), 3))) * (Hash(float3(row, floor(_ObTime * 17), 7)) - .5) * .5; float2 at = _Face.zw * float2(.17, .13) + float2(0, .04);
+                for (int i = 0; i < 2; i++) { float s = i == 0 ? -1 : 1; float2 q = p - at - float2(s * (k > 6.5 && k < 7.5 ? 0 : .43), 0); q.x *= s; float t = _Face2.x * .55; q = float2(q.x + q.y * t, q.y - q.x * t) / (1 + .28 * wide); q.y /= max(open, .07); d = min(d, Eye(q, s, k)); if (k > 7.5) { float2 u = p - at - float2(s * .17, .42); u.y /= max(open, .1); d = min(d, Oval(u, float2(.075, .085))); } }
+                if (_Face2.w > .02) { float m = abs(p.y + .50 - sin(p.x * 26 + _ObTime * 31) * .10 * _Face2.w * (1 - p.x * p.x * 9)) / .03; if (abs(p.x) < .30) d = min(d, m - 1); }
+                float px = fwidth(d) + .02, dots = lerp(.72 + .28 * sin(p.y * 88), 1, saturate(fwidth(p.y) * 40)); return half2((1 - smoothstep(-px, px, d)) * dots, exp(-max(d, 0) * 2.6) * .16);
+            }
+            half3 Printed(float3 p, half3 suit, half3 trim)       // patterns on the suit
+            {
+                float k = _Pattern, m = 0; UNITY_BRANCH if (k < .5) return suit;
+                if (k < 1.5) m = smoothstep(-.02, .02, sin((p.x + p.y) * 42)) * step(abs(p.y - .47), .075); else if (k < 2.5) m = smoothstep(-.002, .002, p.x); else if (k < 3.5) m = max(smoothstep(.93, .97, cos(p.x * 90)), smoothstep(.93, .97, cos(p.y * 90))) * .8; else if (k < 4.5) m = smoothstep(.30, .36, Soft(p * 11) + .4 * Soft(p * 29)); else if (k < 5.5) m = step(.66, Hash(floor(p * 9 + .5) + 5)) * .75;
+                else if (k < 6.5) m = (1 - smoothstep(.02, .10, abs(frac(Soft(p * 5) * 4) - .5))) * .9; else if (k < 7.5) m = step(.62, Hash(floor(p * 70))) * .7;
+                else if (k < 8.5) { float2 c = floor(p.xy * float2(6, 6.5) + .5), q = frac(p.xy * float2(6, 6.5) + .5) - .5; float d = Oval(q + float2(0, .08), float2(.15, .17)); for (int i = 0; i < 4; i++) { float x = (i - 1.5) * .09; d = min(d, Oval(q - float2(x, .16 - abs(x) * .35), float2(.04, .13))); } m = step(.55, Hash(float3(c, 2))) * (1 - smoothstep(-.1, .1, d)); }
+                else { float2 q = p.xy * float2(26, 10); m = step(.35, Hash(float3(floor(q.x / 6), floor(q.y), 1))) * step(abs(frac(q.y) - .5), .34) * step(abs(frac(q.x) - .5), .16) * step(.5, q.x - 6 * floor(q.x / 6)); }
+                return lerp(suit, trim * .9 + .02, m);
+            }
+            half4 Frag(Mid i) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+            #if defined(OB_FADES)
+                clip(_Solid - frac(52.9829189 * frac(dot(floor(i.clip.xy), float2(.06711056, .00583715)))) * .99 - .005);
+            #endif
+                Place o; o.room = _Room; o.power = _Power; o.lo = _RoomMin.xyz; o.hi = _RoomMax.xyz; o.eye = _RoomEye.xyz; half4 a = SAMPLE_TEXTURE2D(_A, sampler_A, i.uv), b = SAMPLE_TEXTURE2D(_B, sampler_B, i.uv); float3 Ng = normalize(i.normal), N = Bumped(b.xy, Ng, i.tangent, .04), V = normalize(GetCameraPositionWS() - i.pos);
+                UNITY_BRANCH if (_Mask > .5)
+                {
+                    half rest = max(0, 1 - max(a.r, max(a.g, a.b)) * 1.4), grow = 0; half3 base = (Printed(i.rest, _Suit.rgb, _Trim.rgb) * a.r + _Trim.rgb * a.g + (i.rest.x < 0 ? _GloveL.rgb : _GloveR.rgb) * a.b) * 1.05 + half3(.012, .014, .016) * rest, light = a.a > .3 ? _Glow.rgb * a.a * a.a * 1.6 : 0;
+                    UNITY_BRANCH if (_Infected > .01) { float3 q = i.rest * 9; grow = smoothstep(-.06, .06, _Infected * 1.5 - .62 - .5 * (Soft(q) + .5 * Soft(q * 2.3 + 5) + .3 * Soft(q * 5.1)) - (b.a - .7) * .3); base = lerp(base, half3(.20, .055, .06), grow * .85); }
+                    float2 f = (i.rest.xy - float2(0, .796)) / float2(.108, .083); float ff = dot(f, f); if (i.rest.z > .10 && ff < 1) { half2 e = Visor(f); base = lerp(half3(.009, .011, .013), base, smoothstep(.86, 1, ff)); b.z = .08; N = Ng; light += lerp(_Glow.rgb, half3(1, .16, .05), saturate(_Infected * 1.6 - .3)) * (e.x * 1.5 + e.y); grow = 0; }
+                    return Finish(Lit(o, i.pos, V, N, Ng, base, lerp(b.z, .3, grow), 0, CUBE(N, _Cube) * b.w) + light + base * _Flash, o, i.pos, i.clip.xy);
+                }
+                half3 skin = a.rgb * a.rgb, six = CUBE(N, _Cube), c = Lit(o, i.pos, V, N, Ng, skin, b.z, 0, six * b.w); half rim = pow(1 - saturate(dot(N, V)), 3); c += six * rim * .25 * skin + skin * a.a * (1.6 + _Pulse * 3) * 2.2 + skin * _Flash; return Finish(c, o, i.pos, i.clip.xy);
+            }
+            ENDHLSL
+        }
+    }
+}

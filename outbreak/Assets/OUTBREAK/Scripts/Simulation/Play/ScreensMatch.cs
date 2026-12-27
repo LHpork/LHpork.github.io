@@ -114,6 +114,23 @@ namespace Outbreak.Simulation
             if (!S.subtitles) { u.scale = 1; return; } int shown = 0; for (int i = g.sound.captions.Count - 1; i >= 0 && shown < 3; i--) { Caption c = g.sound.captions[i]; uint ink = c.speech ? Ink.White : Ink.Cyan; if (c.placed && !c.speech) { float b = Bearing(c.at); Line(c.text, Ink.Fade(ink, Mathx.Clamp01(c.left * 3)), 28, "body", "up", b); } else Line(c.text, Ink.Fade(ink, Mathx.Clamp01(c.left * 3)), 32); shown++; } u.scale = 1;
         }
 
+        // ---- who that is
+
+        /// <summary>Names float over those one belongs with, while one looks at them. Nobody gets to read the name of a hunter in the dark, or of the hunted.</summary>
+        void Names(in Pose me, Actor a, MatchState s)
+        {
+            for (int i = 0; i < names.Length; i++)
+            {
+                Figure f = g.cast.all[i]; Panel p = names[i]; p.shown = false; if (!f.shown || f.own || f.name == "" || f.solid < 0.5f) continue; if (g.InMatch && s.phase != MatchPhase.Results && a != null && a.InPlay && s.actors[i].Infected != a.Infected) continue; Vec3 to = f.pose.head - me.head; float d = to.Length, far = g.InMatch ? a != null && a.InPlay ? 6 : 14 : 9; if (d > far || d < 0.3f || Vec3.Dot(to / d, me.headRot.Forward) < 0.86f) continue; Room r = g.place.level.RoomAt(f.pose.head); if (r != null && !g.sight.seen[r.id]) continue;
+                Vec3 at = f.pose.head + Vec3.Up * (0.30f + 0.03f * d); p.shown = true; p.bright = Mathx.Clamp01((far - d) * 1.5f); p.ui.unit = 0.0005f + 0.00016f * d; p.Face(at, (me.head - at).WithY(0).Normalized, Vec3.Up);
+            }
+        }
+        void Name(Ui u, int i)
+        {
+            Figure f = g.cast.all[i]; Seat q = g.Lobby?.seats[i]; bool silent = q != null && g.Silenced(q.account), talks = f.talk > 0.06f, down = g.InMatch && g.State.actors[i].life == Life.Downed, ready = !g.InMatch && q != null && q.ready; string icon = down ? "heart" : silent ? "mute" : talks ? "mic" : ready ? "check" : null; uint ink = down ? Ink.Red : silent ? Ink.Dim : talks ? Ink.Teal : Ink.Green; float w = Math.Min(u.Measure("bold", 44, f.name), u.width - 110) + 44 + (icon != null ? 56 : 0), x = (u.width - w) / 2;
+            u.Box(x, 6, w, 72, Ink.Fade(Ink.Black, 0.55f), 20); if (icon != null) { u.Icon(icon, x + 44, 42, 48, ink); x += 56; } u.Fit(f.name, x + 22, 14, 44, u.width - 110, Ink.White, "bold");
+        }
+
         // ---- what lies under a hand
 
         void Tag(Ui u, int h)

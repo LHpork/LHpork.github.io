@@ -17,7 +17,8 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed class Game : IDisposable
     {
-        public readonly GameFiles files; public Settings settings; public Profile profile; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; public IOnline online = new NoOnline();
+        public readonly GameFiles files; public Settings settings; public Profile profile; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
+        public Stage stage; public IOnline online = new NoOnline();
         public GameSession session { get; private set; } public ClientSession Client => session?.Client; public int Seat => Client?.Seat ?? -1; public LobbyState Lobby => Client?.Lobby;
         /// <summary>What is true where the player stands: the match, or the holding area at rest.</summary>
         public MatchState State { get; private set; } public MatchWorld place { get; private set; } public bool InMatch => live != null; public Sight sight { get; private set; } public Actor Me => live != null && Seat >= 0 ? live.actors[Seat] : null; public float time { get; private set; }
@@ -162,7 +163,7 @@ namespace Outbreak.Simulation
         readonly List<GameEvent> early = new List<GameEvent>();
         void Event(GameEvent e)
         {
-            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); body.Event(e); cast.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
+            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); body.Event(e); cast.Event(e); stage?.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
         }
 
         // ---- one frame
@@ -174,7 +175,7 @@ namespace Outbreak.Simulation
             if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
             sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
-            particles.flashes = settings.reducedFlashes ? 0.25f : 1; particles.Update(me.head, live, dt); screens.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
+            particles.flashes = settings.reducedFlashes ? 0.25f : 1; particles.Update(me.head, live, dt); screens.Update(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
         }
         float tellIn; public bool Under(Vec3 p) { foreach (WaterVolume w in place.world.water) if (p.x > w.min.x && p.x < w.max.x && p.z > w.min.z && p.z < w.max.z && p.y < w.level && p.y > w.min.y - 0.5f) return true; return false; }
 

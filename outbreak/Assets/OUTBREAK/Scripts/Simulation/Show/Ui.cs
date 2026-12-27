@@ -135,8 +135,10 @@ namespace Outbreak.Simulation
         public float Point(int hand, Vec3 tip, Vec3 from, Vec3 way, bool trigger)
         {
             ref Pointer p = ref ui.pointers[hand]; bool held = trigger, pressed = trigger && !was[hand]; was[hand] = trigger; float U = ui.unit, w = width * U * 0.5f, h = height * U * 0.5f; bool dragged = p.held; p.on = p.down = p.touch = false; if (!shown || !touchable) { p.held = false; deep[hand] = 9; return 99; } Quat inv = turn.Inverse; Vec3 t = inv * (tip - at); float d = -t.z, before = deep[hand]; deep[hand] = d;
-            if (Math.Abs(t.x) < w + 0.01f && Math.Abs(t.y) < h + 0.01f && d < 0.12f && d > -0.12f) { p.on = p.touch = true; p.depth = d; p.x = t.x / U + width * 0.5f; p.y = height * 0.5f - t.y / U; p.down = d <= 0 && before > 0 && before < 0.3f; p.held = p.down || dragged && d < 0.012f; return 0; }
-            Vec3 o = inv * (from - at), r = inv * way; if (r.z < 0.05f || o.z > -0.05f) { p.held = false; return 99; } float k = -o.z / r.z; Vec3 q = o + r * k; if (k > reach || Math.Abs(q.x) > w || Math.Abs(q.y) > h) { if (!(dragged && held)) { p.held = false; return 99; } } p.on = true; p.depth = k; p.x = q.x / U + width * 0.5f; p.y = height * 0.5f - q.y / U; p.down = pressed; p.held = pressed || dragged && held; return k;
+            // A fingertip at the glass touches it. A hand that is merely close and points at something still points.
+            Vec3 o = inv * (from - at), r = inv * way; bool aims = r.z >= 0.05f && o.z <= -0.05f; float k = aims ? -o.z / r.z : 99; Vec3 q = o + r * k; aims = aims && k <= reach; bool meets = aims && Math.Abs(q.x) <= w && Math.Abs(q.y) <= h;
+            if (Math.Abs(t.x) < w + 0.01f && Math.Abs(t.y) < h + 0.01f && d < 0.12f && d > -0.12f && (d < 0.035f || !meets)) { p.on = p.touch = true; p.depth = d; p.x = t.x / U + width * 0.5f; p.y = height * 0.5f - t.y / U; p.down = d <= 0 && before > 0 && before < 0.3f; p.held = p.down || dragged && d < 0.012f; return 0; }
+            if (!meets && !(aims && dragged && held)) { p.held = false; return 99; } p.on = true; p.depth = k; p.x = q.x / U + width * 0.5f; p.y = height * 0.5f - q.y / U; p.down = pressed; p.held = pressed || dragged && held; return k;
         }
         /// <summary>The nearer panel has taken this hand.</summary>
         public void Lose(int hand) { ref Pointer p = ref ui.pointers[hand]; if (!p.touch) { p.on = p.down = p.held = false; } }

@@ -67,7 +67,7 @@ namespace Outbreak.Simulation
 
         // ---- people
 
-        int chosen = -1; bool reporting; float lastFriend; string friendName = ""; bool adding;
+        int chosen = -1; bool reporting; string friendName = ""; bool adding;
         void People(Ui u)
         {
             Frame(u, "FRIENDS", g.Account.StartsWith("lan-") ? "Local player" : "Signed in", "people"); LobbyState l = g.Lobby; Label(u, "IN THIS LOBBY", 30, 108); int n = 0; for (int i = 0; i < l.seats.Length; i++) { Seat s = l.seats[i]; if (!s.taken || i == g.Seat) continue; if (u.Button("p" + i, 30, 140 + n * 66, 420, 58, s.name, 0, g.Silenced(s.account) ? "mute" : "person", chosen == i)) { chosen = chosen == i ? -1 : i; reporting = false; } n++; } if (n == 0) u.Text("Nobody but you.", 34, 146, 28, Ink.Dim);

@@ -29,11 +29,11 @@ namespace Outbreak.Simulation
 
         readonly Dictionary<string, int> id = new Dictionary<string, int>(); readonly Creature kind; readonly Style style; readonly Vec3 eye;
         int head, neck, chest, spine, pelvis, jaw, sac, sacL, sacR; readonly int[] arm = new int[2], fore = new int[2], hand = new int[2], thigh = new int[2], shin = new int[2], foot = new int[2], ear = new int[2]; readonly int[,] finger = new int[2, 8];
-        float time, breath, blink, nextBlink = 2, lean, curlL, curlR, jawNow, shake, legUp; bool started; Vec3 hip, hipSpeed; readonly Vec3[] sole = new Vec3[2], from = new Vec3[2]; readonly float[] stepping = { 1, 1 }; readonly Vec3[] earSwing = new Vec3[2]; Rng dice = new Rng(77); Vec3 lastVelocity; float land;
+        float time, breath, blink, nextBlink = 2, lean, curlL, curlR, jawNow, shake; bool started; Vec3 hip, hipSpeed; readonly Vec3[] sole = new Vec3[2], from = new Vec3[2]; readonly float[] stepping = { 1, 1 }; readonly Vec3[] earSwing = new Vec3[2]; Rng dice = new Rng(77); Vec3 lastVelocity; float land;
 
         sealed class Style
         {
-            public Vec3 eye; public float palm = 0.045f, lean, elbowUp, stepLength = 0.28f, stepTime = 0.2f, stiffness = 60, damping = 9, curl = 0.28f, breathRate = 1.5f, kneeOut = 0.25f, crouch; public Vec3 trail;
+            public Vec3 eye; public float palm = 0.045f, lean, elbowUp, stepLength = 0.28f, stepTime = 0.2f, stiffness = 60, damping = 9, curl = 0.28f, breathRate = 1.5f, kneeOut = 0.25f;
         }
         static Style Of(Creature k) => k switch
         {

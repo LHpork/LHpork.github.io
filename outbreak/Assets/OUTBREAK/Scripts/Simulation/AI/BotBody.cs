@@ -16,7 +16,7 @@ namespace Outbreak.Simulation
         public Vec3? look, reach; public int reachHand = 1; public bool grip;
         /// <summary>A door that will not open.</summary>
         public int stuckAt = -1;
-        readonly List<int> path = new List<int>(256); int index; float along; Vec3 from; Vec3? leap; EdgeKind kind; float span = 1; Vec3 smoothHead, flight; bool flying; float flown, pause, perch, perchGoal, perchHeight, waited;
+        readonly List<int> path = new List<int>(256); int index; float along; Vec3 from; Vec3? leap; EdgeKind kind; float span = 1; Vec3 smoothHead, flight; bool flying; float flown, pause, perch, perchGoal, perchHeight;
         readonly Vec3[] plant = new Vec3[2], hand = new Vec3[2]; float gait; Vec3 lookNow = Vec3.Forward; NavGraph Nav => match.place.nav; CollisionWorld W => match.place.world;
 
         public BotBody(Match m, Actor a) { match = m; actor = a; }
@@ -54,7 +54,7 @@ namespace Outbreak.Simulation
             {
                 if (index >= path.Count - 1) return false; index = Math.Max(index, 0); int a = path[index], b = path[index + 1]; EdgeKind k = EdgeKind.Walk; int device = -1; bool found = index == 0 && Vec3.FlatDistance(feet, Nav.nodes[a].position) > 0.5f;
                 foreach (NavEdge e in Nav.Edges(a)) if (e.to == b) { k = e.kind; device = e.device; found = true; break; } if (!found) foreach (NavEdge e in Nav.Claws(a)) if (e.to == b) { k = e.kind; device = e.device; break; }
-                if (device >= 0 && !Open(device)) { left = 0; stuckAt = device; return false; } stuckAt = -1; waited = 0;
+                if (device >= 0 && !Open(device)) { left = 0; stuckAt = device; return false; } stuckAt = -1;
                 if (k == EdgeKind.Walk) { int far = Straighten(); index = far - 1; b = path[far]; }
                 from = feet; leap = Nav.nodes[b].position; kind = k; along = 0; Vec3 d = leap.Value - from; span = Math.Max(0.05f, k == EdgeKind.Climb ? Math.Abs(d.y) * 1.25f + d.FlatLength : k == EdgeKind.Drop ? d.FlatLength * 0.8f + Mathx.Sqrt(Math.Abs(d.y)) * 0.9f : k == EdgeKind.Hop ? d.Length * 1.2f + 0.35f : k == EdgeKind.Swim ? d.Length * 1.8f : d.Length);
             }

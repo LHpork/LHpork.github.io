@@ -21,7 +21,7 @@ namespace Outbreak.Simulation
     /// <summary>A network inside one process: for the host's own player, for solo play, and for tests that need a bad connection on demand.</summary>
     public sealed class MemoryNet
     {
-        sealed class Flight { public int from, to; public byte[] data; public float at; public int order; }
+        sealed class Flight { public int from, to; public byte[] data; public float at; }
         sealed class Port : ITransport
         {
             public MemoryNet net; public int id; public bool closed;

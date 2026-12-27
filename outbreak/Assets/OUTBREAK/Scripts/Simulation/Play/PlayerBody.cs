@@ -43,7 +43,7 @@ namespace Outbreak.Simulation
         MatchWorld place; MatchState state; int me = -1; float time; readonly Grasp[] grasps = { new Grasp(), new Grasp() }; Creature shape; Life was; float standing, vignette;
         sealed class Grasp
         {
-            public int device = -1; public Vec3 from; public float value, start, last, sendIn, wrong; public bool gripWas, triggerWas, using_, plugged; public float useFor, strikeIn, hitIn, itemQuiet, rescueIn; public int wanted = -1; public float wantedFor; public readonly Vec3[] trail = new Vec3[5]; public readonly float[] steps = new float[5]; public int k; public int item = -1; public float touched;
+            public int device = -1; public Vec3 from; public float value, start, last, sendIn, wrong; public bool gripWas, triggerWas, using_, plugged; public float useFor, strikeIn, hitIn, itemQuiet; public int wanted = -1; public float wantedFor; public readonly Vec3[] trail = new Vec3[5]; public readonly float[] steps = new float[5]; public int k; public int item = -1; public float touched;
         }
 
         public PlayerBody(Settings settings, Balance balance) { this.settings = settings; this.balance = balance; }

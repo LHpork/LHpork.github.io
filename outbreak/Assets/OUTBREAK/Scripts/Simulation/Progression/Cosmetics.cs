@@ -26,8 +26,10 @@ namespace Outbreak.Simulation
             Add(E, "ROUND"); Add(E, "TIRED"); Add(E, "SQUARE"); Add(E, "SLITS", 3); Add(E, "RINGS", 6); Add(E, "UNEVEN", 0, 200); Add(E, "CROSSES", 0, 200); Add(E, "ONE", 11); Add(E, "FOUR", feat: "THEY LISTEN");
             Add(H, "NOTHING"); Add(H, "WORK LAMP", 2); Add(H, "EAR DEFENDERS", 5); Add(H, "PLUSH EARS", 0, 400); Add(H, "SPROUT", 0, 350); Add(H, "TRAFFIC CONE", 0, 600); Add(H, "ANTENNA", 9); Add(H, "PAPER CROWN", feat: "WAY OUT"); Add(H, "BANDAGE", feat: "FIRST AIDER");
             Add(B, "NOTHING"); Add(B, "AIR TANK", 3); Add(B, "FIELD KIT", 6); Add(B, "SPOOL", 0, 400); Add(B, "LUNCHBOX", 0, 350); Add(B, "RADIO PACK", 12); Add(B, "SPECIMEN JAR", feat: "ARCHIVIST");
-            Add(L, "ISSUE GLOVES"); Add(L, "GRIP TAPE", 4); Add(L, "WELDER", 0, 300); Add(L, "WINTER", 8); Add(L, "MISMATCHED", 0, 300);
+            Add(L, "ISSUE GLOVES", rgb: 0x262A2E); Add(L, "GRIP TAPE", 4, rgb: 0xC9CCC2); Add(L, "WELDER", 0, 300, rgb: 0x9A6632); Add(L, "WINTER", 8, rgb: 0xA6323A); Add(L, "MISMATCHED", 0, 300, rgb: 0x2FA8A0);
         }
+        /// <summary>The colour of a glove. One pair is not a pair.</summary>
+        public static Vec3 Glove(int index, int hand) => index == 4 && hand == 1 ? new Vec3(0.85f, 0.53f, 0.17f) : Get(LookSlot.Gloves, index).color;
         public static IReadOnlyList<Cosmetic> Of(LookSlot s) => bySlot[(int)s];
         public static Cosmetic Get(LookSlot s, int index) { var l = bySlot[(int)s]; return l[index >= 0 && index < l.Count ? index : 0]; }
         public static Cosmetic ById(int id) { foreach (Cosmetic c in All) if (c.id == id) return c; return null; }

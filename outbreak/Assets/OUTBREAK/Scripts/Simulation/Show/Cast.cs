@@ -7,9 +7,10 @@ namespace Outbreak.Simulation
     public sealed class Figure
     {
         public int index; public Creature kind; public BodyRig rig; public Pose pose; public BodyLook look; public bool shown, own; public string name = "";
-        public Cosmetics.Outfit fit; public Vec3 suit, trim, glow; /// <summary>0..1: how far the growth has spread over the suit; how solid the body is (people who come too close fade); how loud it speaks.</summary>
-        public float infected, solid = 1, talk; internal uint dressed = uint.MaxValue; internal int dressed2 = -1; internal float hurt, stunned;
-        public void Dress(uint look, ushort head, ushort back) { int b = head << 16 | back; if (look == dressed && b == dressed2) return; dressed = look; dressed2 = b; fit = Cosmetics.Outfit.From(look, head, back); suit = ThingShow.Linear(Cosmetics.Get(LookSlot.Suit, fit.suit).color); trim = ThingShow.Linear(Cosmetics.Get(LookSlot.Trim, fit.trim).color); glow = ThingShow.Linear(Cosmetics.Get(LookSlot.Glow, fit.glow).color); }
+        public Cosmetics.Outfit fit; public Vec3 suit, trim, glow, gloveL, gloveR; /// <summary>0..1: how far the growth has spread over the suit; how solid the body is (people who come too close fade); how loud it speaks.</summary>
+        public float infected, solid = 1, talk; internal uint dressed = uint.MaxValue; internal int dressed2 = -1; internal float hurt; /// <summary>1 when struck just now, fading.</summary>
+        public float hurtNow => Mathx.Clamp01(hurt / 0.6f);
+        public void Dress(uint look, ushort head, ushort back) { int b = head << 16 | back; if (look == dressed && b == dressed2) return; dressed = look; dressed2 = b; fit = Cosmetics.Outfit.From(look, head, back); suit = ThingShow.Linear(Cosmetics.Get(LookSlot.Suit, fit.suit).color); trim = ThingShow.Linear(Cosmetics.Get(LookSlot.Trim, fit.trim).color); glow = ThingShow.Linear(Cosmetics.Get(LookSlot.Glow, fit.glow).color); gloveL = ThingShow.Linear(Cosmetics.Glove(fit.gloves, 0)); gloveR = ThingShow.Linear(Cosmetics.Glove(fit.gloves, 1)); }
     }
 
     /// <summary>Everybody who can be seen, in the lobby and in a match, and the double that shows one's own suit in the issue room.</summary>
