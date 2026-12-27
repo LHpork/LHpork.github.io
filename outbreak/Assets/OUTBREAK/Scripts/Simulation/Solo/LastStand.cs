@@ -28,7 +28,7 @@ namespace Outbreak.Simulation
         readonly HashSet<int> rooms = new HashSet<int>(); readonly Dictionary<int, int> tough = new Dictionary<int, int>(); readonly List<Creature> coming = new List<Creature>(); float nextIn, calm, health = 100, outside, tellIn; int crate = -1, broken; readonly List<Actor> fleeing = new List<Actor>(); readonly List<int> floor = new List<int>(); bool cleared; float topSpeed; NavGraph Nav => m.place.nav;
 
         public LastStand(Match m, SoloPlan plan) : base(m, plan) { arena = Arena.All[Mathx.Clamp(plan.arena, 0, Arena.All.Length - 1)]; rng = new Rng(plan.seed * 131 + 9); }
-        public bool Inside(int room) => rooms.Contains(room);
+        protected override bool Lasting => false; public bool Inside(int room) => rooms.Contains(room);
 
         public override void Prepare() { base.Prepare(); S.tasks[0].code = 21; }
         public override void Begin()

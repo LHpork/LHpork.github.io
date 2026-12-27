@@ -30,7 +30,7 @@ public class KindTests
     [Test] public void An_Old_Save_Keeps_Its_Archive()
     {
         var a = new SoloSave(); a.insights[2] = 5; a.insights[9] = 7; a.met[12] = 3; a.stats[1] = 44; Wire w = Wire.Writer(8192); a.Io(w); byte[] now = w.ToArray(); var b = new SoloSave(); b.Io(Wire.Reader(now)); Assert.AreEqual(5, b.insights[2]); Assert.AreEqual(7, b.insights[9]); Assert.AreEqual(3, b.met[12]); Assert.AreEqual(44, b.stats[1]);
-        byte[] old = now.Take(now.Length - 6 * 7).ToArray(); old[0] = 1; var c = new SoloSave(); Wire r = Wire.Reader(old); c.Io(r); Assert.IsFalse(r.Bad); Assert.AreEqual(5, c.insights[2]); Assert.AreEqual(44, c.stats[1]); Assert.AreEqual(0, c.insights[9]);
+        Wire l = Wire.Writer(64); byte[] seal = a.book.Seal(); l.Blob(ref seal, 1 << 20); byte[] old = now.Take(now.Length - 6 * 7 - l.pos).ToArray(); old[0] = 1; var c = new SoloSave(); Wire r = Wire.Reader(old); c.Io(r); Assert.IsFalse(r.Bad); Assert.AreEqual(5, c.insights[2]); Assert.AreEqual(44, c.stats[1]); Assert.AreEqual(0, c.insights[9]);
     }
 
     /// <summary>The Lurker finds itself a corner, stays there, lets somebody at a distance be, and comes when they are near. Light drives it out.</summary>

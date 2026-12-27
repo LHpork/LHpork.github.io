@@ -51,7 +51,7 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed class SoloSave
     {
-        public const int Version = 2, Missions = 10, Kinds = 7, Beasts = 13, Arenas = 5, BoardSize = 5;
+        public const int Version = 3, Missions = 10, Kinds = 7, Beasts = 13, Arenas = 5, BoardSize = 5;
         public int xp, spent; public readonly byte[] skills = new byte[32]; public byte abilities, ability; public readonly int[] materials = new int[6]; public uint recipes = 0b11, cosmetics; public readonly MissionRecord[] missions = new MissionRecord[Missions]; public Checkpoint going; /// <summary>An expedition that has not come up yet.</summary>
         public Contract contract;
         /// <summary>1 bit per document, recording, specimen, design and file on a person; per secret room.</summary>
@@ -59,6 +59,10 @@ namespace Outbreak.Simulation
         /// <summary>What is known of each creature, 1 bit per insight, and how often it was met.</summary>
         public readonly byte[] insights = new byte[Beasts]; public readonly ushort[] met = new ushort[Beasts], escaped = new ushort[Beasts], stunned = new ushort[Beasts]; public ushort variants;
         public uint decisions; public byte endings, last; public int plus; public byte difficulty = 1; public uint modifiers; public readonly List<StandRecord> board = new List<StandRecord>(); public readonly int[] stats = new int[(int)SoloStat.Count];
+
+        /// <summary>Who has been met, what they remember, and what has been done to the place.</summary>
+        public Chronicle book = new Chronicle(); /// <summary>Set when that part of the file could not be read. The rest was.</summary>
+        public bool bookLost;
 
         public SoloSave() { for (int i = 0; i < Missions; i++) missions[i] = new MissionRecord(); }
 
@@ -93,6 +97,7 @@ namespace Outbreak.Simulation
             bool on = going != null; w.Bool(ref on); if (on) { going ??= new Checkpoint(); going.Io(w); } else going = null; on = contract != null; w.Bool(ref on); if (on) { contract ??= new Contract(); contract.Io(w); } else contract = null; for (int i = 0; i < finds.Length; i++) w.UInt(ref finds[i]); w.UInt(ref secrets); for (int i = 0; i < Kinds; i++) Beast_(w, i); w.UShort(ref variants);
             w.UInt(ref decisions); w.Byte(ref endings); w.Byte(ref last); w.Int(ref plus); w.Byte(ref difficulty); w.UInt(ref modifiers); int n = board.Count; w.Count(ref n); if (n < 0 || n > 200) { w.Fail(); return; } if (!w.writing) board.Clear(); for (int i = 0; i < n && !w.Bad; i++) { StandRecord r = w.writing ? board[i] : new StandRecord(); r.Io(w); if (!w.writing) board.Add(r); }
             n = stats.Length; w.Count(ref n); if (n < 0 || n > 200) { w.Fail(); return; } for (int i = 0; i < n; i++) { int s = i < stats.Length ? stats[i] : 0; w.Int(ref s); if (i < stats.Length) stats[i] = s; } if (v < 2 && going != null && (going.mission == 4 && going.beat > 2 || going.mission == 8 && going.beat > 3)) going.beat++; if (v > 1) for (int i = Kinds; i < Beasts; i++) Beast_(w, i);
+            if (v < 3) { book = Chronicle.From(this); return; } byte[] sealed_ = w.writing ? book.Seal() : null; w.Blob(ref sealed_, 1 << 20); if (w.writing || w.Bad) return; Chronicle c = Chronicle.Open_(sealed_); bookLost = c == null; book = c ?? Chronicle.From(this);
         }
         void Beast_(Wire w, int i) { w.Byte(ref insights[i]); w.UShort(ref met[i]); w.UShort(ref escaped[i]); w.UShort(ref stunned[i]); }
     }

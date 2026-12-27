@@ -5,16 +5,6 @@ namespace Outbreak.Simulation
 {
     public enum Dread : byte { Calm, Unease, Suspicion, Threat, Hunt, Chase, Relief }
 
-    /// <summary>What the creatures have learned about how this player gets away. It fades.</summary>
-    public sealed class Habits
-    {
-        /// <summary>How often somebody hid in a locker, used a duct, or threw something to be heard, while they were looking.</summary>
-        public float lockers, ducts, lures; public readonly Dictionary<int, float> ways = new Dictionary<int, float>();
-        public void Fade(float dt, float memory) { float k = (float)Math.Pow(0.5, dt / (200 * memory)); lockers *= k; ducts *= k; lures *= k; foreach (int r in new List<int>(ways.Keys)) if ((ways[r] *= k) < 0.2f) ways.Remove(r); }
-        public void Went(int room) { ways.TryGetValue(room, out float v); ways[room] = Math.Min(4, v + 1); }
-        public float Way(int room) => ways.TryGetValue(room, out float v) ? v : 0;
-    }
-
     /// <summary>Something the player has changed: a door that stood otherwise, a thing that lies elsewhere.</summary>
     public sealed class Trace { public Vec3 at; public float time; public readonly HashSet<int> known = new HashSet<int>(); }
 
@@ -24,7 +14,7 @@ namespace Outbreak.Simulation
     /// </summary>
     public sealed class Director
     {
-        readonly Solo s; Match m => s.m; public Dread Dread { get; private set; } public float Stress { get; private set; } public readonly Habits habits = new Habits(); public readonly List<Trace> traces = new List<Trace>();
+        readonly Solo s; Match m => s.m; public Dread Dread { get; private set; } public float Stress { get; private set; } public readonly List<Trace> traces = new List<Trace>();
         /// <summary>0 = leave them alone, 1 = as a rule, 2 = no peace.</summary>
         public float pressure = 1; /// <summary>Whether the building makes noises of its own.</summary>
         public bool ambient = true; /// <summary>Asked for in the settings: it lets go sooner and for longer, and the building keeps quieter.</summary>
@@ -56,7 +46,7 @@ namespace Outbreak.Simulation
         // ---- what it hears about
 
         public void Mark(Vec3 at) { foreach (Trace t in traces) if (Vec3.Distance(t.at, at) < 2) { t.at = at; t.time = m.time; t.known.Clear(); return; } if (traces.Count > 24) traces.RemoveAt(0); traces.Add(new Trace { at = at, time = m.time }); }
-        public void Fooled() => habits.lures += 1; public void Beaten(Actor a) => Stress = Math.Max(0, Stress - 0.1f);
+        public void Beaten(Actor a) => Stress = Math.Max(0, Stress - 0.1f);
         /// <summary>One of them is dead. That is worth something: it stays quiet for a good while, and longer the easier it is meant to be.</summary>
         public void Killed(Actor a) { Stress = Math.Max(0, Stress - 0.5f); if (!relentless) relief = Math.Max(relief, hard_ * 0.7f); foreach (Role r in cast) if (r.actor == a) { r.actor = null; r.wait = relentless ? 14 : 45 + hard_ * 1.5f; } } float hard_ => s.hard.relief;
         public bool Relief => relief > 0;
@@ -69,7 +59,7 @@ namespace Outbreak.Simulation
 
         public void Step(float dt)
         {
-            Since += dt; if (blink > 0 && (blink -= dt) <= 0) m.state.Power(blinked, true); habits.Fade(dt, s.hard.memory); traces.RemoveAll(t => m.time - t.time > 70 * s.hard.memory); relief = Math.Max(0, relief - dt); Hiding(dt); if ((thinkIn -= dt) > 0) return; float step = 0.25f; thinkIn = step;
+            Since += dt; if (blink > 0 && (blink -= dt) <= 0) m.state.Power(blinked, true); traces.RemoveAll(t => m.time - t.time > 70 * s.hard.memory); relief = Math.Max(0, relief - dt); Hiding(dt); if ((thinkIn -= dt) > 0) return; float step = 0.25f; thinkIn = step;
             for (int i = leaving.Count - 1; i >= 0; i--) { Actor a = leaving[i]; if (!a.used || s.Hidden(a.pose.head) && Vec3.Distance(a.pose.head, s.me.pose.head) > 9) { s.Remove(a); leaving.RemoveAt(i); } }
             Judge(step); foreach (Role r in cast) Fill(r, step); Nudge(step); if (ambient) { Building(step); Watch(step); }
         }
@@ -81,7 +71,7 @@ namespace Outbreak.Simulation
                 if (h.passive) continue; float d = Vec3.Distance(h.Body.pose.head, s.me.pose.head); if (d < 30) d = m.place.acoustics.Distance(h.Body.pose.head, s.me.pose.head, 40); near = Math.Min(near, d); Dread one = Dread.Calm;
                 if (h.Target == s.me.index && (h.State == HunterState.Chase || h.State == HunterState.Attack || h.State == HunterState.Recover)) one = h.SeenAgo < 2.5f ? Dread.Chase : Dread.Hunt; else if (h.State == HunterState.Search && h.SeenAgo < 40) one = Dread.Hunt; else if (d < 13 && (h.State == HunterState.Investigate || h.State == HunterState.Search || h.Awareness > 0.4f)) one = Dread.Threat; else if (h.State == HunterState.Investigate || h.State == HunterState.Search || d < 11) one = Dread.Suspicion; else if (d < 24) one = Dread.Unease; if (one > now) now = one;
             }
-            if (now == Dread.Chase || now == Dread.Hunt) { hunted += dt; TimeInDanger += dt; if (now == Dread.Chase) wasHunted = true; } else { if (wasHunted) { wasHunted = false; Escapes++; s.Escaped(near); Room r = s.level.RoomAt(s.me.pose.head); if (r != null) { habits.Went(r.id); if (r.style == RoomStyle.Duct) habits.ducts++; } } hunted = 0; }
+            if (now == Dread.Chase || now == Dread.Hunt) { hunted += dt; TimeInDanger += dt; if (now == Dread.Chase) wasHunted = true; } else { if (wasHunted) { wasHunted = false; Escapes++; s.Escaped(near); } hunted = 0; }
             float up = now == Dread.Chase ? 0.045f : now == Dread.Hunt ? 0.028f : now == Dread.Threat ? 0.012f : now == Dread.Suspicion ? 0.002f : -0.02f; if ((s.me.health < 45 || gentle) && up > 0) up *= 1.5f; Stress = Mathx.Clamp01(Stress + up * dt / Math.Max(0.3f, pressure));
             if (Stress >= 1 && !relentless && relief <= 0) { relief = s.hard.relief / Math.Max(0.5f, pressure) * (gentle ? 1.6f : 1); Stress = 0.25f; foreach (HunterBrain h in s.Hunters) if (!h.passive && h.SeenAgo > 1.2f) h.Leave(s.me.pose.head, relief * 0.8f); else if (!h.passive) h.Tire(); }
             if (now < least) { now = least; if (now >= Dread.Hunt) TimeInDanger += dt; }
@@ -114,10 +104,11 @@ namespace Outbreak.Simulation
 
         void Hiding(float dt)
         {
-            bool inside = false; foreach (Spot p in s.level.spots) if (p.kind == SpotKind.Hide && p.tag != null && Vec3.Distance(p.position, s.me.pose.head) < 0.75f) { DeviceDef d = s.level.Device(p.tag); if (d != null && m.state.devices[d.id].value < 0.4f && !m.state.devices[d.id].Has(DeviceFlags.Broken)) inside = true; } bool was = hidFor > 3; hidFor = inside ? hidFor + dt : 0; Hidden = inside; if (inside && !was && hidFor > 3 && Dread >= Dread.Threat) { habits.lockers++; s.save.Count(SoloStat.Hidden); }
+            bool inside = false; int box = -1; foreach (Spot p in s.level.spots) if (p.kind == SpotKind.Hide && p.tag != null && Vec3.Distance(p.position, s.me.pose.head) < 0.75f) { DeviceDef d = s.level.Device(p.tag); if (d != null && m.state.devices[d.id].value < 0.4f && !m.state.devices[d.id].Has(DeviceFlags.Broken)) { inside = true; box = d.id; } } bool was = hidFor > 3; hidFor = inside ? hidFor + dt : 0; Hidden = inside; HiddenIn = box; if (inside && !was && hidFor > 3 && Dread >= Dread.Threat) { s.save.Count(SoloStat.Hidden); }
         }
         /// <summary>In a locker, with the door shut.</summary>
-        public bool Hidden { get; private set; }
+        public bool Hidden { get; private set; } /// <summary>Which one, or -1.</summary>
+        public int HiddenIn { get; private set; } = -1;
 
         // ---- the building
 

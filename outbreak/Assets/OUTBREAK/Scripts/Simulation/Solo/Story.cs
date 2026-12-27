@@ -52,7 +52,7 @@ namespace Outbreak.Simulation
         public override void Prepare() { base.Prepare(); S.tasks[0].code = (byte)info.index; }
         public override void Begin()
         {
-            base.Begin(); Checkpoint c = plan.from; if (c != null) { flags = c.flags; Array.Copy(c.taken, taken, taken.Length); clock = c.time; Caught = c.caught; Noticed = c.noticed; Used = c.used; Recoveries = Math.Max(c.recoveries, hard.recoveries > 0 ? 1 : 0); }
+            base.Begin(); replay = save.Did(info.index) || plan.plus; if (replay) book = save.book.Echo(); else book.Keep(); Checkpoint c = plan.from; if (c != null) { flags = c.flags; Array.Copy(c.taken, taken, taken.Length); clock = c.time; Caught = c.caught; Noticed = c.noticed; Used = c.used; Recoveries = Math.Max(c.recoveries, hard.recoveries > 0 ? 1 : 0); }
             switch (info.index) { case 0: WakeUp(); break; case 1: FirstContact(); break; case 2: Laboratory(); break; case 3: Below(); break; case 4: Floodline(); break; case 5: Voices(); break; case 6: Bloom(); break; case 7: NoOneLeft(); break; case 8: ContainmentZero(); break; default: Descent(); break; }
             int from = c != null ? Mathx.Clamp(c.beat, 0, beats.Count - 1) : 0; for (int i = 0; i < from; i++) beats[i].settle?.Invoke();
             Spot s = SpotOf(beats[from].save ?? "start") ?? level.Spots(SpotKind.Survivor)[0]; m.Warp(me, s.position, s.yaw); if (c != null) { me.health = Math.Max(55, c.health); me.infection = Math.Min(0.6f, c.infection); Equip(c.kit); }
@@ -72,9 +72,11 @@ namespace Outbreak.Simulation
         }
         /// <summary>Changes what the wrist says in the middle of a step.</summary>
         void Tell(string order, string help = "", params string[] want) { Order = order; Help = help; Want(want); m.Say(EventKind.TaskOpened, -1, 0, Vec3.Zero, (int)TaskKind.Story, At); }
+        /// <summary>Whether this has all happened before.</summary>
+        bool replay;
         void Keep(int beat)
         {
-            var c = new Checkpoint { mission = (byte)info.index, beat = (byte)beat, difficulty = (byte)plan.difficulty, recoveries = (byte)Recoveries, plus = plan.plus, health = me.health, infection = me.infection, time = clock, caught = (ushort)Caught, noticed = (ushort)Noticed, used = (ushort)Used, flags = flags }; Array.Copy(taken, c.taken, taken.Length); foreach (var k in belt) c.kit.Add(k); for (int h = 0; h < 2; h++) { int i = me.Item(h); if (i >= 0 && Pocketable(S.items[i].kind)) c.kit.Add((S.items[i].kind, S.items[i].charge)); else if (i >= 0 && Weapon.Is(S.items[i].kind)) c.kit.Add((S.items[i].kind, S.items[i].charge)); } foreach (var q in me.hip) if (q.kind != ItemKind.None) c.kit.Add(q); for (int i = 0; i < me.ammo.Length; i++) if (me.ammo[i] > 0) c.kit.Add((Weapon.ItemOf((Ammo)i), me.ammo[i])); save.going = c; wantsSave = true; News("Checkpoint", "check"); Recoveries = Math.Max(Recoveries, hard.recoveries > 0 ? 1 : 0);
+            if (!replay) book.Keep();             var c = new Checkpoint { mission = (byte)info.index, beat = (byte)beat, difficulty = (byte)plan.difficulty, recoveries = (byte)Recoveries, plus = plan.plus, health = me.health, infection = me.infection, time = clock, caught = (ushort)Caught, noticed = (ushort)Noticed, used = (ushort)Used, flags = flags }; Array.Copy(taken, c.taken, taken.Length); foreach (var k in belt) c.kit.Add(k); for (int h = 0; h < 2; h++) { int i = me.Item(h); if (i >= 0 && Pocketable(S.items[i].kind)) c.kit.Add((S.items[i].kind, S.items[i].charge)); else if (i >= 0 && Weapon.Is(S.items[i].kind)) c.kit.Add((S.items[i].kind, S.items[i].charge)); } foreach (var q in me.hip) if (q.kind != ItemKind.None) c.kit.Add(q); for (int i = 0; i < me.ammo.Length; i++) if (me.ammo[i] > 0) c.kit.Add((Weapon.ItemOf((Ammo)i), me.ammo[i])); save.going = c; wantsSave = true; News("Checkpoint", "check"); Recoveries = Math.Max(Recoveries, hard.recoveries > 0 ? 1 : 0);
         }
         /// <summary>Written down by hand, at a place that is safe: the last checkpoint, with what one carries now.</summary>
         public bool SaveHere() { if (Result != Outcome.None || !me.Up || director.Dread > Dread.Unease) return false; int i = At; while (i > 0 && beats[i].save == null) i--; Keep(i); return true; }
@@ -112,7 +114,7 @@ namespace Outbreak.Simulation
 
         protected override void End(Outcome o, string why)
         {
-            if (Result != Outcome.None) return; base.End(o, why); MissionRecord r = save.missions[info.index]; if (r.tries < 60000) r.tries++; if (o != Outcome.Won) return; int before = save.xp;
+            if (Result != Outcome.None) return; base.End(o, why); if (o == Outcome.Won) { if (replay) save.book.Take(book); else save.book.Done(); } MissionRecord r = save.missions[info.index]; if (r.tries < 60000) r.tries++; if (o != Outcome.Won) return; int before = save.xp;
             byte met = 0; if (Caught == 0) met |= 1; if (Used == 0) met |= 2; if (FoundHere == FindsHere) met |= 4; if (clock <= info.par) met |= 8; if (Noticed == 0 && Caught == 0) met |= 16; MetChallenges = met; NewChallenges = (byte)(met & ~r.challenges);
             float score = 1 + (Caught == 0 ? 1.4f : Caught == 1 ? 0.7f : 0) + Mathx.Clamp01(1.8f - clock / info.par) * 1.2f + (float)FoundHere / Math.Max(1, FindsHere) + (int)plan.difficulty * 0.35f + (Noticed == 0 ? 0.4f : 0); Grade = Mathx.Clamp((int)(score + 0.35f), 1, 5); bool first = r.done == 0; r.done |= (byte)(1 << (int)plan.difficulty); if (Grade > r.grade) r.grade = (byte)Grade; r.challenges |= met; if (r.best <= 0 || clock < r.best) r.best = clock;
             float k = hard.xp * (first ? 1 : 0.5f) * (plan.plus ? 1.25f : 1); save.xp += (int)(info.xp * k) + Grade * 40 + SoloSave.CountBits(NewChallenges) * 80; save.last = (byte)Math.Max(save.last, info.index); save.going = null; save.Count(SoloStat.Missions); save.Count(SoloStat.Time, (int)clock); foreach (AbilityInfo a in AbilityInfo.All) if (a.mission == info.index && !save.Has(a.ability)) { save.abilities |= (byte)(1 << (int)a.ability); save.ability = (byte)a.ability; Awarded = a.ability; }

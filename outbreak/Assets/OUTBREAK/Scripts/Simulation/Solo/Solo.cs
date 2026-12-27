@@ -38,29 +38,31 @@ namespace Outbreak.Simulation
         /// <summary>Set when something was written into the save that must not be lost.</summary>
         public bool wantsSave;
 
-        protected Solo(Match m, SoloPlan plan) { this.m = m; this.plan = plan; save = plan.save; hard = Hardness.Of(plan.difficulty); level = m.level; rng = new Rng(m.state.seed ^ 0x5010u); director = new Director(this); }
+        protected Solo(Match m, SoloPlan plan) { this.m = m; this.plan = plan; save = plan.save; book = save.book; hard = Hardness.Of(plan.difficulty); level = m.level; rng = new Rng(m.state.seed ^ 0x5010u); director = new Director(this); }
 
         // ---- the match calls these
 
         /// <summary>The place is empty: doors, light, what lies about.</summary>
         public virtual void Prepare() { S.power = 0xFF; S.extraction = -1; S.goal = 0; S.taskCount = 1; TaskNow t = S.tasks[0]; t.kind = TaskKind.Story; t.open = true; t.done = false; t.d0 = t.d1 = t.d2 = 0xFFFF; }
         /// <summary>The player stands where they begin.</summary>
-        public virtual void Begin() { me = Array.Find(m.Actors, a => a.used && a.connected && a.index < MatchState.Players) ?? m.Actors[0]; me.team = Team.Survivor; me.life = Life.Active; me.alpha = me.chooses = false; Recoveries = hard.recoveries + save.Rank(Skill.Recovery); }
+        public virtual void Begin() { me = Array.Find(m.Actors, a => a.used && a.connected && a.index < MatchState.Players) ?? m.Actors[0]; me.team = Team.Survivor; me.life = Life.Active; me.alpha = me.chooses = false; Recoveries = hard.recoveries + save.Rank(Skill.Recovery); if (save.book.Open) { save.book.Back(); save.book.Done(); } }
         public void Saw(in GameEvent e) => inbox.Add(e);
         public void Step(float dt)
         {
-            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); Large(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
+            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; book.clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); Large(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
         }
         protected abstract void Run(float dt); protected virtual void Ticks() { }
         protected virtual void Over(float dt) { }
 
         protected virtual void Happened(in GameEvent e)
         {
+            Witness(e);
             switch (e.kind)
             {
                 case EventKind.ItemUsed: case EventKind.Injected: case EventKind.Bandaged: if (e.actor == me.index) { Used++; save.Count(SoloStat.Used); } break;
-                case EventKind.Stunned: if (e.actor >= 0 && m.Actors[e.actor].Infected) { save.stunned[Beast.Index(m.Actors[e.actor])]++; save.Count(SoloStat.Stunned); Learn(m.Actors[e.actor], Insight.Weakness); director.Beaten(m.Actors[e.actor]); } break;
-                case EventKind.Died: if (e.actor >= 0) { Actor d = m.Actors[e.actor]; if (d.Kin == Variant.Spawn) { save.xp += 5; break; } save.Count(SoloStat.Killed); save.xp += 40 + (int)m.balance.Of(d).tough / 4; Learn(d, Insight.Biology); director.Killed(d); } break;
+                case EventKind.Wounded: if (e.actor >= 0 && e.target == me.index) Brain(m.Actors[e.actor])?.Suffered((Harm)(e.extra >> 4), e.value); break;
+                case EventKind.Stunned: if (e.actor >= 0 && m.Actors[e.actor].Infected) { save.stunned[Beast.Index(m.Actors[e.actor])]++; save.Count(SoloStat.Stunned); Learn(m.Actors[e.actor], Insight.Weakness); director.Beaten(m.Actors[e.actor]); if (e.target == me.index) Brain(m.Actors[e.actor])?.WasStunned(); } break;
+                case EventKind.Died: if (e.actor >= 0) { Actor d = m.Actors[e.actor]; Slain(d, e.target); if (d.Kin == Variant.Spawn) { save.xp += 5; break; } save.Count(SoloStat.Killed); save.xp += 40 + (int)m.balance.Of(d).tough / 4; Learn(d, Insight.Biology); director.Killed(d); } break;
                 case EventKind.Interrupted: if (e.actor >= 0) Learn(m.Actors[e.actor], Insight.Weakness); break;
                 case EventKind.PounceGo: case EventKind.Scream: case EventKind.Slam: case EventKind.ChargeGo: case EventKind.SporeBurst: if (e.actor >= 0 && m.Actors[e.actor].Infected && Vec3.Distance(m.Actors[e.actor].pose.head, me.pose.head) < 14) Learn(m.Actors[e.actor], Insight.Strength); break;
             }
@@ -93,7 +95,7 @@ namespace Outbreak.Simulation
         /// <summary>The player is down. They were like this before, and it left them lying: something in them is known to it.</summary>
         public void Fell(Actor a, int by)
         {
-            if (a != me) { NpcFell(a, by); return; } Caught++; save.Count(SoloStat.Caught); if (by >= 0) save.met[Beast.Index(m.Actors[by])]++; m.Say(EventKind.Downed, a.index, by, a.pose.head); director.Fell();
+            if (a != me) { NpcFell(a, by); return; } Caught++; save.Count(SoloStat.Caught); if (by >= 0) Brain(m.Actors[by])?.Had(); if (by >= 0) save.met[Beast.Index(m.Actors[by])]++; m.Say(EventKind.Downed, a.index, by, a.pose.head); director.Fell();
             if (Recoveries <= 0) { End(Outcome.Caught, by >= 0 ? Beast.All[Beast.Index(m.Actors[by])].caught : a.infection > 0.6f ? "The infection was quicker." : "You did not get up."); return; }
             Recoveries--; a.life = Life.Downed; a.timer = 22; a.rescue = 0; a.downs = 0; getUp = 0; foreach (Brain b in m.brains) if (b is HunterBrain h) h.Leave(a.pose.head, 26);
         }
@@ -122,7 +124,7 @@ namespace Outbreak.Simulation
 
         protected virtual void End(Outcome o, string why)
         {
-            if (Result != Outcome.None) return; Result = o; Reason = why; Since = 0; foreach (Brain b in m.brains) if (b is HunterBrain h) h.Calm(999); if (o == Outcome.Caught) me.life = Life.Out; wantsSave = true;
+            if (Result != Outcome.None) return; Result = o; Reason = why; Since = 0; Disperse(); book.Pass(0, true); foreach (Brain b in m.brains) if (b is HunterBrain h) h.Calm(999); if (o == Outcome.Caught) me.life = Life.Out; wantsSave = true;
         }
         public void Leave() => End(Outcome.Left, "");
 
@@ -185,10 +187,10 @@ namespace Outbreak.Simulation
         public Actor Release(Creature c, Vec3 at, float yaw = 0, bool passive = false, Variant kin = Variant.None)
         {
             int slot = -1; for (int i = MatchState.Actors - 1; i > 0; i--) if (!m.Actors[i].used) { slot = i; break; } if (slot < 0) foreach (Actor o in m.Actors) if (o.used && o.life == Life.Dying && (slot < 0 || o.timer < m.Actors[slot].timer)) slot = o.index; if (slot < 0) return null; if (kin != Variant.None) c = Breed.Of(kin).from; Actor a = m.Join(slot, Beast.Of(c, kin).name, true); a.team = Team.Infected; a.life = Life.Active; a.creature = c; Match.Mend(a); a.variant = (byte)kin; a.infection = 0; a.points = 0; a.upgrades = a.picks = 0; a.cool0 = a.cool1 = a.cool2 = 2; a.act = Act.None; a.slow = a.marked = a.hidden = a.deaf = 0; a.look = 0;
-            m.Warp(a, at.WithY(at.y + (at.y - Floor(at) < 0.5f ? 0.9f : 0)), yaw); m.Brains(a); if (m.brains[slot] is HunterBrain h) h.passive = passive; return a;
+            m.Warp(a, at.WithY(at.y + (at.y - Floor(at) < 0.5f ? 0.9f : 0)), yaw); m.Brains(a); if (m.brains[slot] is HunterBrain h) h.passive = passive; Bind(a); return a;
         }
         float Floor(Vec3 p) { Room r = level.RoomAt(p + Vec3.Up * 0.3f); return r != null ? r.box.min.y : p.y; }
-        public void Remove(Actor a) { if (a == null || !a.used) return; a.used = false; a.life = Life.Out; a.team = Team.None; a.creature = Creature.None; m.brains[a.index] = null; counted.Remove(a.index); }
+        public void Remove(Actor a) { if (a == null || !a.used) return; Part_(a); a.used = false; a.life = Life.Out; a.team = Team.None; a.creature = Creature.None; m.brains[a.index] = null; counted.Remove(a.index); }
         public HunterBrain Brain(Actor a) => a != null && a.used ? m.brains[a.index] as HunterBrain : null;
         public IEnumerable<HunterBrain> Hunters { get { foreach (Brain b in m.brains) if (b is HunterBrain h && h.Body.Up) yield return h; } }
         /// <summary>Whether something may stand far off and look.</summary>

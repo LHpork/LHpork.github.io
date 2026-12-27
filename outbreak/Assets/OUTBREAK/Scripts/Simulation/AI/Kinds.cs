@@ -54,7 +54,7 @@ namespace Outbreak.Simulation
             Vec3 e = Solo != null ? Solo.me.pose.head : me.pose.head; int best = -1; float top = -99; foreach (Spot s in m.level.spots)
             {
                 if (s.kind != SpotKind.Hide && s.kind != SpotKind.Patrol || s.room < 0 || Barred(s.room) || Grounds != null && !Grounds.Contains(s.room)) continue; float d = Vec3.Distance(s.position, e); if (d < least || Vec3.Distance(s.position, lastDen) < 5 || W.CanSee(e, s.position + Vec3.Up * 0.4f)) continue; int n = NodeNear(s.position); if (n < 0 || unreachable.Contains(n)) continue;
-                float v = -Math.Max(0, d - most) * 0.2f + (s.kind == SpotKind.Hide ? 0.6f : 0) + rng.Range(0f, 1.2f) - Vec3.Distance(s.position, me.pose.head) * 0.05f - (Vec3.Dot((s.position - e).Normalized, (me.pose.head - e).Normalized) < 0 ? 1.5f : 0); if (dark) v -= m.place.Light(s.position + Vec3.Up * 0.5f) * 2.5f; if (Solo != null) v += Math.Min(1, Solo.director.habits.Way(s.room) * 0.4f); foreach (Actor o in m.Actors) if (o != me && o.Up && o.Infected && Vec3.Distance(o.pose.head, s.position) < 4) v -= 3; if (v > top) { top = v; best = n; }
+                float v = -Math.Max(0, d - most) * 0.2f + (s.kind == SpotKind.Hide ? 0.6f : 0) + rng.Range(0f, 1.2f) - Vec3.Distance(s.position, me.pose.head) * 0.05f - (Vec3.Dot((s.position - e).Normalized, (me.pose.head - e).Normalized) < 0 ? 1.5f : 0); if (dark) v -= m.place.Light(s.position + Vec3.Up * 0.5f) * 2.5f; if (Solo != null) v += Habit(Known.WayOfEscape, Places.Of(m.level.id, s.room)); foreach (Actor o in m.Actors) if (o != me && o.Up && o.Infected && Vec3.Distance(o.pose.head, s.position) < 4) v -= 3; if (v > top) { top = v; best = n; }
             }
             return best;
         }
