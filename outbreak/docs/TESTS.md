@@ -1,0 +1,36 @@
+# Tested, and not tested
+
+As of 27 December 2026.
+
+## Works, and was checked
+
+| What | How |
+|---|---|
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 123 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Every draw of tasks can be finished | tested over many seeds |
+| Eight players over real sockets, a killed host replaced by the next player, a lost connection picked up again, bad networks (delay, loss, doubled packets) | `Tools/Sim/net-test.sh` and the tests in `NetTests` |
+| All scripts against the real Unity 6000.3.28f1 and package assemblies, for the headset and for the editor | `Tools/Unity/check.py`: everything compiles |
+| All 64 shader variants for Vulkan | `Tools/Unity/shaders.py`: everything compiles |
+| Browser: start page, lobby, training, a whole match to the results and back | Chromium. No errors; memory stayed at 95 MB for the game and 37 MB for the page |
+| Browser, over the internet's PeerJS server: joining by code, quick play into a public lobby, friend request, acceptance, online state, invitation, voice in both directions, a broken connection, **the host crashing in the middle of a match and the next player taking over**, coming in late at the new host | two to four separate browsers on one computer, with a synthetic microphone |
+| Browser: name, friend code, friends and career are still there after reloading | Chromium |
+| Browser VR: entering, pushing off with the hands, both eyes drawn at once and one after the other, leaving | Meta's *Immersive Web Emulation Runtime* imitating a Quest 3, plus a stand-in for the layers it lacks |
+
+## Not tested
+
+- **Nothing has run in the Unity editor, and there is no APK yet.** Both need a Unity licence, which only you can activate ([BUILD.md](BUILD.md)). Compiling proves that names and types are right, not that every setting, import and pass behaves. Expect to fix some things on the first start.
+- **No real headset.** Frame rate, comfort, reach, haptics and how frightening it is have to be judged on a Quest 3. A step of the game takes 1 to 3 milliseconds in the browser here and a view has up to about 50 draw calls and 140,000 triangles, which should fit into 72 frames a second, but that is an estimate.
+- **Unity's online services** (Relay, Lobby, Friends, Cloud Save, Leaderboards, Moderation): written and compiled, never connected.
+- **Players in different homes.** The browser tests ran on one computer. Real networks between the players were only simulated.
+- **Ears.** Loudness and balance were measured, not listened to.
+- Safari and Firefox.
+
+## Known limits
+
+- The host's connection matters: everybody plays through that device.
+- Over Unity Relay the match ends when the host leaves. On the same network and in the browser somebody takes over.
+- In the browser there is no cloud save, no leaderboards and nobody to receive reports; muting and blocking work. Some strict networks do not let browsers connect to each other ([ONLINE.md](ONLINE.md)).
+- Bots are good company, not good players. Among bots alone about half of the OUTBREAK matches end with somebody escaping, after five minutes on average; people should take longer. The numbers to change that are in `Balance.asset`.
+- One facility. Tasks, items, routes, events and exits change from match to match; the building does not.
+- Interface and speech are in English.
+- Hand tracking without controllers is not supported.

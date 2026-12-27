@@ -1,0 +1,65 @@
+# OUTBREAK
+
+A multiplayer VR horror game for Meta Quest 3 and 3S. Eight containment subjects wake up in **Quarantine Site 09**, a flooded, half-dead laboratory under the ground. One of them is infected. The others have to get the way out working and leave; whoever is caught changes sides and goes on playing as a hunter.
+
+There is no walking stick. You move with your arms: push off floors, walls and ledges, hang on edges, pipes and ladders, swing, vault, throw yourself across a gap.
+
+![The Stalker, the Howler and the Spore in the containment block](play/art/cover.webp)
+
+## Two ways to run it, one game
+
+| | What it is | State |
+|---|---|---|
+| **Unity project** (this folder) | Unity 6.3 LTS, URP, OpenXR, Vulkan, for Quest 3 / 3S as an APK | Complete source. All scripts and shaders compile against the real Unity 6.3 assemblies. **It has not yet been opened in the Unity editor or run on a headset**, because that needs a Unity licence: see [docs/BUILD.md](docs/BUILD.md) |
+| **Browser version** ([`play/`](play/)) | The same rules, levels, creatures, sound and net code, compiled to WebAssembly, with its own WebGL 2 renderer and WebXR | Playable now in the Quest browser or on a computer with mouse and keyboard. Tested in Chromium and with an emulated Quest 3, not yet on a real one |
+
+Everything that decides how the game plays is in one engine-free assembly, `Outbreak.Simulation`. Both versions run it, and so do the tests. A rule changed once is changed everywhere.
+
+**To try it quickly:** once this branch is merged, open <https://lhpork.github.io/outbreak/play/>. Locally:
+
+```bash
+python3 -m http.server 8000
+```
+
+from the root of the repository, then open <http://localhost:8000/outbreak/play/>.
+
+## What is in it
+
+- **Movement** by hand contact: momentum, friction by surface, climbing, wall jumps, ledges, vaulting, ceilings, slides, swimming through flooded rooms, recovery when stuck.
+- **Three modes**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
+- **Four creatures**, each a different way of hunting, with upgrades that always cost something: Stalker (silent, climbs), Howler (hears everything), Brute (breaks doors), Spore (gas and growths).
+- **Six kinds of tasks** done with the hands: power, samples, access, repair, synthesis, lockdown. Which ones and where changes every match, and a check makes sure that the draw can always be finished.
+- **Bots** for both sides that hear, see, search, remember and lose track, so a match always has eight in it, even alone.
+- **Online** for up to eight: quick play, public and private lobbies, codes, friends, invitations, map vote, voice that carries only as far as it would in the building. Details and limits: [docs/ONLINE.md](docs/ONLINE.md).
+- **A fair draw for the first infected.** It is a queue: whoever has waited longest goes first, chance only decides between equals, and nobody waits for more matches than there are players. Everyone can see the queue, and anyone can decline.
+- **Career**: levels, missions, cosmetics, a collection of documents from the site. Nothing is for sale and nothing bought or unlocked makes anyone stronger.
+- **Comfort**: seated or standing, snap or smooth turning, vignette, movement assistance, left handed, subtitles, text size, three colour vision modes, fewer flashes. The game never turns, shakes or bobs the camera.
+
+## Controls
+
+| In the headset | | Mouse and keyboard | |
+|---|---|---|---|
+| Push with open hands | move | W A S D, mouse | move, look |
+| Grip | hold, climb, pick up, pull up a friend | E or right button, Q | right hand, left hand |
+| Trigger | use what you hold, press screens | Left button | use, press screens |
+| A / X, B | first and second power, or change item | F, G | first and second power |
+| Y or menu | menu | Tab | menu |
+| Right stick | turn; press to talk | V | push to talk |
+
+## Where things are
+
+```
+Assets/OUTBREAK/Scripts/Simulation   the game: movement, rules, creatures, bots, net, screens, sound direction (no engine)
+Assets/OUTBREAK/Scripts/Engine       what connects it to Unity: headset, picture, ears, online services
+Assets/OUTBREAK/Scripts/Editor       set up, check and build
+Assets/OUTBREAK/Resources            meshes, textures, baked light, sounds, shaders, Config/Balance.asset
+Assets/OUTBREAK/Tests                tests of the rules (EditMode) and of the running game (PlayMode)
+play/                                the browser version
+Tools/                               what made the art, the sound, the light and the browser version, and the test runners
+```
+
+- [docs/BUILD.md](docs/BUILD.md): making the APK, signing, testing, building the browser version
+- [docs/ONLINE.md](docs/ONLINE.md): what online play needs and which credentials
+- [docs/DESIGN.md](docs/DESIGN.md): how the code is put together, and how the original brief maps onto it
+- [docs/ASSETS.md](docs/ASSETS.md): every asset, where it came from and under which licence
+- [docs/TESTS.md](docs/TESTS.md): what was tested, what was not, and the known limits

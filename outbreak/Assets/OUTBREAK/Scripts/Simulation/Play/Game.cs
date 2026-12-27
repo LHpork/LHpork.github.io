@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net.Sockets;
 
 namespace Outbreak.Simulation
@@ -61,7 +63,18 @@ namespace Outbreak.Simulation
         void Drop() { if (session != null) { session.Dispose(); session = null; } if (Shared) { online.Leave(); Shared = false; } hooked = null; }
         void OpenOwn(MatchRules rules, bool isPublic)
         {
-            Drop(); ITransport line = null; try { if (files.network) line = openLine?.Invoke(); } catch (SocketException) { } Reachable = line != null; if (Reachable && line is UdpTransport u) Address = UdpTransport.LocalAddress() + ":" + u.Port; session = GameSession.Open(line, Me_(), rules, isPublic, Protocol.NewCode(), balance); session.Host.unwanted = a => profile.blocked.ContainsKey(a); session.onTookOver = h => h.unwanted = a => profile.blocked.ContainsKey(a); Hook();
+            Drop(); ITransport line = null; try { if (files.network) line = openLine?.Invoke(); } catch (SocketException) { } Reachable = line != null; if (Reachable && line is UdpTransport u) Address = UdpTransport.LocalAddress() + ":" + u.Port; session = GameSession.Open(line, Me_(), rules, isPublic, Protocol.NewCode(), balance); Hosts(session.Host); session.onTookOver = Hosts; Hook();
+        }
+        void Hosts(HostSession h) { h.unwanted = a => profile.blocked.ContainsKey(a); h.onFinished = r => Note(h, r); }
+        /// <summary>One line for every match hosted on this device, to balance the game by. It names nobody and goes nowhere: matches.tsv lies beside the career.</summary>
+        void Note(HostSession h, MatchReport r)
+        {
+            if (files.folder == "") return; string p = PathOf("matches.tsv"); string N(float x) => x.ToString("0", CultureInfo.InvariantCulture); try
+            {
+                var f = new FileInfo(p); if (f.Exists && f.Length > 1 << 20) return; if (!f.Exists) File.WriteAllText(p, "day\tmode\tpeople\tseconds\tfirst infection\textraction\tsurvivors\tescaped\tinfections\trescues\tdowns\tlost connections\ttasks\tstalker/howler/brute/spore\tused\tevents\n");
+                File.AppendAllText(p, string.Join("\t", utc().ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), h.lobby.rules.mode, h.Humans, N(r.length), N(r.firstInfection), N(r.extractionAt), r.survivors, r.escaped, r.infections, r.rescues, r.downs, r.disconnects, string.Join(" ", r.tasks.Select(t => t.kind + "@" + N(t.at))), string.Join("/", r.classes.Skip(1)), string.Join(", ", r.used.Select(u => u.Key + " " + u.Value)), string.Join(" ", r.eventsRun)) + "\n");
+            }
+            catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
         void Hook() { ClientSession c = Client; if (c == null || c == hooked) return; hooked = c; c.Happened += Event; c.Warped += (at, yaw) => { if (c != Client) return; body.Put(at, yaw); arriving = 0; }; c.Spoke += Heard; c.MatchEnded += () => { if (c == Client && !booked && live != null) Book(); }; }
 
@@ -96,7 +109,7 @@ namespace Outbreak.Simulation
         void Enter(GameSession s) { pending?.Dispose(); pending = s; }
         void Arrive(float dt)
         {
-            if (pending == null) return; pending.Update(dt, body.pose); if (pending.Status == SessionStatus.Ended) { Tell(pending.Ended, true); pending.Dispose(); pending = null; } else if (pending.Status == SessionStatus.Online) { GameSession s = pending; pending = null; Drop(); session = s; session.onTookOver = h => { h.unwanted = a => profile.blocked.ContainsKey(a); if (s.Turns) { Shared = true; tellIn = 0; } }; Shared = false; Hook(); sound.Flat("ui_go", 0.6f, 1, 0, Bus.Interface); foreach (Seat q in Lobby.seats) if (q.taken && profile.blocked.ContainsKey(q.account)) Tell("Somebody you blocked is in this lobby. You will not hear them."); }
+            if (pending == null) return; pending.Update(dt, body.pose); if (pending.Status == SessionStatus.Ended) { Tell(pending.Ended, true); pending.Dispose(); pending = null; } else if (pending.Status == SessionStatus.Online) { GameSession s = pending; pending = null; Drop(); session = s; session.onTookOver = h => { Hosts(h); if (s.Turns) { Shared = true; tellIn = 0; } }; Shared = false; Hook(); sound.Flat("ui_go", 0.6f, 1, 0, Bus.Interface); foreach (Seat q in Lobby.seats) if (q.taken && profile.blocked.ContainsKey(q.account)) Tell("Somebody you blocked is in this lobby. You will not hear them."); }
         }
         /// <summary>Back into a lobby of one's own.</summary>
         public void Leave() { StopLooking(); OpenOwn(new MatchRules(), false); }
