@@ -1,30 +1,30 @@
 {
   "mainAssemblyName": "outbreak.dll",
   "resources": {
-    "hash": "sha256-V9bykodnlhVjOfysZX9bybRen8hdOj3wkLEZzpeC0nA=",
+    "hash": "sha256-mqNd3d8Cj6xAOCVkZAZVy48sq32TM4Qa4N1DJmwr5K0=",
     "jsModuleNative": {
-      "dotnet.native.js": "sha256-IIn0Q/ryrPsY+6XO3TQXLth2hqT2Tel+PpSBe23T+1A="
+      "dotnet.native.js": "sha256-YcypEajWxJqNtUlli80Soj9vlwCCj9k+ipI7zpxl5cQ="
     },
     "jsModuleRuntime": {
       "dotnet.runtime.js": "sha256-yfeZF+44sm5Vmntzx5cJUWTQnreqOew1wNJPII7IWP4="
     },
     "wasmNative": {
-      "dotnet.native.wasm": "sha256-QuRETAI8FNpRX5yGNdvgRAZr11fQdLXevJpirWqJC48="
+      "dotnet.native.wasm": "sha256-eBvhRe4dndGqLk5CVnLGAQsA4yDtGNWpEgtd+KApmYE="
     },
     "assembly": {
-      "outbreak.wasm": "sha256-oGj54knBlOS7gpVu44iEQ7rgr3IrO/Cjlxjfx+77NOc=",
+      "outbreak.wasm": "sha256-3AgrFl/PSPACJWVKqnsARHY48T5meZRD6cds+d354Bo=",
       "System.Collections.wasm": "sha256-RUMOh9CxRvHzICS89cBrajTDo0YrjztoyyoeJCx2CfQ=",
       "System.Linq.wasm": "sha256-luvBfI6V9VwYRti+V6yW98xG7KBIr4qWJUVFCs2VMeA=",
-      "System.Net.Primitives.wasm": "sha256-oDNVZj22ZxHQ5d1AfIZgc4ZYOIWrPNxOOPp7DxYg2BA=",
+      "System.Net.Primitives.wasm": "sha256-qQKHRDpomNsxe34d10/y4D33TTlpUKNAFeAdYjyCA60=",
       "System.Net.Sockets.wasm": "sha256-ecYxu+EZ+bUmcBnn8TvN35tBp/6Z6UrwN/Npjwd/014=",
-      "System.Private.CoreLib.wasm": "sha256-6E5QqqjmNrVcnhzkNXZM2qrQXO3XGWB/i3iS2dj9mFk=",
+      "System.Private.CoreLib.wasm": "sha256-IswcGOToYOS7geKDCYyYDbbJWCPrITkHZJ/eMJHu2+8=",
       "System.Private.Uri.wasm": "sha256-TCA61xBL5v06u8kxEV1nC5mgP1TxQJHEniMD3BoJmX8=",
       "System.Runtime.InteropServices.JavaScript.wasm": "sha256-QyWzwt4yEGjVoMJtGM5NVZezUPxiAHPA7PwryLttvIo=",
       "System.Security.Cryptography.wasm": "sha256-FgTfg03TnwCAyMkIsmlVmlCLppX4LAqlCuOlHuNRV88="
     },
     "vfs": {
       "runtimeconfig.bin": {
-        "supportFiles/0_runtimeconfig.bin": "sha256-LeoD9kLfkfQjultH/tLW5ePhk1O6qMv6zaYQWBMpyjI="
+        "supportFiles/0_runtimeconfig.bin": "sha256-QxXRmM2rLBGptB2AFtpI9dLMa1BmbwGqalKrDAdOcOs="
       }
     }
   },

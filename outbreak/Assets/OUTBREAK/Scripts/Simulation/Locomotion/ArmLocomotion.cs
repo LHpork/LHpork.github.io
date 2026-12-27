@@ -459,7 +459,8 @@ namespace Outbreak.Simulation
             wetBefore = Wet;
             if (Wet <= 0) { foreach (HandState h in hands) h.stroking = false; return; }
             LocomotionTuning T = tuning; float k = Math.Max(0, 1 - T.swimDrag * dt);
-            velocity.y += Math.Min(1, Wet * 4.2f) * (T.gravity * body.gravity + 3.6f) * dt;
+            float dive = Mathx.Clamp01((-(Quat.FromYaw(yaw) * headLocalRot * Vec3.Forward).y - 0.45f) / 0.4f);   // whoever looks down wants to go down
+            velocity.y += Math.Min(1, Wet * 4.2f) * (T.gravity * body.gravity + 3.6f * (1 - 0.8f * dive)) * dt;
             velocity.x *= k; velocity.z *= k; velocity.y *= Math.Max(0, 1 - (Wet < 0.5f ? 5 : 2.4f) * dt);
             for (int i = 0; i < 2; i++)
             {
@@ -470,7 +471,7 @@ namespace Outbreak.Simulation
                     Vec3 pull = rel - h.stroke;
                     Vec3 ahead = Quat.FromYaw(yaw) * headLocalRot * Vec3.Forward;
                     float forward = Vec3.Dot(pull, ahead); if (forward > 0) pull -= ahead * forward;     // bringing the hands back to the front costs nothing
-                    if (pull.y > 0) pull.y *= 0.3f;
+                    if (pull.y > 0) pull.y *= 0.3f + 0.7f * dive;
                     if (pull.SqrLength < 0.03f) velocity -= pull * T.swimStroke;
                     float flat = velocity.FlatLength, top = T.swimSpeed * body.speed;
                     if (flat > top) { velocity.x *= top / flat; velocity.z *= top / flat; }

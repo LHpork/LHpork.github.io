@@ -50,7 +50,7 @@ namespace Outbreak.Simulation
             Plan(3, ItemKind.Distraction, "FLASH CHARGE", "For clearing rats, says the label. Somebody has crossed out rats.");
             Someone(3, "A STACK OF FOLDED PAPER", "Sandwich paper, forty sheets, folded into exact squares and hidden behind a pump.", Creature.Brute);
             // 22: THE FLOODLINE
-            Doc(4, "LOAD SHEET", "Lighting 4%. Ventilation 9%. Pumps 6%. Unlisted consumer, lower level: 81%.\nNote from the control room: asked again. Was told again that there is no lower level.");
+            Doc(4, "LOAD SHEET", "In parts of a hundred. Lighting 4. Ventilation 9. Pumps 6. Unlisted consumer, lower level: 81.\nNote from the control room: asked again. Was told again that there is no lower level.");
             Doc(4, "WATER SAMPLE", "It is not contaminated. It is hers, or his. The whole reservoir comes back as one person. Please have the instrument checked.");
             Log(4, "REACTOR CONTROL", "LAST ENTRY", "If I drain it, the cells lose power and open. If I don't, we drown. So I have drained half of it. God forgive me, that is both.");
             Doc(4, "HOW TO CROSS", "The rafts hold one. The rails are live when they hum. Count four after the crack, then go. Count out loud, it helps.");
