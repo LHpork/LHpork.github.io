@@ -16,7 +16,8 @@ namespace Outbreak.Simulation
     }
 
     /// <summary>A line to read for those who cannot hear it.</summary>
-    public sealed class Caption { public string text; public Vec3 at; public bool placed, speech; public float left; }
+    public sealed class Caption { public string text, who = ""; public Vec3 at; public bool placed, speech; public float left; /// <summary>There is no recording of it: these words are all there is, so they are shown to everybody.</summary>
+        public bool only; }
 
     public struct Ear { public Vec3 head, velocity; public Quat turn; public bool under; }
 
@@ -32,12 +33,15 @@ namespace Outbreak.Simulation
         public float Echo { get; private set; } = 0.3f; public float Tension { get; private set; } public float Chase { get; private set; } public float Fear { get; private set; }
         MatchWorld place; Rng rng; int serial; float time; readonly Dictionary<string, SoundVoice> loops = new Dictionary<string, SoundVoice>(); Ear ear; int me = -1; MatchState state; float duck = 1, deaf, calmFor;
 
+        /// <summary>The run of somebody who plays alone: it decides who speaks, and how bad it is. While it stands still, so does everything that can be heard of the place.</summary>
+        public Solo solo; public bool paused;
+
         public SoundDirector(SoundBank bank, Settings settings, uint seed = 1) { this.bank = bank; this.settings = settings; rng = new Rng(seed); foreach (string s in Score) stems[s] = 0; }
 
         /// <summary>A new place: everything that belonged to the old one falls silent.</summary>
         public void Enter(MatchWorld w)
         {
-            place = w; foreach (SoundVoice v in voices) if (v.bus == Bus.Effects) v.ended = true; loops.Clear(); foreach (SoundVoice v in voices) if (!v.ended && v.key != null) loops[v.key] = v; speech.Clear(); speaking = 0; Tension = Chase = Fear = 0; deaf = 0; doors = new float[w.level.devices.Count]; doorQuiet = new float[doors.Length]; doorsKnown = false; hands.Clear(); lastSting = -99; captions.Clear();
+            place = w; foreach (SoundVoice v in voices) if (v.bus == Bus.Effects) v.ended = true; loops.Clear(); foreach (SoundVoice v in voices) if (!v.ended && v.key != null) loops[v.key] = v; speech.Clear(); told.Clear(); voice = null; speaking = 0; Tension = Chase = Fear = 0; deaf = 0; doors = new float[w.level.devices.Count]; doorQuiet = new float[doors.Length]; doorsKnown = false; hands.Clear(); lastSting = -99; captions.Clear();
         }
 
         // ---- the tools
@@ -90,7 +94,7 @@ namespace Outbreak.Simulation
             float fit = Math.Min(1, (float)Math.Sqrt(1.8f / Math.Max(power, 0.01f))); room = fit < room ? fit : room + (fit - room) * Mathx.Clamp01(dt * 1.5f);      // many loud things at once share what the ear can take
             foreach (SoundVoice v in voices)
             {
-                if (v.delay > 0) continue; float target = v.aim * room * Volume(v.bus), quick = v.once && v.age < 0.03f || target < v.gain && room < 0.9f ? 1 : Mathx.Clamp01(dt * 14); v.gain += (target - v.gain) * quick; v.muffle += (Math.Max(v.d, v.dull) - v.muffle) * quick; v.wet = v.flat ? (v.bus == Bus.Effects ? 0.25f : 0) : Mathx.Clamp01(0.25f + Echo * 0.6f + v.d * 0.3f);
+                if (v.delay > 0) continue; float target = v.aim * room * Volume(v.bus) * (solo != null && settings.gentle && (v.clip.kind == "voice" || v.clip.kind == "hit") ? 0.5f : 1), quick = v.once && v.age < 0.03f || target < v.gain && room < 0.9f ? 1 : Mathx.Clamp01(dt * 14); v.gain += (target - v.gain) * quick; v.muffle += (Math.Max(v.d, v.dull) - v.muffle) * quick; v.wet = v.flat ? (v.bus == Bus.Effects ? 0.25f : 0) : Mathx.Clamp01(0.25f + Echo * 0.6f + v.d * 0.3f);
             }
             if (k > MostVoices) { voices.Sort((a, b) => (b.gain * (b.flat ? 4 : 1)).CompareTo(a.gain * (a.flat ? 4 : 1))); for (int i = MostVoices; i < voices.Count; i++) if (!voices[i].loop) voices[i].ended = true; }
             voices.RemoveAll(v => v.ended); frame++;
@@ -109,18 +113,30 @@ namespace Outbreak.Simulation
         readonly Queue<(string line, string text, float asked, bool chime)> speech = new Queue<(string, string, float, bool)>(); float speaking;
         public bool Speaking => speaking > 0;
         /// <summary>The announcer says something as soon as it is its turn. Old news is dropped.</summary>
-        public void Say(string line, bool urgent = false) { if (urgent) speech.Clear(); foreach (var q in speech) if (q.line == line) return; speech.Enqueue(("pa_" + line, Lines.TryGetValue(line, out string t) ? t : "", time, true)); }
+        public void Say(string line, bool urgent = false) { if (solo != null && !(line == "gas" || line == "gas_over" || line == "flood" || line == "flood_over" || line == "fault" || line == "alarm" || (line == "dark" || line == "power") && !(solo is Story))) return; if (urgent) speech.Clear(); foreach (var q in speech) if (q.line == line) return; speech.Enqueue(("pa_" + line, Lines.TryGetValue(line, out string t) ? t : "", time, true)); }
         public void Lesson(int n, string text) { speech.Clear(); foreach (SoundVoice v in voices) if (v.clip.name.StartsWith("lesson_", StringComparison.Ordinal)) v.ended = true; speaking = 0; speech.Enqueue(("lesson_" + n, text, time, false)); }
+        /// <summary>Somebody in the story says something: in its turn, from where they are, or from the radio on the wrist.</summary>
+        public void Tell(in Speech s) { if (s.urgent) { told.Clear(); if (voice != null) voice.ended = true; voice = null; speaking = Math.Min(speaking, 0); } told.Enqueue((s, time + s.after)); }
+        readonly Queue<(Speech s, float from)> told = new Queue<(Speech, float)>(); SoundVoice voice; Func<Vec3> mouth;
+        /// <summary>Whether anybody in the story is speaking or about to.</summary>
+        public bool Telling => told.Count > 0 || solo != null && speaking > 0;
+        /// <summary>How long somebody needs to read it.</summary>
+        public static float ReadTime(string text) => 1.4f + text.Length * 0.052f;
         void Speak(float dt)
         {
-            speaking -= dt; if (speaking > 0 || speech.Count == 0) return; var q = speech.Dequeue(); if (time - q.asked > 9) return; float wait = 0; if (q.chime && speaking < -4) { Flat("pa_chime", 0.35f); wait = 0.9f; }
+            speaking -= dt; if (voice != null && mouth != null && !voice.ended) voice.at = mouth(); if (speaking > 0) return; if (told.Count > 0)
+            {
+                (Speech s, float from) = told.Peek(); if (time < from) return; told.Dequeue(); mouth = s.at; bool there = s.clip != "" && bank.Has(s.clip); voice = !there ? null : s.at != null ? Play(s.clip, s.at(), 1, 30) : Flat(s.clip, 0.95f); if (voice != null) voice.pitch = 1; float lasts = voice != null ? voice.clip.seconds + 0.45f : ReadTime(s.text); speaking = lasts;
+                captions.Add(new Caption { text = s.text, who = s.who ?? "", speech = true, only = voice == null, left = lasts + 0.6f }); if (voice == null && s.at == null) Flat("ui_open", 0.25f, 1.3f, 0, Bus.Interface); return;
+            }
+            if (speech.Count == 0) return; var q = speech.Dequeue(); if (time - q.asked > 9) return; float wait = 0; if (q.chime && speaking < -4) { Flat("pa_chime", 0.35f); wait = 0.9f; }
             SoundVoice v = Flat(q.line, q.chime ? 0.62f : 0.9f, 1, wait, Bus.Effects); if (v == null) return; v.pitch = 1; speaking = v.clip.seconds + wait + 0.5f; captions.Add(new Caption { text = q.text, speech = true, left = v.clip.seconds + wait + 1.2f });
         }
         void Note(string text, Vec3 at, float seconds = 2.2f) { foreach (Caption c in captions) if (c.text == text && Vec3.Distance(c.at, at) < 6) { c.left = seconds; c.at = at; return; } if (captions.Count < 6) captions.Add(new Caption { text = text, at = at, placed = true, left = seconds }); }
 
         // ---- what happens
 
-        static string Call(Creature c) => c switch { Creature.Stalker => "stalker", Creature.Howler => "howler", Creature.Brute => "brute", _ => "spore" };
+        static string Call(Creature c) => c switch { Creature.Stalker => "stalker", Creature.Howler => "howler", Creature.Brute => "brute", Creature.Warden => "brute", Creature.Origin => "howler", _ => "spore" };
         public static string Hand(SurfaceType s) => s switch { SurfaceType.Metal => "hand_metal", SurfaceType.Grating => "hand_grating", SurfaceType.WetConcrete => "hand_wet", SurfaceType.Glass => "hand_glass", SurfaceType.Ice => "hand_glass", SurfaceType.Wood => "hand_wood", SurfaceType.Rubber => "hand_rubber", SurfaceType.Chemical => "hand_wet", SurfaceType.Organic => "hand_organic", SurfaceType.Plastic => "hand_plastic", SurfaceType.Fabric => "hand_fabric", _ => "hand_concrete" };
 
         /// <summary>What one's own body does. These come at once, not by way of the host.</summary>
@@ -143,6 +159,14 @@ namespace Outbreak.Simulation
         public void Event(in GameEvent e)
         {
             Vec3 at = e.position; bool mine = e.actor == me && me >= 0, onMe = e.target == me && me >= 0; Actor a = state != null && e.actor >= 0 && e.actor < state.actors.Length ? state.actors[e.actor] : null; Creature c = a?.creature ?? Creature.Stalker; Actor self = state != null && me >= 0 ? state.actors[me] : null;
+            if (solo != null) switch (e.kind)
+            {
+                case EventKind.Phase: if ((MatchPhase)(int)e.value == MatchPhase.Results) Sting(solo.Result == Outcome.Won ? "victory" : "defeat"); return;
+                case EventKind.TaskDone: return; case EventKind.LastSurvivor: case EventKind.TimeWarning: return;
+                case EventKind.Awarded: Flat("award", 0.6f); return; case EventKind.Found: Flat("note_found", 0.7f, e.value > 0.5f ? 1 : 0.9f); return;
+                case EventKind.Awakened: Flat(e.target switch { 0 => "heart", 1 => "echo", 2 => "pulse", 3 => "mask_breath", _ => "rescued" }, 0.9f, e.target == 0 ? 1.3f : 1); Flat("turning", 0.25f, 1.4f); return;
+                case EventKind.GrowthUp: Play("turning", at, 0.7f, 22, 0.75f); return; case EventKind.Echo: Play("echo", at, 0.9f, 60); return;
+            }
             switch (e.kind)
             {
                 case EventKind.Phase:
@@ -188,7 +212,7 @@ namespace Outbreak.Simulation
             }
         }
         float lockSaid = -99;
-        static string Roar(Creature c) => c switch { Creature.Howler => "howler_scream", Creature.Brute => "brute_roar", Creature.Spore => "spore_burst", _ => "stalker_leap" };
+        static string Roar(Creature c) => c switch { Creature.Howler => "howler_scream", Creature.Brute => "brute_roar", Creature.Warden => "brute_roar", Creature.Origin => "howler_scream", Creature.Spore => "spore_burst", _ => "stalker_leap" };
         DeviceKind Kind(int device) => place != null && device >= 0 && device < place.level.devices.Count ? place.level.devices[device].kind : DeviceKind.Door;
         /// <summary>The detector is held by somebody: only they and those next to them hear it tick; a find rings from its own place in the picture, not in the room.</summary>
         void Carry(in GameEvent e, Actor a) { if (state == null || e.target < 0 || e.target >= state.items.Length) return; Item it = state.items[e.target]; Vec3 at = it.where == ItemWhere.Held && it.holder >= 0 ? state.actors[it.holder].pose.Hand(it.hand) : it.position; Play(e.value > 0.5f ? "detector_blip" : "detector_tick", at, 0.8f, 9, e.value > 0.5f ? 1.3f - 0.05f * Math.Min(10, Vec3.Distance(e.position, at)) : 1); }
@@ -203,17 +227,17 @@ namespace Outbreak.Simulation
         public void Update(in Ear e, MatchState s, int seat, float dt)
         {
             time += dt; ear = e; state = s; me = seat; deaf = Math.Max(0, deaf - dt); for (int i = captions.Count - 1; i >= 0; i--) if ((captions[i].left -= dt) <= 0) captions.RemoveAt(i);
-            if (place != null) { Room(dt); if (s != null) { Machines(dt); Others(dt); } } Myself(dt); Judge(dt); Play(dt); Speak(dt); duck = Mathx.MoveTowards(duck, Speaking ? 0.55f : 1, dt * 1.5f); Mix(dt);
+            if (place != null) { Room(dt); if (s != null && !paused) { Machines(dt); Others(dt); } } if (!paused) { Myself(dt); Judge(dt); } Play(dt); if (!paused || voice != null) Speak(dt); duck = Mathx.MoveTowards(duck, Speaking ? 0.55f : 1, dt * 1.5f); Mix(dt);
         }
 
         void Room(float dt)
         {
             Room r = place.level.RoomAt(ear.head); if (r == null) return; Echo += (r.echo - Echo) * Mathx.Clamp01(dt * 3); bool on = state == null || state.Powered(r.zone);
-            string bed = r.style switch { RoomStyle.Duct => "room_duct", RoomStyle.Tunnel => "room_tunnel", RoomStyle.Overgrown => "room_growth", RoomStyle.Reactor => on ? "room_reactor" : "room_dark", RoomStyle.Lab => on ? "room_lab" : "room_dark", RoomStyle.Cold => on ? "room_lab" : "room_dark", _ => on ? "room_facility" : "room_dark" };
+            string bed = r.style switch { RoomStyle.Duct => "room_duct", RoomStyle.Tunnel => "room_tunnel", RoomStyle.Overgrown => "room_growth", RoomStyle.Reactor => on ? "room_reactor" : "room_dark", RoomStyle.Garden => "room_growth", RoomStyle.Core => "room_reactor", RoomStyle.Ward => on ? "room_lab" : "room_dark", RoomStyle.Lab => on ? "room_lab" : "room_dark", RoomStyle.Cold => on ? "room_lab" : "room_dark", _ => on ? "room_facility" : "room_dark" };
             Keep(bed, bed, default, 0.5f, 1, 1, true); float speed = ear.velocity.Length; if (speed > 2.5f) Keep("wind", "wind_loop", default, Mathx.Clamp01((speed - 2.5f) / 7) * 0.55f, 1, 0.85f + speed * 0.03f, true);
             Vec3 best = default; float near = 14; foreach (WaterVolume w in place.world.water) { Vec3 p = new Vec3(Mathx.Clamp(ear.head.x, w.min.x, w.max.x), w.level, Mathx.Clamp(ear.head.z, w.min.z, w.max.z)); float d = Vec3.Distance(p, ear.head); if (w.level > w.min.y + 0.05f && d < near) { near = d; best = p; } } if (near < 14) Keep("water", "water_loop", best, 0.45f + (state?.flood ?? 0) * 0.4f, 14);
             if (state == null || state.phase == MatchPhase.Lobby) { if (Chance(dt, 40)) Play("groan", Around(16), 0.35f, 40); return; }
-            if (state.phase == MatchPhase.Results) return; if (Chance(dt, on ? 34 : 22)) Play(rng.Chance(0.6f) ? "groan" : "vent", Around(14), 0.55f, 34); if (Tension < 0.35f && Chance(dt, 48)) Play("distant", Around(22), 0.8f, 60);
+            if (state.phase == MatchPhase.Results || paused) return; if (solo != null && (!solo.director.ambient || Telling)) return; if (Chance(dt, on ? 34 : 22)) Play(rng.Chance(0.6f) ? "groan" : "vent", Around(14), 0.55f, 34); if (Tension < 0.35f && Chance(dt, 48)) Play("distant", Around(22), 0.8f, 60);
         }
         bool Chance(float dt, float every) => rng.Value() < dt / every;
         Vec3 Around(float r) { float a = rng.Range(0, Mathx.Tau); return ear.head + new Vec3((float)Math.Sin(a) * r, rng.Range(-2f, 4f), (float)Math.Cos(a) * r); }
@@ -236,7 +260,7 @@ namespace Outbreak.Simulation
             doorsKnown = true;
             foreach (Hazard h in state.hazards) switch (h.kind)
             {
-                case HazardKind.Gas: Keep("gas" + h.index, "gas_loop", h.position, 0.7f, 22); break; case HazardKind.SporeCloud: Keep("cloud" + h.index, "gas_loop", h.position, 0.3f, 12, 0.6f); break; case HazardKind.Alarm: Keep("alarm" + h.index, "siren_loop", h.position, 0.8f, 60); break; case HazardKind.Arc: if (h.radius > 0.5f) Keep("arc" + h.index, "arc_loop", h.position, 0.9f, 24); break;
+                case HazardKind.Gas: Keep("gas" + h.index, "gas_loop", h.position, 0.7f, 22); break; case HazardKind.SporeCloud: Keep("cloud" + h.index, "gas_loop", h.position, 0.3f, 12, 0.6f); break; case HazardKind.Alarm: Keep("alarm" + h.index, "siren_loop", h.position, 0.8f, 60); break; case HazardKind.Fire: Keep("fire" + h.index, "flare_loop", h.position, 0.9f, 24, 0.55f); break; case HazardKind.Arc: if (h.radius > 0.5f) Keep("arc" + h.index, "arc_loop", h.position, 0.9f, 24); break;
             }
             foreach (Item it in state.items) if (it.active && it.kind == ItemKind.Flare && it.where != ItemWhere.Gone) Keep("flare" + it.index, "flare_loop", it.where == ItemWhere.Held && it.holder >= 0 ? state.actors[it.holder].pose.Hand(it.hand) : it.position, 0.6f, 14);
             if (state.called && state.extraction >= 0) { Vec3 p = place.level.extractions[state.extraction].call; Keep("lift", "lift_loop", p, 0.9f, 60); if (state.callTimer < 12) Keep("liftbell", "lockdown_loop", p, 0.4f, 40, 0.8f); } if (state.doorsOpen && state.extraction >= 0) Keep("liftbell", "lockdown_loop", place.level.extractions[state.extraction].call, 0.35f, 40);
@@ -254,7 +278,7 @@ namespace Outbreak.Simulation
                 for (int h = 0; h < 2; h++)
                 {
                     Vec3 p = a.pose.Hand(h), was = h == 0 ? s.left : s.right; bool touched = h == 0 ? s.on0 : s.on1; float speed = Vec3.Distance(p, was) / Math.Max(dt, 1e-3f); float d = place.world.Distance(p, 0.16f, out Solid solid, out _, ColliderFlags.Minor); bool on = solid != null && d < (touched ? 0.12f : 0.085f);
-                    if (on && !touched && s.quiet <= 0 && speed > 0.5f && speed < 25) { s.quiet = 0.09f; bool heavy = a.creature == Creature.Brute; float v = Mathx.Clamp01(speed / 7); Play(Hand(solid.surface), p, (heavy ? 0.6f : 0.25f) + 0.6f * v, heavy ? 34 : a.creature == Creature.Stalker ? 15 : 22, heavy ? 0.7f : a.creature != Creature.None ? 0.85f : 1); if (heavy) Play("land", p, 0.35f + 0.5f * v, 34, 0.8f); else if (a.Infected && a.creature == Creature.Spore) Play("hand_organic", p, 0.3f, 14); }
+                    if (on && !touched && s.quiet <= 0 && speed > 0.5f && speed < 25) { s.quiet = 0.09f; bool heavy = a.creature == Creature.Brute || a.creature == Creature.Warden || a.creature == Creature.Origin; float v = Mathx.Clamp01(speed / 7); Play(Hand(solid.surface), p, (heavy ? 0.6f : 0.25f) + 0.6f * v, heavy ? 34 : a.creature == Creature.Stalker ? 15 : 22, heavy ? 0.7f : a.creature != Creature.None ? 0.85f : 1); if (heavy) Play("land", p, 0.35f + 0.5f * v, 34, 0.8f); else if (a.Infected && a.creature == Creature.Spore) Play("hand_organic", p, 0.3f, 14); }
                     if (h == 0) { s.left = p; s.on0 = on; } else { s.right = p; s.on1 = on; }
                 }
                 if (a.Up && a.Infected && a.creature != Creature.None && a.act != Act.Stunned && (s.call -= dt * (1 + Chase)) <= 0) { s.call = rng.Range(3.5f, 9f); Play(Call(a.creature) + "_idle", a.pose.head, a.hidden > 0.6f ? 0.18f : 0.8f, a.creature == Creature.Brute ? 30 : 20); if (a.hidden < 0.6f && far < 16) Note(a.creature switch { Creature.Stalker => "[clicking]", Creature.Howler => "[rattling breath]", Creature.Brute => "[heavy grunting]", _ => "[bubbling]" }, a.pose.head); }
@@ -292,13 +316,17 @@ namespace Outbreak.Simulation
                     if (!o.Up || o == a || o.team == a.team || o.team == Team.None) continue; float d = Vec3.Distance(o.pose.head, ear.head); if (d > 26) continue; if (d > 3) d = place.acoustics.Distance(o.pose.head, ear.head, 30); if (o.hidden > 0.6f && a.Survivor) d += 8; close = Math.Max(close, Mathx.Clamp01(1 - (d - 3) / 19)); if (d > 15) continue; if (!place.world.CanSee(o.pose.head, ear.head)) continue;
                     Actor hunter = a.Survivor ? o : a; Vec3 to = a.Survivor ? ear.head - o.pose.head : o.pose.head - ear.head; if (Vec3.Dot(hunter.pose.velocity, to.Normalized) > 1.6f || hunter.act != Act.None && hunter.act != Act.Stunned) hunted = true;
                 }
+            if (solo != null && a != null)
+            {   // whoever is alone is told by the one who leads it: the score never gives away what the player cannot know
+                Dread d = solo.director.Dread; close = Math.Min(close, 0.7f) * 0.6f + 0.4f * (d switch { Dread.Calm => 0, Dread.Relief => 0, Dread.Unease => 0.35f, Dread.Suspicion => 0.6f, Dread.Threat => 0.85f, _ => 1 }); if (d == Dread.Calm || d == Dread.Relief) close = Math.Min(close, 0.25f); hunted = d == Dread.Chase || hunted && d == Dread.Hunt; if (solo.Result != Outcome.None) { close = 0; hunted = false; }
+            }
             Tension += (close - Tension) * Mathx.Clamp01(dt * (close > Tension ? 1.6f : 0.35f)); if (hunted) { if (Chase < 0.15f && time - lastSting > 28 && a.Survivor) { lastSting = time; Sting("seen"); } calmFor = 0; Chase = Mathx.MoveTowards(Chase, 1, dt * 1.6f); } else { calmFor += dt; if (calmFor > 4.5f) Chase = Mathx.MoveTowards(Chase, 0, dt * 0.25f); } chaseFor = Chase > 0.6f ? chaseFor + dt : 0;
         }
         void Play(float dt)
         {
             scoreTime += dt; Actor a = state != null && me >= 0 ? state.actors[me] : null; MatchPhase phase = state?.phase ?? MatchPhase.Lobby; float Rise(float lo, float hi) => Mathx.Smooth(Mathx.Clamp01((Tension - lo) / (hi - lo))); float W(string n)
             {
-                if (phase == MatchPhase.Lobby) return n == "menu" ? (company == 0 ? 0.8f : 0) : n == "lobby" ? (company > 0 ? 0.75f : 0) : 0; if (phase == MatchPhase.Results) return n == "calm" ? 0.35f : 0; if (state.mode == GameMode.Training) return n == "calm" ? 0.5f : n == "near" ? Rise(0.3f, 0.8f) * 0.5f : n == "hunter" && a != null && a.Infected ? 0.6f : 0; bool prey = a == null || a.Survivor, out_ = state.doorsOpen || state.called && state.callTimer < 14; bool last = prey && a != null && a.Up && state.Count(o => o.Survivor && o.InPlay) == 1 && state.Count(o => o.Infected) > 1;
+                if (phase == MatchPhase.Lobby) return n == "menu" ? (company == 0 ? 0.8f : 0) : n == "lobby" ? (company > 0 ? 0.75f : 0) : 0; if (phase == MatchPhase.Results) return n == "calm" ? 0.35f : 0; if (state.mode == GameMode.Training) return n == "calm" ? 0.5f : n == "near" ? Rise(0.3f, 0.8f) * 0.5f : n == "hunter" && a != null && a.Infected ? 0.6f : 0; bool prey = a == null || a.Survivor, out_ = state.doorsOpen || state.called && state.callTimer < 14; bool last = solo == null && prey && a != null && a.Up && state.Count(o => o.Survivor && o.InPlay) == 1 && state.Count(o => o.Infected) > 1;
                 if (a != null && !a.InPlay) return n == "calm" ? 0.6f : n == "last" ? 0.35f : 0;
                 switch (n)
                 {

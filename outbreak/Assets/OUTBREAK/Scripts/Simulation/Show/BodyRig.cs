@@ -40,6 +40,8 @@ namespace Outbreak.Simulation
             Creature.Stalker => new Style { palm = 0.05f, lean = 0.35f, elbowUp = 0.75f, stepLength = 0.36f, stepTime = 0.15f, stiffness = 80, damping = 11, curl = 0.35f, breathRate = 1.1f, kneeOut = 0.7f },
             Creature.Howler => new Style { palm = 0.055f, lean = 0.12f, elbowUp = 0.1f, stepLength = 0.3f, stepTime = 0.19f, curl = 0.4f, breathRate = 0.8f, kneeOut = 0.5f },
             Creature.Brute => new Style { palm = 0.08f, lean = 0.3f, elbowUp = 0.35f, stepLength = 0.4f, stepTime = 0.28f, stiffness = 110, damping = 16, curl = 0.55f, breathRate = 0.7f, kneeOut = 0.45f },
+            Creature.Warden => new Style { palm = 0.055f, lean = 0.2f, elbowUp = 0.5f, stepLength = 0.42f, stepTime = 0.27f, stiffness = 100, damping = 15, curl = 0.42f, breathRate = 0.7f, kneeOut = 0.3f },
+            Creature.Origin => new Style { palm = 0.95f, lean = 0.12f, elbowUp = 0.7f, stiffness = 8, damping = 4, curl = 0.3f, breathRate = 0.22f, kneeOut = 0.4f },      // it is rooted: what would be legs only sways
             Creature.Spore => new Style { palm = 0.05f, lean = 0.1f, stepLength = 0.2f, stepTime = 0.24f, stiffness = 45, damping = 6, curl = 0.3f, breathRate = 0.6f },
             _ => new Style { eye = new Vec3(0, 0.8f, 0), palm = 0.04f, lean = 0.08f, stepLength = 0.22f, stepTime = 0.17f, breathRate = 1.4f }
         };
@@ -123,7 +125,7 @@ namespace Outbreak.Simulation
         void Leg(int s, in Pose pose, in BodyLook look, bool down, float dt)
         {
             Quat r = turn[pelvis]; Vec3 root = place[pelvis] + r * (Rest(thigh[s]) - Rest(pelvis)); float a = (Rest(shin[s]) - Rest(thigh[s])).Length, b = (Rest(foot[s]) - Rest(shin[s])).Length, full = (a + b) * 0.985f, ankle = Rest(foot[s]).y; Quat face = Quat.FromYaw(bodyYaw); float g = s == 0 ? -1 : 1;
-            Vec3 side = face * new Vec3(Rest(foot[s]).x, 0, Rest(foot[s]).z - Rest(pelvis).z); Vec3 home = place[pelvis].Flat + side + pose.velocity.Flat * 0.10f; float ground = float.NaN; if (floor != null) ground = floor(new Vec3(home.x, root.y + 0.1f, home.z), full + ankle + 0.35f); bool stands = !float.IsNaN(ground) && root.y - ground < full + ankle + 0.10f && !down && look.act != Act.Pounce && (pose.flags & 32) == 0; Vec3 goal; Quat sole_;
+            Vec3 side = face * new Vec3(Rest(foot[s]).x, 0, Rest(foot[s]).z - Rest(pelvis).z); Vec3 home = place[pelvis].Flat + side + pose.velocity.Flat * 0.10f; float ground = float.NaN; if (floor != null) ground = floor(new Vec3(home.x, root.y + 0.1f, home.z), full + ankle + 0.35f); bool stands = !float.IsNaN(ground) && root.y - ground < full + ankle + 0.10f && !down && kind != Creature.Origin && look.act != Act.Pounce && (pose.flags & 32) == 0; Vec3 goal; Quat sole_;
             if (stands)
             {
                 home.y = ground; float gap = (sole[s] - home).FlatLength; bool other = stepping[1 - s] >= 1; if (stepping[s] >= 1 && (gap > style.stepLength && other || gap > style.stepLength * 2.2f || Math.Abs(sole[s].y - ground) > 0.12f)) { stepping[s] = 0; from[s] = sole[s]; }

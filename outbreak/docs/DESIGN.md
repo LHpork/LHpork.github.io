@@ -22,6 +22,24 @@ The shells contain no rules. They bring in poses and buttons and get back lists:
 - **Net** (`Net/`). Unreliable packets below, a reliable channel with acknowledgements above, voice and poses beside it. A guest who loses the connection keeps the seat for a minute while a bot looks after the body.
 - **Picture**. All light is baked twice (mains and emergency) and blended per room; up to six moving lamps are added in the shader. No post effects, no shadows at run time, one material per kind of surface, so a room is one or two draw calls.
 
+## Alone
+
+`Simulation/Solo/` puts a story on top of the same match. It is the same `Match`, with one player, no net and a `Solo` attached that decides what comes next.
+
+- **`SoloPlan`** says what to play: mission, expedition or arena, difficulty, seed, saved place. `Solo` has the belt, abilities, supplies and voices. `Story` (a list of beats: what to do, when it is done, what happens then), `Expedition` and `LastStand` are the three kinds.
+- **`Director`** watches health, time in danger, noise and progress and moves between Calm, Unease, Suspicion, Threat, Hunt, Chase and Relief. It decides who may be about and when it is quiet again. It never puts a creature where the player can see it arrive and never tells one where the player is.
+- **Creatures** are the ones from the matches with memory that fades, a character each, and habits: a hiding place used too often is looked into sooner. Harder levels make them hear, see and remember better, and send more of them. They do not get more health. The Warden and the Origin exist only here.
+- **`SoloSave`** is a file of its own (`descent.sav`), with a version, a checksum and a second copy. Missions are saved at each beat that says so and by hand in safe rooms. Nothing in it needs an account.
+- **`Understudy`** plays every mission, expedition and arena in the tests, with real hands:
+
+```bash
+cd outbreak/Tools/Sim/Cli && dotnet run -c Release -- story 0 normal 5
+```
+
+  (`run containment hard 10 3` for expeditions, `stand 0 normal 5` for arenas).
+
+The browser version keeps all its files on the device (`play/sw.js`) once they have been fetched, so that it starts without a line.
+
 ## Changing the balance
 
 All numbers are in `Assets/OUTBREAK/Resources/Config/Balance.asset` and can be edited in Unity's inspector. To see the effect, let bots play:

@@ -2,6 +2,8 @@
 
 A multiplayer VR horror game for Meta Quest 3 and 3S. Eight containment subjects wake up in **Quarantine Site 09**, a flooded, half-dead laboratory under the ground. One of them is infected. The others have to get the way out working and leave; whoever is caught changes sides and goes on playing as a hunter.
 
+Or alone: **THE DESCENT**, a story in ten missions, with expeditions and a last stand beside it, all of it without internet and without other people.
+
 There is no walking stick. You move with your arms: push off floors, walls and ledges, hang on edges, pipes and ladders, swing, vault, throw yourself across a gap.
 
 ![The Stalker, the Howler and the Spore in the containment block](play/art/cover.webp)
@@ -26,7 +28,8 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 ## What is in it
 
 - **Movement** by hand contact: momentum, friction by surface, climbing, wall jumps, ledges, vaulting, ceilings, slides, swimming through flooded rooms, recovery when stuck.
-- **Three modes**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
+- **Single player**, behind its own machine in the lobby: a campaign of ten missions with three endings, CONTAINMENT EXPEDITIONS (drawn anew each time, go deeper or get out), LAST SURVIVOR (waves in five places), abilities, a growth tree, things to make, an archive to fill, four difficulties, New Game Plus. How it works: [docs/DESIGN.md](docs/DESIGN.md#alone).
+- **Three modes with others**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
 - **Four creatures**, each a different way of hunting, with upgrades that always cost something: Stalker (silent, climbs), Howler (hears everything), Brute (breaks doors), Spore (gas and growths).
 - **Six kinds of tasks** done with the hands: power, samples, access, repair, synthesis, lockdown. Which ones and where changes every match, and a check makes sure that the draw can always be finished.
 - **Bots** for both sides that hear, see, search, remember and lose track, so a match always has eight in it, even alone.
@@ -44,6 +47,7 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 | Trigger | use what you hold, press screens | Left button | use, press screens |
 | A / X, B | first and second power, or change item | F, G | first and second power |
 | Y or menu | menu | Tab | menu |
+| A / X, or the wrist | alone: the ability you carry | R | the same |
 | Right stick | turn; press to talk | V | push to talk |
 
 ## Where things are

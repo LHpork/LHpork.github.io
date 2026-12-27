@@ -24,19 +24,26 @@ namespace Outbreak.Web
         // ---- before it starts
 
         [JSExport] internal static int Address(int which) => (int)(which == 0 ? o : which == 1 ? i : which == 2 ? (float*)mailIn : (float*)mailOut);
-        [JSExport] internal static void Put(string name, byte[] data) => files[name] = data;
+        [JSExport] internal static void Put(string name, byte[] data) { if (game != null && Array.IndexOf(bodies, name.Substring(name.IndexOf('/') + 1)) is int k && k >= 0) bones[(Creature)k] = FigureFile.Read(data).bones; else files[name] = data; }
+        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" }, careers = { "profile.sav", "settings.sav", "descent.sav" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
         [JSExport] internal static void Nav(string id, byte[] data) { using (var m = new MemoryStream(data)) MatchWorld.Provide(id, NavGraph.Load(m)); }
         /// <summary>Works a place out before it is needed. It takes a moment.</summary>
         [JSExport] internal static void Prepare(string id) => game.Prepare(id);
         /// <summary>How much of a place has arrived, from 0 to 1. No match begins before all of it has.</summary>
         [JSExport] internal static void Fetched(string id, double part) => game.fetched[id] = (float)part;
+        /// <summary>The place that will be needed next.</summary>
+        [JSExport] internal static string Ahead() => game.Ahead;
+        /// <summary>How much of the game is kept on this headset.</summary>
+        [JSExport] internal static void Stored(double part) => game.stored = (float)part;
+        [JSExport] internal static bool Coming() => game.Coming;
+        [JSExport] internal static void Tell(string text) => game.Tell(text, true);
         static string Words_(string name) => Encoding.UTF8.GetString(files[name]);
 
         [JSExport] internal static void Start()
         {
-            Directory.CreateDirectory(Folder); foreach (string f in new[] { "profile.sav", "settings.sav" }) if (files.Remove(f, out byte[] d)) File.WriteAllBytes(Path.Combine(Folder, f), d);
-            var bones = new Dictionary<Creature, Bone[]>(); string[] bodies = { "subject", "stalker", "howler", "brute", "spore" }; for (int k = 0; k < 5; k++) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
-            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; game.fetched["site09"] = game.fetched["training"] = 0; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
+            Directory.CreateDirectory(Folder); foreach (string f in careers) if (files.Remove(f, out byte[] d)) File.WriteAllBytes(Path.Combine(Folder, f), d);
+            for (int k = 0; k < 5; k++) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
+            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; foreach (string l in Levels.Ids) if (l != "lobby") game.fetched[l] = 0; game.fetched["bodies"] = 0; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
         }
 
         /// <summary>The page has fetched what belongs to a place.</summary>
@@ -54,7 +61,7 @@ namespace Outbreak.Web
 
         [JSExport] internal static void Play(string what) { if (what == "training") game.Train(); else game.Solo((GameMode)Enum.Parse(typeof(GameMode), what, true)); }
         /// <summary>What a test does without hands: the same calls the terminals make.</summary>
-        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; case "friend": game.online.AddFriend(w[1], t => game.Tell(t)); break; case "accept": foreach (Friend f in new List<Friend>(game.online.Friends)) if (f.asks) game.online.Accept(f); break; case "invite": game.Share(false, c => { if (c != null) game.online.Invite(game.online.Friends[0], c); }); break; } }
+        [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; case "mission": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2]), false, w.Length < 4); break; case "arena": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2])); break; case "up": game.Ascend(); break; case "friend": game.online.AddFriend(w[1], t => game.Tell(t)); break; case "accept": foreach (Friend f in new List<Friend>(game.online.Friends)) if (f.asks) game.online.Accept(f); break; case "invite": game.Share(false, c => { if (c != null) game.online.Invite(game.online.Friends[0], c); }); break; } }
         [JSExport] internal static void Restart() => game.body.arms.Restart();
         [JSExport] internal static void Pause(bool on) => game.Pause(on);
         [JSExport] internal static string Me() => game.profile.name;
@@ -62,7 +69,7 @@ namespace Outbreak.Web
         /// <summary>What a test wants to know.</summary>
         [JSExport] internal static string Now()
         {
-            MatchState s = game.State; Vec3 h = game.body.pose.head; return FormattableString.Invariant($"{{\"level\":\"{level}\",\"match\":{(game.InMatch ? "true" : "false")},\"phase\":\"{s.phase}\",\"mode\":\"{s.mode}\",\"clock\":{s.clock:F2},\"seat\":{game.Seat},\"team\":\"{(game.InMatch ? s.actors[game.Seat].team.ToString() : "")}\",\"players\":{game.Lobby?.Count ?? 0},\"code\":\"{game.Lobby?.code}\",\"host\":{(game.IsHost ? "true" : "false")},\"shared\":{(game.Shared ? "true" : "false")},\"waiting\":\"{game.Waiting}\",\"notice\":\"{game.Notice}\",\"head\":[{h.x:F2},{h.y:F2},{h.z:F2}],\"room\":\"{game.place.level.RoomAt(h)?.name}\",\"parts\":{stage.parts.Count},\"voices\":{game.sound.voices.Count},\"missing\":\"{string.Join(",", game.sound.Missing)}\",\"speakers\":\"{Speakers()}\"}}");
+            MatchState s = game.State; Vec3 h = game.body.pose.head; return FormattableString.Invariant($"{{\"level\":\"{level}\",\"match\":{(game.InMatch ? "true" : "false")},\"phase\":\"{s.phase}\",\"mode\":\"{s.mode}\",\"clock\":{s.clock:F2},\"seat\":{game.Seat},\"team\":\"{(game.InMatch ? s.actors[game.Seat].team.ToString() : "")}\",\"players\":{game.Lobby?.Count ?? 0},\"code\":\"{game.Lobby?.code}\",\"host\":{(game.IsHost ? "true" : "false")},\"shared\":{(game.Shared ? "true" : "false")},\"waiting\":\"{game.Waiting}\",\"notice\":\"{game.Notice}\",\"head\":[{h.x:F2},{h.y:F2},{h.z:F2}],\"room\":\"{game.place.level.RoomAt(h)?.name}\",\"parts\":{stage.parts.Count},\"ahead\":\"{game.Ahead}\",\"solo\":\"{(game.Run is Story t ? "M" + (t.info.index + 1) + " " + t.Result : game.Run is Solo o ? o.GetType().Name + " " + o.Result : "")}\",\"voices\":{game.sound.voices.Count},\"missing\":\"{string.Join(",", game.sound.Missing)}\",\"speakers\":\"{Speakers()}\"}}");
         }
         static string Speakers() { var l = new List<string>(); for (int k = 0; k < MatchState.Players; k++) if (game.Speaker(k).Played > 0) l.Add(k + ":" + game.Speaker(k).Played + "/" + game.Speaker(k).Lost); return string.Join(" ", l); }
         /// <summary>For pictures: puts the player somewhere.</summary>
@@ -70,7 +77,7 @@ namespace Outbreak.Web
 
         // ---- the career is written down by the browser
 
-        static long saved; static long Stamp() { long t = 0; foreach (string f in new[] { "profile.sav", "settings.sav" }) { string p = Path.Combine(Folder, f); if (File.Exists(p)) t = t * 31 + File.GetLastWriteTimeUtc(p).Ticks; } return t; }
+        static long saved; static long Stamp() { long t = 0; foreach (string f in careers) { string p = Path.Combine(Folder, f); if (File.Exists(p)) t = t * 31 + File.GetLastWriteTimeUtc(p).Ticks; } return t; }
         [JSExport] internal static byte[] Saved(string name) { string p = Path.Combine(Folder, name); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
         [JSExport] internal static bool Changed(bool now) { if (now) game.Save(); long t = Stamp(); if (t == saved) return false; saved = t; return true; }
 

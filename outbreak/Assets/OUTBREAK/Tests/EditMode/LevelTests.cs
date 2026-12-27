@@ -40,10 +40,20 @@ namespace Outbreak.Tests
             foreach (Room r in Site.rooms) { int n = Site.portals.Count(p => p.a == r.id || p.b == r.id); Assert.GreaterOrEqual(n, allowed.Contains(r.name) ? 1 : 2, r.name); }
         }
 
+        /// <summary>The way into the sump is under water, where the map for walking does not go: this one has to be swum.</summary>
+        [Test] public void The_sump_can_be_reached_by_diving()
+        {
+            var w = Site.BuildWorld(); var h = new HandScript(w, new Vec3(42.2f, -5.4f, 0.6f), 1.571f); h.Wait(1); h.input.headRot = Quat.Euler(1.3f, 0, 0); float low = 9;
+            for (int i = 0; i < 10; i++) { h.Move(new Vec3(-0.15f, -0.75f, 0.2f), new Vec3(0.15f, -0.75f, 0.2f), 0.25f); h.Move(new Vec3(-0.6f, 0.05f, 0.1f), new Vec3(0.6f, 0.05f, 0.1f), 0.3f); low = Math.Min(low, h.body.head.y);  }
+            Assert.Less(low, -7.4f, "deep enough for the passage"); h.input.headRot = Quat.Euler(0.55f, 0, 0);
+            for (int i = 0; i < 14; i++) { h.Move(new Vec3(-0.1f, -0.35f, 0.7f), new Vec3(0.1f, -0.35f, 0.7f), 0.3f); h.Move(new Vec3(-0.6f, -0.3f, -0.1f), new Vec3(0.6f, -0.3f, -0.1f), 0.35f); TestContext.WriteLine(h.body.head.ToString()); }
+            h.input.headRot = Quat.Identity; h.Wait(3); Assert.Greater(h.body.head.x, 44.8f, "through the passage"); Assert.Greater(h.body.head.y, -5.8f, "and up again");
+        }
+
         [Test] public void Everything_can_be_reached_from_where_the_survivors_wake_up()
         {
             var f = new PathFinder(Graph); f.Flood(Graph.Nearest(Site.Spots(SpotKind.Survivor)[0].position), Small, 1000); var bad = new List<string>();
-            foreach (Spot s in Site.spots) { if (s.kind == SpotKind.Spectate || s.tag == "note2") continue; int n = Graph.Nearest(s.position, 1.6f, 0.5f, 2.2f); if (n < 0 || float.IsInfinity(f.CostTo(n))) bad.Add($"{s.kind} {s.tag} in {Site.rooms[s.room].name} at {s.position}"); }
+            foreach (Spot s in Site.spots) { if (s.kind == SpotKind.Spectate || s.tag == "note2" || s.tag == "m5_vest") continue; int n = Graph.Nearest(s.position, 1.6f, 0.5f, 2.2f); if (n < 0 || float.IsInfinity(f.CostTo(n))) bad.Add($"{s.kind} {s.tag} in {Site.rooms[s.room].name} at {s.position}"); }
             foreach (DeviceDef d in Site.devices) { if (d.kind == DeviceKind.Pane || d.kind == DeviceKind.Platform) continue; int n = Graph.Nearest(d.position, 1.6f, 1, 2.6f); if (n < 0 || float.IsInfinity(f.CostTo(n))) bad.Add($"{d.kind} {d.name} at {d.position}"); }
             Assert.AreEqual(0, bad.Count, string.Join("\n", bad));
         }

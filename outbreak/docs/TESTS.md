@@ -6,7 +6,11 @@ As of 27 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 124 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 164 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all five arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
+| Every line of the story has a voice, every document and recording can be found, everything the growth tree and the clothes ask for exists | tests |
+| Browser: all ten missions and all five arenas are entered and left again without an error; the first mission also in the emulated Quest 3 | Chromium |
+| Browser without internet: the page starts again and a mission is played | Chromium with the line cut |
 | Every draw of tasks can be finished | tested over many seeds |
 | Eight players over real sockets, a killed host replaced by the next player, a lost connection picked up again, bad networks (delay, loss, doubled packets) | `Tools/Sim/net-test.sh` and the tests in `NetTests` |
 | All scripts against the real Unity 6000.3.28f1 and package assemblies, for the headset and for the editor | `Tools/Unity/check.py`: everything compiles |
@@ -24,7 +28,8 @@ As of 27 December 2026.
 - **No real headset.** On the first try on a real one, the version of 27 December showed only grey. The cause is not known for certain; everything that could lead to it has been changed. Each eye is now drawn in the usual way, one after the other; both at once is quicker but has to be asked for with `?both=1` until it has been seen to work. Frame rate, comfort, reach, haptics and how frightening it is have to be judged on a Quest 3. A step of the game takes 1 to 3 milliseconds in the browser here and a view has up to about 50 draw calls and 140,000 triangles, which should fit into 72 frames a second, but that is an estimate.
 - **Unity's online services** (Relay, Lobby, Friends, Cloud Save, Leaderboards, Moderation): written and compiled, never connected.
 - **Players in different homes.** The browser tests ran on one computer. Real networks between the players were only simulated.
-- **Ears.** Loudness and balance were measured, not listened to.
+- **Ears.** Loudness and balance were measured, not listened to. That includes the 87 spoken lines of the campaign.
+- **A person playing the campaign.** The scripted player knows every way and needs one to two minutes for a mission. Somebody who looks round, reads and hides will take many times that, but the brief's five to seven hours for one run through ten missions are not reached: two to three is a fair guess. Expeditions, arenas and New Game Plus add to it.
 - Safari and Firefox.
 
 ## Known limits
@@ -33,6 +38,6 @@ As of 27 December 2026.
 - Over Unity Relay the match ends when the host leaves. On the same network and in the browser somebody takes over.
 - In the browser there is no cloud save, no leaderboards and nobody to receive reports; muting and blocking work. Some strict networks do not let browsers connect to each other ([ONLINE.md](ONLINE.md)).
 - Bots are good company, not good players. Among bots alone about half of the OUTBREAK matches end with somebody escaping, after five minutes on average; people should take longer. The numbers to change that are in `Balance.asset`.
-- One facility. Tasks, items, routes, events and exits change from match to match; the building does not.
+- One facility for matches with others. Tasks, items, routes, events and exits change from match to match; the building does not.
 - Interface and speech are in English.
 - Hand tracking without controllers is not supported.

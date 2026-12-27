@@ -1,7 +1,7 @@
 {
   "name": "OUTBREAK: Quarantine Site 09",
   "short_name": "OUTBREAK",
-  "description": "A multiplayer VR horror game. Eight subjects, one of them infected.",
+  "description": "A VR horror game, alone through ten missions or with others.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

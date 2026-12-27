@@ -23,7 +23,7 @@ Everything the player sees and hears lives in `Assets/OUTBREAK/Resources` (about
 | Source | What | Licence |
 |---|---|---|
 | [Poly Haven](https://polyhaven.com) | Photographs behind 7 of the 16 surface layers: `concrete_wall_007`, `garage_floor`, `green_metal_rust`, `grey_oak_veneer_01`, `poly_wool_herringbone`, `rusty_metal_02`, `worn_mossy_plasterwall` | CC0 |
-| [ElevenLabs](https://elevenlabs.io) | Recorded takes for creature voices, impacts, machines and the announcer (`Tools/Audio/takes.opus`), cut and processed by `cuts.py`. Made with **the account connected to this project**; about 2,100 credits | The terms of that account's plan. **Check that the plan allows commercial use before you sell the game** |
+| [ElevenLabs](https://elevenlabs.io) | Recorded takes for creature voices, impacts, machines and the announcer (`Tools/Audio/takes.opus`), cut and processed by `cuts.py`; and the voices of the campaign (`Tools/Audio/story.opus`), cut and processed by `story.py`: Dr. Voss (Arthur), Mara (Veronika), the Administrator (Cinna), Wren (Johnny Kid), Dr. Okafor (Ms Hyde), Tomas (Toby), the guards on the tapes (Tim), the organism (Matthew Schmitz). All are synthetic voices from ElevenLabs' library. Made with **the account connected to this project**; about 7,100 credits | The terms of that account's plan. **Check that the plan allows commercial use before you sell the game** |
 | Saira Stencil One, Barlow Condensed, Share Tech Mono, Special Elite, Permanent Marker | Lettering | SIL Open Font License or Apache 2.0; the texts are in `Tools/Art/fonts` |
 | [PeerJS](https://peerjs.com) 1.x | Introduces browsers to each other (browser version only) | MIT, `play/vendor/peerjs.LICENSE.txt` |
 | .NET 8 runtime | Runs the game in the browser | MIT |

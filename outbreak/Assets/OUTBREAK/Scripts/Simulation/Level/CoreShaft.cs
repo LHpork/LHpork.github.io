@@ -1,0 +1,79 @@
+using System;
+
+namespace Outbreak.Simulation
+{
+    /// <summary>
+    /// The bottom of everything: a hospital room for one child, and behind its wall the shaft in which a piece of that child was kept for twenty
+    /// years. The shaft is climbed from ring to ring; the corners are the only places its hands do not reach.
+    /// </summary>
+    static class CoreShaft
+    {
+        const SurfaceType Concrete = SurfaceType.Concrete, Metal = SurfaceType.Metal, Rubber = SurfaceType.Rubber, Plastic = SurfaceType.Plastic, Grate = SurfaceType.Grating, Organic = SurfaceType.Organic, Wet = SurfaceType.WetConcrete, Fabric = SurfaceType.Fabric;
+        /// <summary>The middle of the shaft, and the water in it before it rises.</summary>
+        public const float Z = 21, Water = -3.4f, Rise = 22.4f;
+
+        public static LevelDef Build()
+        {
+            var b = new LevelBuilder("core", "THE CORE") { glow = 3.5f }; const Zone A = Zone.Labs, D = Zone.Containment; const string C = "CORE"; b.level.rise = Rise;
+            b.Room("CAGE", "FREIGHT LIFT", A, RoomStyle.Containment, -3, 3, -13, -7, 0, 3.8f, Metal, Metal, 0.4f);
+            b.Room("BED9", "WARD ONE", A, RoomStyle.Ward, -6, 6, -6.6f, 8.6f, 0, 3.6f, Rubber, Plastic, 0.3f);
+            b.Room("NOOK", "RECORDS", A, RoomStyle.Office, 6.4f, 10, -5, 0, 0, 2.8f, Rubber, Concrete, 0.1f); b["NOOK"].secret = true;
+            b.Room(C, "THE CORE", D, RoomStyle.Core, -12, 12, 9, 33, -6, 27, Organic, Concrete, 0.95f);
+            b.Room("EYE", "OBSERVATION", A, RoomStyle.Office, -5, 5, 33.4f, 39, 5, 8.4f, Fabric, Concrete, 0.15f);
+            b.Room("KEEPER", "THE KEEPER", A, RoomStyle.Quarters, 12.4f, 19, 17, 25, 20, 23, Fabric, Concrete, 0.12f);
+            b.Room("WAYOUT", "THE LONG WAY", D, RoomStyle.Overgrown, -38, -12.4f, 18, 24, 20, 24, Organic, Concrete, 0.5f);
+            b.Room("LIFT", "WINCH CAGE", A, RoomStyle.Containment, -2.2f, 2.2f, 4, 8.6f, 20, 23, Grate, Metal, 0.3f);
+            b.Room("CHUTE", "LADDER SHAFT", A, RoomStyle.Industrial, 4, 8, 4, 8.6f, 20, 34, Metal, Concrete, 0.7f);
+            b.Room("LIFT2", "WINCH CAGE", A, RoomStyle.Containment, -2.2f, 2.2f, 4, 8.6f, 30.6f, 33.6f, Grate, Metal, 0.3f);
+            b.Room("HUT", "PUMP HOUSE", A, RoomStyle.Industrial, -6, 8, -5, 3.6f, 30.6f, 34.6f, Concrete, Metal, 0.35f);
+            b.Room("DAWN", "SURFACE", A, RoomStyle.Freight, -6, 8, -16, -5.4f, 30.6f, 38, Concrete, Concrete, 0.1f);
+
+            b.Leaf("CAGE", "BED9", 0, "k_cage", DeviceKind.Shutter, 2.4f, 2.6f, open: true); b.Leaf("BED9", C, 0, "k_first", DeviceKind.Shutter, 2.4f, 2.6f, 0.02f); b.Door(b.Link("BED9", "NOOK", -2.4f, 0.95f, 0.95f, 0.05f), DeviceKind.VentCover, "k_nook"); b.Door(b.Link(C, "EYE", 0, 7, 2.2f, 5.7f), DeviceKind.Pane, "k_glass").breakable = false;
+            b.Leaf(C, "KEEPER", 21, "k_keeper", DeviceKind.Shutter, 1.4f, 2.2f, 20.02f); b.Leaf(C, "WAYOUT", 21, "k_long", DeviceKind.Shutter, 2.4f, 2.8f, 20.02f); b.Leaf(C, "LIFT", 0, "k_lift", DeviceKind.Shutter, 2.4f, 2.4f, 20.02f); b.Leaf(C, "CHUTE", 6, "k_chute", DeviceKind.Shutter, 1.5f, 2.2f, 20.02f); b.Leaf("LIFT2", "HUT", 0, "k_top", DeviceKind.Shutter, 2.4f, 2.4f, 30.62f); b.Link("CHUTE", "HUT", 6, 1.6f, 2.2f, 30.62f); b.Leaf("HUT", "DAWN", 1, "k_dawn", DeviceKind.Shutter, 3, 2.8f, 30.62f);
+
+            // The lift, and a room for one child
+            b.Start("CAGE", 0, -10.4f, 0); b.Light(LightKind.Lamp, "CAGE", 0, 3.5f, -10, LevelBuilder.Warm, 10, 7, Circuit.Always); b.Prop("CAGE", "bench", -2.6f, -10, 90); b.Lever("k_up", "CAGE", 2.94f, -9, -90, "UP"); b.WallDecal("title", "CAGE", Side.West, -10, 2.4f, 3, 0.5f, "9"); b.Patrol("CAGE", 0, -9);
+            b.Prop("BED9", "bed", -4, 2.6f, 90); b.Prop("BED9", "cart", -5.4f, 4.4f, 90); b.Prop("BED9", "seat", -2.2f, 3.6f, -60); b.Prop("BED9", "chair", 4.6f, -3.4f, -70); b.Prop("BED9", "desk", 4.9f, -4.6f, -90); b.Prop("BED9", "planter", -5.3f, -5.8f, 0); b.Prop("BED9", "shelf", -5.7f, -2.6f, 90); b.Prop("BED9", "scanner", 0, 6.6f, 0); b.Prop("BED9", "monitors", 5.98f, 4.4f, -90, 0.6f); b.Prop("BED9", "sink", 5.7f, 1.6f, -90); b.Prop("BED9", "table", -1.4f, -3.8f, 0, 0, 0.7f); b.Prop("BED9", "seat", -1, -2.6f, 180, 0, 0.7f);
+            b.Tubes("BED9", 2, 2, 7, LevelBuilder.Warm, false, 3, 1); b.Light(LightKind.Lamp, "BED9", -4.8f, 1.5f, 3.9f, LevelBuilder.Warm, 5, 5, Circuit.Always); b.Emergency("BED9", -5.95f, 2.9f, 6, 90); b.WallDecal("title", "BED9", Side.West, 2.6f, 2.5f, 1.6f, 0.6f, "BED 9"); b.WallDecal("poster", "BED9", Side.East, -1.6f, 1.5f, 0.9f, 1.1f); b.WallDecal("handprints", "BED9", Side.West, 5.4f, 0.8f, 0.9f, 0.6f); b.WallDecal("tally", "BED9", Side.West, 0.4f, 0.7f, 1.4f, 0.7f); b.WallDecal("warning", "BED9", Side.North, 2.6f, 1.8f, 0.8f, 0.9f, "QUIET PLEASE");
+            b.Mark("bed", "BED9", 0, 0.9f, 2, 0); b.Mark("page", "BED9", 4.9f, 0.82f, -4.3f, -80); b.Mark("gown", "BED9", -2.2f, 0.5f, 3.6f, -60); b.Mark("wants", "BED9", -1.5f, 0.6f, -3.7f, 20); b.Shelf("BED9", -5.6f, 0.76f, -2.8f, -5.6f, 1.36f, -2.2f, 5.6f, 0.9f, 1.9f, 4.9f, 0.82f, -5.2f); b.Patrol("BED9", 0, 0);
+            b.Prop("NOOK", "rack", 9.6f, -4.4f, -90); b.Prop("NOOK", "rack", 9.6f, -2.8f, -90); b.Prop("NOOK", "crate", 7.2f, -4.4f, 10); b.Light(LightKind.Lamp, "NOOK", 8.2f, 2.6f, -2.4f, LevelBuilder.Warm, 5, 5, Circuit.Always, 0.1f); b.Mark("voss", "NOOK", 7.2f, 0.86f, -4.4f, 40); b.Shelf("NOOK", 8.4f, 0.1f, -0.8f, 7, 0.1f, -1.2f);
+
+            // The shaft. Ring by ring: 0, 5, 10, 15 and 20
+            b.level.water.Add(new WaterVolume { min = new Vec3(-12, -6, 9), max = new Vec3(12, 27, 33), level = Water }); b.Solid(new Vec3(0, -4.4f, Z), new Vec3(2.6f, 1.6f, 2.6f), Organic, 0, "trunk", b[C].id); b.Solid(new Vec3(0, -4.4f, Z), new Vec3(2.6f, 1.6f, 2.6f), Organic, 0, "trunk", b[C].id, Quat.FromYaw(Mathx.Pi / 4));
+            b.Walk(C, -12, 12, 9, 11.8f, 0, Metal); b.Walk(C, 9.2f, 12, 11.8f, 30.2f, 0); b.Walk(C, -12, 12, 30.2f, 33, 0, Metal); b.Walk(C, -12, -9.2f, 11.8f, 17.4f, 0); b.Walk(C, -12, -9.2f, 20.4f, 30.2f, 0); b.Rail(C, -9, 11.8f, -1.6f, 11.8f, 0); b.Rail(C, 1.6f, 11.8f, 9, 11.8f, 0); b.Rail(C, 9.2f, 14.4f, 9.2f, 19, 0); b.Rail(C, 9.2f, 23, 9.2f, 28, 0); b.Rail(C, -9.2f, 21, -9.2f, 28, 0); b.Rail(C, -7, 30.2f, 7, 30.2f, 0);
+            b.Ladder(C, 9.14f, 12.6f, -6, 0.9f, 90); b.Ladder(C, -9.14f, 29.4f, -6, 0.9f, -90); b.Pipe(C, new Vec3(-11.8f, 0.6f, 17), new Vec3(-11.8f, 0.6f, 20.8f), 0.08f); b.Pipe(C, new Vec3(-11.8f, 1.7f, 17), new Vec3(-11.8f, 1.7f, 20.8f), 0.08f);
+            b.Walk(C, -12, -9.4f, 24, 33, 5); b.Walk(C, -9.4f, 9.4f, 30.4f, 33, 5, Metal); b.Walk(C, 9.4f, 12, 24, 33, 5); b.Rail(C, -9.4f, 24.2f, -9.4f, 30.2f, 5); b.Rail(C, 9.4f, 27, 9.4f, 30.2f, 5); b.Rail(C, -9, 30.4f, -4.4f, 30.4f, 5); b.Rail(C, 4.4f, 30.4f, 9, 30.4f, 5); b.Ladder(C, -10.6f, 23.94f, 0, 5.9f, 180); b.Pipe(C, new Vec3(10.6f, 0, 23.9f), new Vec3(10.6f, 6, 23.9f), 0.09f);
+            b.Walk(C, 9.4f, 12, 12, 26.4f, 10); b.Walk(C, -2, 12, 9, 12, 10, Metal); b.Rail(C, 9.4f, 14, 9.4f, 26, 10); b.Rail(C, -1.6f, 12, 7, 12, 10); b.Ladder(C, 10.7f, 26.46f, 5, 10.9f, 0); b.Pipe(C, new Vec3(9.3f, 5, 25.4f), new Vec3(9.3f, 11.2f, 25.4f), 0.09f);
+            b.Walk(C, -12, -2.6f, 9, 12, 15, Metal); b.Walk(C, -12, -9.4f, 12, 27, 15); b.Rail(C, -9.4f, 14, -9.4f, 26, 15); b.Rail(C, -9, 12, -3, 12, 15); b.Walk(C, -5.4f, -3.2f, 10.2f, 12, 12.5f, Grate); b.Block(C, "beam", -3.2f, -2, 11, 11.3f, 11.4f, 11.8f, Metal, ColliderFlags.Climbable); b.Ladder(C, -2.54f, 10.4f, 10, 15.9f, 90); b.Pipe(C, new Vec3(-2.2f, 10, 11.6f), new Vec3(-2.2f, 16.2f, 11.6f), 0.09f);
+            b.Walk(C, -12, 12, 9, 11.8f, 20, Metal); b.Walk(C, 9.2f, 12, 11.8f, 30.2f, 20); b.Walk(C, -12, 12, 30.2f, 33, 20, Metal); b.Walk(C, -12, -9.2f, 11.8f, 26.4f, 20); b.Walk(C, -9.2f, -5.4f, 28.8f, 30.2f, 20, Metal); b.Walk(C, -1.4f, 1.4f, 26.4f, 30.2f, 20, Metal); b.Rail(C, -9, 11.8f, 9, 11.8f, 20); b.Rail(C, 9.2f, 12, 9.2f, 30, 20); b.Rail(C, -9.2f, 12, -9.2f, 26, 20); b.Rail(C, 1.8f, 30.2f, 9, 30.2f, 20); b.Rail(C, -5, 30.2f, -1.8f, 30.2f, 20);
+            b.Ladder(C, -10.6f, 26.46f, 15, 20.9f, 0); b.Pipe(C, new Vec3(-9.34f, 15, 26.7f), new Vec3(-9.34f, 21.2f, 26.7f), 0.09f); b.Walk(C, -12, -9.2f, 26.4f, 27, 15); b.Walk(C, -9.2f, -7.8f, 27.4f, 28.8f, 20, Metal);
+            b.Valve("k_c1", C, 11.94f, 21, -90, "COOLANT 1", 7.2f); b.Valve("k_c2", C, -11.94f, 27, 90, "COOLANT 2", 7.2f); b.Valve("k_c3", C, 7.4f, 32.94f, 180, "COOLANT 3", 12.2f); foreach ((float x, float z, float y0, float y1) in new[] { (11.8f, 22f, -6f, 26f), (-11.8f, 28f, -6f, 26f), (8.4f, 32.8f, -6f, 26f) }) b.Pipe(C, new Vec3(x, y0, z), new Vec3(x, y1, z), 0.13f, false, "coolant");
+            b.Lever("k_burn", C, -11.94f, 16, 90, "FIRE", 27.2f); b.Valve("k_lock", C, 11.94f, 26.4f, -90, "SEAL", 27.2f);
+            b.Prop(C, "growth", -8, 31.6f, 0, 6, 1.2f); b.Prop(C, "growth", 10.6f, 13, 40, 6); b.Prop(C, "pod", 11, 31.6f, 0, 6); b.Prop(C, "pod", -11, 31.8f, 0, 11, 1.1f); b.Prop(C, "vine", 11.98f, 16, -90, 7); b.Prop(C, "vine", -11.98f, 22.6f, 90, 6.6f); b.Prop(C, "vine", 4, 32.98f, 180, 17); b.Prop(C, "vine", -11.98f, 20, 90, 16); b.Prop(C, "vine", 11.98f, 28.6f, -90, 18); b.Prop(C, "growthwall", -6.6f, 32.98f, 180, 14); b.Prop(C, "growthwall", 11.98f, 18, -90, 12); b.Prop(C, "growthwall", 6, 9.02f, 0, 13); b.Prop(C, "root", -6, 14, 30, 0, 1.6f); b.Prop(C, "root", 6, 15, 110, 0, 1.5f); b.Prop(C, "root", -5, 28, 70, 0, 1.6f); b.Prop(C, "root", 6, 27, 160, 0, 1.4f);
+            b.Prop(C, "barrels", 11, 10, 0, 26); b.Prop(C, "suitcases", -10.8f, 31.8f, 20, 26);
+            foreach ((float x, float y, float z) in new[] { (0f, -1.6f, 14f), (0f, -1.4f, 28f), (-7f, 9f, 21f), (7f, 14f, 21f), (0f, 22.6f, 24f) }) b.Light(LightKind.Bio, C, x, y, z, LevelBuilder.Teal, y < 0 ? 120 : 75, 18, Circuit.Always); foreach ((float x, float y, float z, float yaw) in new[] { (11.95f, 3.4f, 14f, -90f), (-11.95f, 3.4f, 24f, 90f), (11.95f, 8.6f, 30f, -90f), (6f, 13.4f, 9.05f, 0f), (-11.95f, 18.4f, 18f, 90f), (4f, 23.6f, 32.95f, 180f), (-4f, 23.6f, 9.05f, 0f) }) b.Emergency(C, x, y, z, yaw, null, 34);
+            b.Light(LightKind.Spot, C, 0, 26.6f, Z, LevelBuilder.Cold, 420, 34, Circuit.Mains); b.Light(LightKind.Spot, C, -7, 26.6f, 13, LevelBuilder.Cold, 220, 24, Circuit.Mains); b.Light(LightKind.Beacon, C, 11.8f, 22.4f, 24.8f, LevelBuilder.Teal, 14, 8, Circuit.Always); b.Light(LightKind.Beacon, C, -11.8f, 22.4f, 16, LevelBuilder.Red, 14, 8, Circuit.Always);
+            b.WallDecal("title", C, Side.South, 0, 9.4f, 6, 1.3f, "ORIGIN"); b.WallDecal("waterline", C, Side.West, 21, 4, 22, 1.4f); b.WallDecal("title", C, Side.West, 16, 28.8f, 2.6f, 0.5f, "PURGE BY FIRE"); b.WallDecal("title", C, Side.East, 26.4f, 28.8f, 2.6f, 0.5f, "SEAL FROM INSIDE");
+            b.Mark("ring", C, 0, 6.9f, 10.4f, 0); b.Mark("ring5", C, -10.8f, 11.9f, 30.8f, 90); b.Mark("ring10", C, 10.7f, 16.9f, 24, 180); b.Mark("ring15", C, -10.8f, 21.9f, 13, 0); b.Mark("ring20", C, -10.4f, 26.9f, 31.4f, 90); b.Mark("palm", C, 0, 26.7f, 27.2f, 180); b.Mark("lift", C, 0, 26.9f, 10.4f, 180); b.Mark("chute", C, 6, 26.9f, 10.4f, 180); b.Mark("west", C, -10.6f, 26.9f, 21, -90); b.Mark("east", C, 10.6f, 26.9f, 21, 90);
+            b.Shelf(C, 10.8f, 6.1f, 10, -10.8f, 6.1f, 14, 10.8f, 11.1f, 32, -11, 11.1f, 25.4f, 11, 16.1f, 13, 1, 16.1f, 9.8f, -11, 21.1f, 10, -11, 21.1f, 23, 3, 26.1f, 32); b.Spot(SpotKind.Alpha, C, 0, 9.4f, Z, 180, "origin");
+
+            // Behind the glass: somebody who has not gone home for twenty years
+            b.Prop("EYE", "desk", 0, 36, 180); b.Prop("EYE", "chair", 0.2f, 37.1f, 180); b.Prop("EYE", "bed", -4, 37.8f, 90); b.Prop("EYE", "monitors", 4.98f, 36, -90, 0.6f); b.Prop("EYE", "shelf", 2.6f, 38.7f, 180); b.Light(LightKind.Lamp, "EYE", 0.8f, 6.6f, 36, LevelBuilder.Warm, 8, 7, Circuit.Always); b.Light(LightKind.Screen, "EYE", 4.2f, 6.6f, 36, LevelBuilder.Teal, 5, 5, Circuit.Always); b.Mark("eye", "EYE", 0, 0.92f, 34.6f, 180); b.Spot(SpotKind.Alpha, "EYE", 1.6f, 0.9f, 37.4f, 180, "eye2"); b.WallDecal("tally", "EYE", Side.North, -2.6f, 1.6f, 3.4f, 1.4f);
+
+            // The room for whoever stays
+            b.Prop("KEEPER", "bed", 17.9f, 18.6f, -90); b.Prop("KEEPER", "sofa", 15, 24.4f, 180); b.Prop("KEEPER", "table", 15, 22.8f, 0, 0, 0.7f); b.Prop("KEEPER", "shelf", 18.7f, 22, -90); b.Prop("KEEPER", "planter", 13, 17.6f, 0); b.Prop("KEEPER", "sink", 13.8f, 17.3f, 0); b.Screen("k_radio", "KEEPER", 18.94f, 1.5f, 20.6f, -90, "RADIO"); b.Lever("k_lamp", "KEEPER", 12.46f, 23.6f, 90, "LAMP"); b.Light(LightKind.Lamp, "KEEPER", 15, 21.8f, 22.6f, LevelBuilder.Warm, 9, 8, Circuit.Mains); b.Light(LightKind.Lamp, "KEEPER", 18, 21.2f, 18.6f, LevelBuilder.Warm, 4, 4, Circuit.Mains); b.Mark("keeper", "KEEPER", 16.4f, 0.9f, 20.8f, 90); b.Mark("slide", "KEEPER", 18.6f, 0.78f, 22.2f, -90); b.WallDecal("poster", "KEEPER", Side.South, 15.6f, 1.6f, 0.9f, 1.2f); b.Patrol("KEEPER", 15, 21);
+
+            // The long way, for whoever is let through
+            foreach ((float x, float z, float r) in new[] { (-17f, 19f, 10f), (-23f, 23f, 90f), (-30f, 19.2f, 40f), (-35f, 22.8f, 120f) }) { b.Prop("WAYOUT", "growth", x, z, r); b.Prop("WAYOUT", "stem", x + 2.6f, z > 21 ? 18.8f : 23.2f, r); } b.Prop("WAYOUT", "growthwall", -20, 23.98f, 180); b.Prop("WAYOUT", "growthwall", -28, 18.02f, 0); foreach (float x in new[] { -16f, -22f, -28f, -34f }) b.Light(LightKind.Bio, "WAYOUT", x, 21, x < -20 ? 22.6f : 19.4f, LevelBuilder.Teal, 20, 10, Circuit.Always); b.Light(LightKind.Spot, "WAYOUT", -37, 23.8f, 21, LevelBuilder.White, 90, 12, Circuit.Always);
+            b.Mark("long", "WAYOUT", -36.6f, 0.9f, 21, -90); int k = 0; foreach ((float x, float z, float yaw) in new[] { (-17.4f, 22.6f, 160f), (-21.4f, 19.4f, 20f), (-26f, 22.4f, 170f), (-31f, 19.6f, 10f) }) b.Spot(SpotKind.Alpha, "WAYOUT", x, 0.9f, z, yaw, "kin" + ++k); b.Patrol("WAYOUT", -25, 21);
+
+            // Up and out
+            b.Light(LightKind.Lamp, "LIFT", 0, 22.7f, 6.4f, LevelBuilder.Warm, 9, 6, Circuit.Always); b.Light(LightKind.Lamp, "LIFT2", 0, 33.3f, 6.4f, LevelBuilder.Warm, 9, 6, Circuit.Always); b.Lever("k_rise", "LIFT", 2.14f, 6, -90, "UP"); b.Lever("k_rise2", "LIFT2", 2.14f, 6, -90, "UP"); b.Mark("inlift", "LIFT", 0, 0.9f, 6.2f, 180); b.Mark("inlift2", "LIFT2", 0, 0.9f, 6.2f, 180); b.Patrol("LIFT", 0, 6); b.Patrol("LIFT2", 0, 6);
+            b.Walk("CHUTE", 4, 8, 6.6f, 8.6f, 25.4f, Metal); b.Walk("CHUTE", 4, 8, 4, 5.4f, 30.6f, Metal); b.Ladder("CHUTE", 5.2f, 6.54f, 20, 26.3f, 180); b.Pipe("CHUTE", new Vec3(7, 20, 6.4f), new Vec3(7, 26.6f, 6.4f), 0.08f); b.Ladder("CHUTE", 6.8f, 5.46f, 25.4f, 31.5f, 0); b.Walk("CHUTE", 6.2f, 7.4f, 5.4f, 6.6f, 25.4f, Metal); b.Pipe("CHUTE", new Vec3(4.6f, 25.4f, 5.5f), new Vec3(4.6f, 32, 5.5f), 0.08f); b.Walk("CHUTE", 4, 5.1f, 5.4f, 6.6f, 25.4f, Metal); b.Light(LightKind.Beacon, "CHUTE", 7.8f, 23, 8.4f, LevelBuilder.Red, 9, 9, Circuit.Always); b.Light(LightKind.Lamp, "CHUTE", 6, 33.4f, 4.4f, LevelBuilder.White, 14, 12, Circuit.Always); b.Mark("chute_top", "CHUTE", 6, 11.5f, 4.6f, 180); b.Patrol("CHUTE", 5, 5);
+            b.Prop("HUT", "pumpset", -4.8f, 0.6f, 90); b.Prop("HUT", "bench", 6.6f, 1.6f, -90); b.Prop("HUT", "lockers", -2, 3.3f, 180); b.Light(LightKind.Lamp, "HUT", 1, 34.2f, -1, LevelBuilder.White, 16, 10, Circuit.Always); b.Mark("hut", "HUT", 1, 0.9f, -3.4f, 180); b.Patrol("HUT", 0, 0);
+            foreach ((float x, float p) in new[] { (-3f, 150f), (1f, 220f), (5f, 150f) }) b.Light(LightKind.Spot, "DAWN", x, 37.4f, -12, new Vec3(1f, 0.93f, 0.82f), p, 18, Circuit.Always); b.Prop("DAWN", "barricade", -3.6f, -9, 12); b.Prop("DAWN", "rubble", 6, -8, 0); b.Prop("DAWN", "planter", 3.4f, -14.6f, 0, 0, 1.2f); b.Mark("dawn", "DAWN", 1, 0.9f, -13, 180); b.Patrol("DAWN", 1, -10); b.Mark("mara", "DAWN", 3.4f, 0.9f, -9.4f, 0);
+            b.Spot(SpotKind.Spectate, C, 0, 20, 11);
+            return b.Finish();
+        }
+    }
+}

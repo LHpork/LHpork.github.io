@@ -6,7 +6,7 @@ namespace Outbreak.Simulation
     public enum Zone : byte { Security, Labs, Containment, Tunnels, Reactor, Extraction, Lobby, Training }
 
     /// <summary>How a room is dressed. The art tools build walls, trims, pipes and dirt from this.</summary>
-    public enum RoomStyle : byte { Intake, Office, Corridor, Lab, Cold, Overgrown, Containment, Cell, Tunnel, Duct, Reactor, Industrial, Freight, Gym }
+    public enum RoomStyle : byte { Intake, Office, Corridor, Lab, Cold, Overgrown, Containment, Cell, Tunnel, Duct, Reactor, Industrial, Freight, Gym, Ward, Relay, Garden, Quarters, Core }
 
     public enum LightKind : byte { Tube, Spot, Lamp, Emergency, Beacon, Bio, Screen, Sky }
     /// <summary>What feeds a light: the mains of its zone, the emergency batteries (only while the mains are off), or nothing that can fail.</summary>
@@ -29,7 +29,9 @@ namespace Outbreak.Simulation
         // things lying about, to throw
         Bottle, Can, Wrench, Mug, Box,
         // collectibles
-        Note
+        Note,
+        // only for one player: a recording, a jar, a drawing, somebody's belongings, what things are made of, and what the story turns on
+        Recorder, Specimen, Design, Keepsake, MatParts, MatBio, MatMeds, MatMetal, MatChem, MatCells, Serum, Module, Charge, Flower
     }
 
     [Serializable]
@@ -97,7 +99,8 @@ namespace Outbreak.Simulation
         public readonly List<DecalDef> decals = new List<DecalDef>();
         public readonly List<Spot> spots = new List<Spot>();
         public readonly List<ExtractionDef> extractions = new List<ExtractionDef>();
-        public readonly List<WaterVolume> water = new List<WaterVolume>();
+        public readonly List<WaterVolume> water = new List<WaterVolume>(); /// <summary>How far the water, and what floats on it, rises in a flood.</summary>
+        public float rise = 1.75f;
         /// <summary>The shapes that make up the level, before any device moves. A fresh CollisionWorld is filled from here.</summary>
         public readonly List<Solid> solids = new List<Solid>();
         public Box bounds;

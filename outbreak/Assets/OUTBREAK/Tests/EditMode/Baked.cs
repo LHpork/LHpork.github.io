@@ -9,6 +9,6 @@ namespace Outbreak.Tests
     {
         public static string File(string id, [System.Runtime.CompilerServices.CallerFilePath] string here = "") => Path.Combine(Path.GetDirectoryName(here), "..", "..", "Resources", "Nav", id + ".bytes");
         public static string Resources => Path.Combine(Path.GetDirectoryName(File("x")), "..");
-        [OneTimeSetUp] public void Load() { foreach (string id in new[] { "site09", "training" }) if (System.IO.File.Exists(File(id))) using (FileStream f = System.IO.File.OpenRead(File(id))) MatchWorld.Provide(id, NavGraph.Load(f)); }
+        [OneTimeSetUp] public void Load() { foreach (string id in Levels.Ids) if (System.IO.File.Exists(File(id))) using (FileStream f = System.IO.File.OpenRead(File(id))) MatchWorld.Provide(id, NavGraph.Load(f)); }
     }
 }

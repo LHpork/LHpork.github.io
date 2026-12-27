@@ -9,6 +9,8 @@ namespace Outbreak.Simulation
         static readonly Dictionary<string, Func<LevelDef>> makers = new Dictionary<string, Func<LevelDef>>
         {
             ["site09"] = Site09.Build, ["lobby"] = HoldingArea.Build, ["training"] = TrainingBlock.Build,
+            // where one plays alone
+            ["ward"] = MedicalWard.Build, ["under"] = Under.Build, ["relay"] = RelayWing.Build, ["bloom"] = GardenBlock.Build, ["quarters"] = Quarters.Build, ["core"] = CoreShaft.Build,
         };
         static readonly Dictionary<string, LevelDef> made = new Dictionary<string, LevelDef>();
 

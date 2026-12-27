@@ -23,7 +23,7 @@ namespace Outbreak.Tests
         [Test] public void Nothing_can_be_worn_that_was_not_earned()
         {
             var p = new Profile(); Cosmetic dear = Cosmetics.All.First(c => c.price > 0), feat = Cosmetics.All.First(c => c.feat != null), late = Cosmetics.All.First(c => c.level > 10); Assert.IsFalse(p.Wear(dear)); Assert.IsFalse(p.Buy(dear)); p.tokens = dear.price; Assert.IsTrue(p.Buy(dear)); Assert.AreEqual(0, p.tokens); Assert.IsFalse(p.Buy(dear), "Nobody pays twice"); Assert.IsTrue(p.Wear(dear)); Assert.AreEqual(dear.index, p.outfit[dear.slot]); Assert.IsFalse(p.Buy(feat)); Assert.IsFalse(p.Has(late)); p.feats.Add(feat.feat); Assert.IsTrue(p.Has(feat)); foreach (LookSlot s in Enum.GetValues(typeof(LookSlot))) { Assert.IsTrue(Cosmetics.Of(s)[0].Free); Assert.LessOrEqual(Cosmetics.Of(s).Count, 16); }
-            Assert.AreEqual(Cosmetics.All.Count, Cosmetics.All.Select(c => c.id).Distinct().Count()); foreach (Cosmetic c in Cosmetics.All.Where(c => c.feat != null)) Assert.IsTrue(Feats.All.Any(f => f.name == c.feat), c.name + " wants a feat that does not exist");
+            Assert.AreEqual(Cosmetics.All.Count, Cosmetics.All.Select(c => c.id).Distinct().Count()); foreach (Cosmetic c in Cosmetics.All.Where(c => c.feat != null)) Assert.IsTrue(Feats.All.Any(f => f.name == c.feat) || Deeds.Line(c.feat) != null, c.name + " wants a feat that does not exist");
         }
 
         [Test] public void An_outfit_survives_the_wire_and_rubbish_becomes_something_harmless()
@@ -46,6 +46,18 @@ namespace Outbreak.Tests
             finally { if (Directory.Exists(dir)) Directory.Delete(dir, true); }
         }
 
+        [Test] public void Every_feat_that_clothes_ask_for_exists()
+        {
+            foreach (Cosmetic c in Cosmetics.All) if (c.feat != null) Assert.IsTrue(Deeds.Line(c.feat) != null || System.Array.Exists(Feats.All, f => f.name == c.feat), c.name + " asks for " + c.feat); foreach (var d in Deeds.All) { Assert.IsTrue(Cosmetics.All.Exists(c => c.feat == d.name), d.name); Assert.IsFalse(d.done(new SoloSave()), d.name); }
+            for (int i = 0; i < 8; i++) Assert.LessOrEqual(Cosmetics.Of((LookSlot)i).Count, i < 5 ? 16 : 32);
+        }
+        /// <summary>A file from before there were these two settings: the version, then everything but the last five bytes.</summary>
+        [Test] public void Settings_from_before_are_still_read()
+        {
+            var s = new Settings { snapAngle = 60, reach = 0.5f, gentle = true }; var w = Wire.Writer(); s.Io(w); byte[] now = w.ToArray(), old = new byte[now.Length - 5]; System.Array.Copy(now, old, old.Length); old[0] = 1;
+            var t = new Settings(); var r = Wire.Reader(old); t.Io(r); Assert.IsFalse(r.Bad); Assert.AreEqual(60, t.snapAngle); Assert.AreEqual(0, t.reach); Assert.IsFalse(t.gentle);
+            var u = new Settings(); Assert.IsTrue(SaveFile.Open(SaveFile.Seal(s.Io), u.Io)); Assert.AreEqual(0.5f, u.reach); Assert.IsTrue(u.gentle);
+        }
         [Test] public void Settings_stay_within_what_is_comfortable() { var s = new Settings { snapAngle = 900, armScale = 9, rate = 13, master = -4, textSize = 1.2f, vision = VisionMode.BlueYellow }; var t = new Settings(); Assert.IsTrue(SaveFile.Open(SaveFile.Seal(s.Io), t.Io)); Assert.AreEqual(90, t.snapAngle); Assert.AreEqual(1.25f, t.armScale); Assert.AreEqual(72, t.rate); Assert.AreEqual(0, t.master); Assert.AreEqual(1.2f, t.textSize, 1e-4f); Assert.AreEqual(VisionMode.BlueYellow, t.vision); }
 
         [Test] public void The_orientation_leads_from_the_first_push_to_the_lift()

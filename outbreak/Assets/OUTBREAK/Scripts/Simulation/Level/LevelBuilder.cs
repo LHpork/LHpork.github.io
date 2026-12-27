@@ -169,9 +169,11 @@ namespace Outbreak.Simulation
 
         public static readonly Vec3 Cold = new Vec3(0.78f, 0.93f, 1f), Warm = new Vec3(1f, 0.76f, 0.48f), Red = new Vec3(1f, 0.09f, 0.05f), Amber = new Vec3(1f, 0.52f, 0.1f), Teal = new Vec3(0.12f, 0.95f, 0.8f), Toxic = new Vec3(0.45f, 1f, 0.2f), White = new Vec3(1f, 0.97f, 0.9f);
 
+        /// <summary>How much stronger every ordinary lamp of this level is than written down; the few large ones and the battery lamps stay as they are.</summary>
+        public float glow = 1;
         public LightDef Light(LightKind kind, string room, float x, float y, float z, Vec3 color, float power, float range, Circuit circuit = Circuit.Mains, float flicker = 0, Vec3? direction = null, float length = 1.2f, float yawDegrees = 0)
         {
-            Room r = byName[room]; var l = new LightDef { kind = kind, circuit = circuit, position = new Vec3(x, y, z), direction = (direction ?? Vec3.Down).Normalized, color = color, power = power, range = range, room = r.id, flicker = flicker, length = length, yaw = yawDegrees * Mathx.Deg };
+            Room r = byName[room]; var l = new LightDef { kind = kind, circuit = circuit, position = new Vec3(x, y, z), direction = (direction ?? Vec3.Down).Normalized, color = color, power = kind == LightKind.Emergency || power >= 25 ? power : power * glow, range = range, room = r.id, flicker = flicker, length = length, yaw = yawDegrees * Mathx.Deg };
             level.lights.Add(l); return l;
         }
         /// <summary>Rows of fluorescent tubes under the ceiling. dead: which of them no longer work; bad: which flicker.</summary>

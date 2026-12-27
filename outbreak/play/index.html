@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>OUTBREAK: Quarantine Site 09</title>
-<meta name="description" content="A multiplayer VR horror game. Eight subjects, one of them infected. Climb, swing and vault with your own arms through an underground laboratory, repair the way out, and trust nobody. For Meta Quest and other headsets, or on a screen with mouse and keyboard.">
+<meta name="description" content="A VR horror game, alone or with others. Go down through ten missions by yourself, without a network, or play as one of eight subjects, one of them infected. Climb, swing and vault with your own arms through an underground laboratory, repair the way out, and trust nobody. For Meta Quest and other headsets, or on a screen with mouse and keyboard.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0a0e0f">
 <link rel="manifest" href="app.webmanifest">
@@ -25,6 +25,7 @@ h1{font:400 clamp(50px,8.6vw,140px)/.9 "Title",Impact,sans-serif;letter-spacing:
 button{font:700 21px/1 "Head",Impact,sans-serif;border:0;border-radius:4px;padding:17px 26px 16px;cursor:pointer;color:#dfe6e2;background:#26302f}
 button.first{background:#f2b33d;color:#14110a}button:hover{filter:brightness(1.12)}button:active{transform:translateY(1px)}button:disabled{opacity:.42;cursor:default;filter:none}button:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #7fe3d4;outline-offset:3px}
 #bar{height:5px;max-width:33em;background:#ffffff1f;margin:18px 0 8px}#bar::before{content:"";display:block;height:100%;width:calc(var(--k,.03)*100%);background:#7fe3d4;transition:width .35s}.ready #bar{visibility:hidden}
+.keep{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 4px;color:#a7b4b0;font-size:17px}.keep button{font-size:17px;padding:11px 16px 10px}
 #say{margin:0;color:#a7b4b0;font-size:17px}#wrong{margin:10px 0 0;color:#ff9d84;max-width:33em}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(16em,1fr));gap:2px 34px;margin-top:clamp(22px,4vh,44px);max-width:74em}
 details{border-top:1px solid #ffffff2b;padding:11px 0}summary{cursor:pointer;font:700 20px/1.2 "Head",Impact,sans-serif;list-style:none}summary::after{content:"+";float:right;color:#f2b33d}details[open] summary::after{content:"\2212"}summary::-webkit-details-marker{display:none}
@@ -40,14 +41,16 @@ details button{font-size:17px;padding:11px 16px 10px;margin:10px 0 4px}a{color:#
   <div class="lead">
     <p class="site">Quarantine Site 09</p>
     <h1>OUTBREAK</h1>
-    <p>Eight subjects wake up underground. One of them is infected. Pull yourself through the facility with your own arms, get the way out working, and do not get caught: whoever is caught hunts for the other side.</p>
+    <p>You wake up underground, and something is loose. Pull yourself through the facility with your own arms, get the way out working, and do not get caught. Go down alone through ten missions, or with up to seven others, one of whom is infected.</p>
     <div class="go"><button id="wear" class="first" disabled hidden>Enter VR</button><button id="flat" disabled>Play on this screen</button></div>
     <p id="novr" hidden style="font-size:17px;color:#a7b4b0;margin-bottom:.4em">No headset found. Open this page in the browser of your Quest to play in VR.</p>
+    <div class="keep" id="keep" hidden><button id="store" type="button">Keep the game on this device</button><span id="stored" role="status"></span></div>
     <div id="bar"></div><p id="say" role="status">Loading…</p><p id="wrong" role="alert" hidden></p>
   </div>
   <div class="facts">
     <details><summary>Moving in the headset</summary><p>There is no walking stick. Put your hands on the floor, walls and ledges and push off, the way an ape runs. Hold the grip to hang on to edges, ladders and pipes, then throw yourself. New here? Take the Training pod in the lobby.</p><dl><dt>Grip</dt><dd>hold, climb, pick up, pull people up</dd><dt>Trigger</dt><dd>use what you hold; press screens</dd><dt>A / X</dt><dd>first power, or change what you hold</dd><dt>B</dt><dd>second power</dd><dt>Y / Menu</dt><dd>menu</dd><dt>Right stick</dt><dd>turn; press to talk</dd></dl></details>
-    <details><summary>Mouse and keyboard</summary><dl><dt>W A S D</dt><dd>move</dd><dt>Mouse</dt><dd>look</dd><dt>Space / C</dt><dd>jump, climb / duck</dd><dt>E or right button</dt><dd>reach out and hold (right hand)</dd><dt>Q</dt><dd>left hand</dd><dt>Left button</dt><dd>use; press screens</dd><dt>F / G</dt><dd>first and second power</dd><dt>Tab</dt><dd>menu</dd><dt>V</dt><dd>push to talk</dd><dt>Esc</dt><dd>let the mouse go</dd></dl></details>
+    <details><summary>Playing alone</summary><p>Pull the trigger at the SINGLE PLAYER machine in the lobby. THE DESCENT is a story in ten missions with three endings. Expeditions are different every time, and Last Survivor goes on for as long as you do. Nobody else is needed. If you keep the game on this device, it also starts without a network. Your progress stays in this browser and is saved as you go.</p><dl><dt>Stick pressed</dt><dd>use your ability</dd><dt>At your belt</dt><dd>let go of a thing to hang it there, grip to take it back</dd><dt>Left wrist</dt><dd>what to do, what you carry, and MAKE</dd></dl></details>
+    <details><summary>Mouse and keyboard</summary><dl><dt>W A S D</dt><dd>move</dd><dt>Mouse</dt><dd>look</dd><dt>Space / C</dt><dd>jump, climb / duck</dd><dt>E or right button</dt><dd>reach out and hold (right hand)</dd><dt>Q</dt><dd>left hand</dd><dt>Left button</dt><dd>use; press screens</dd><dt>F / G</dt><dd>first and second power</dd><dt>R</dt><dd>ability, when you play alone</dd><dt>Tab</dt><dd>menu</dd><dt>V</dt><dd>push to talk</dd><dt>Esc</dt><dd>let the mouse go</dd></dl></details>
     <details><summary>Voice chat and privacy</summary><p>Voices carry only as far as they would in the building. Your browser asks for the microphone before a headset is put on, so allow it here if you want to talk. Speech goes straight to the player who hosts and is never recorded.</p><button id="mic" type="button">Allow the microphone</button><p>Browsers find each other through the public meeting service of <a href="https://peerjs.com">PeerJS</a> and are then connected directly. People you play with online could find out your internet address. Your progress stays in this browser.</p></details>
   </div>
 </main>

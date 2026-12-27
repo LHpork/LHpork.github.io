@@ -113,7 +113,7 @@ namespace Outbreak.Simulation
             else if (kind == (byte)Msg.Snapshot)
             {
                 byte playing = 0; w.Byte(ref playing); if (playing != 0 != (State != null)) return; uint ms = 0; byte n = 0; w.UInt(ref ms); w.Byte(ref n); float t = ms * 0.001f; if (w.Bad || t <= newest) return; if (newest >= 0) { float gap = Math.Abs((now - heardAt) - (t - newest)); wobble += (Math.Min(gap, 0.3f) - wobble) * 0.06f; } newest = t; heardAt = now;
-                for (int k = 0; k < n; k++) { byte i = 0; w.Byte(ref i); var p = new Pose(); p.Io(w); if (w.Bad || i >= tracks.Length) return; tracks[i].Add(t, p); seen[i] = t; last[i] = p; }
+                for (int k = 0; k < n; k++) { byte i = 0; w.Byte(ref i); var p = new Pose(); p.Io(w, (i & 128) != 0 ? 16 : 2); i &= 127; if (w.Bad || i >= tracks.Length) return; tracks[i].Add(t, p); seen[i] = t; last[i] = p; }
             }
         }
         void Mine() { Actor a = State.actors[Seat]; if (!a.used || warpKnown && a.warp == warp) return; warp = a.warp; warpKnown = true; tracks[Seat].Clear(); Warped?.Invoke(a.warpTo, a.warpYaw); }

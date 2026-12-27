@@ -21,7 +21,7 @@ namespace Outbreak
         {
             Application.runInBackground = true; Screen.sleepTimeout = SleepTimeout.NeverSleep; Airwaves.Listen(true); QualitySettings.vSyncCount = 0;
             headset = Headset.Make(transform); headset.Black(1); yield return null;      // the dark is up before anything is slow
-            foreach (string id in new[] { "site09", "training" }) { byte[] nav = Files.Bytes("Nav/" + id); if (nav != null) using (var m = new MemoryStream(nav)) MatchWorld.Provide(id, NavGraph.Load(m)); else Debug.LogWarning("Nav/" + id + " is missing, so the paths are worked out now, which takes long."); yield return null; }
+            foreach (string id in Levels.Ids) { if (id == "lobby") continue; byte[] nav = Files.Bytes("Nav/" + id); if (nav != null) using (var m = new MemoryStream(nav)) MatchWorld.Provide(id, NavGraph.Load(m)); else Debug.LogWarning("Nav/" + id + " is missing, so the paths are worked out now, which takes long."); yield return null; }
             var files = new GameFiles { folder = Application.persistentDataPath, letters = Letters.Parse(Files.Text("Look/letters")), bank = SoundBank.Parse(Files.Text("Sound/bank")), bones = Files.Bones };
             BalanceAsset tuned = Resources.Load<BalanceAsset>("Config/Balance"); Balance balance = tuned != null ? tuned.values : new Balance();
             IOnline online; try { online = OnlineSetup.Open(); } catch (Exception e) { Debug.LogException(e); online = new NoOnline("Online play could not start: " + e.Message); }

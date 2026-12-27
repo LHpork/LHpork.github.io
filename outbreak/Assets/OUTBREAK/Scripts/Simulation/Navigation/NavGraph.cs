@@ -225,14 +225,19 @@ namespace Outbreak.Simulation
             List<Spot> starts = level.Spots(SpotKind.Survivor); int home = Nearest(starts.Count > 0 ? starts[0].position : level.rooms[0].box.Center, 5, 5, 9); if (home < 0) return;
             var back = new List<int>[nodes.Length]; for (int i = 0; i < back.Length; i++) back[i] = new List<int>(8);
             for (int i = 0; i < nodes.Length; i++) for (int k = nodes[i].first; k < nodes[i].first + nodes[i].count; k++) back[edges[k].to].Add(i);
-            bool[] Spread(bool forward)
+            bool[] Spread(bool forward, int from)
             {
-                var hit = new bool[nodes.Length]; var q = new Queue<int>(); q.Enqueue(home); hit[home] = true;
+                var hit = new bool[nodes.Length]; var q = new Queue<int>(); q.Enqueue(from); hit[from] = true;
                 while (q.Count > 0) { int i = q.Dequeue(); if (forward) { for (int k = nodes[i].first; k < nodes[i].first + nodes[i].count; k++) if (!hit[edges[k].to]) { hit[edges[k].to] = true; q.Enqueue(edges[k].to); } } else foreach (int j in back[i]) if (!hit[j]) { hit[j] = true; q.Enqueue(j); } }
                 return hit;
             }
-            bool[] there = Spread(true), again = Spread(false); var map = new int[nodes.Length]; var keep = new List<NavNode>(); var kept = new List<NavEdge>();
-            for (int i = 0; i < nodes.Length; i++) map[i] = there[i] && again[i] ? keep.Count : -1; int c = 0; for (int i = 0; i < nodes.Length; i++) if (there[i] && again[i]) map[i] = c++;
+            bool[] there = Spread(true, home), again = Spread(false, home); for (int i = 0; i < there.Length; i++) there[i] &= again[i];
+            foreach (Spot s in level.Spots(SpotKind.Alpha))
+            {   // a place behind glass, where something walks that never comes out
+                int far = Nearest(s.position, 2, 2, 4); if (far < 0 || there[far]) continue; bool[] f = Spread(true, far), r = Spread(false, far); for (int i = 0; i < there.Length; i++) there[i] |= f[i] && r[i];
+            }
+            var map = new int[nodes.Length]; var keep = new List<NavNode>(); var kept = new List<NavEdge>();
+            for (int i = 0; i < nodes.Length; i++) map[i] = -1; int c = 0; for (int i = 0; i < nodes.Length; i++) if (there[i]) map[i] = c++;
             for (int i = 0; i < nodes.Length; i++)
             {
                 if (map[i] < 0) continue; NavNode n = nodes[i]; int first = kept.Count;

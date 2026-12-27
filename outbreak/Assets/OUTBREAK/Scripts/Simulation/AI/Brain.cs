@@ -19,7 +19,7 @@ namespace Outbreak.Simulation
         public virtual void Knocked(Vec3 push) { body.Pause(0.4f); }
         public virtual void Launch(Vec3 v) { body.Launch(v); }
         public virtual void Heard(Actor who, Vec3 at) { }
-        public void Think(float dt) { wayAge += dt; Mind(dt); body.Step(dt); }
+        public virtual void Think(float dt) { wayAge += dt; Mind(dt); body.Step(dt); }
         protected abstract void Mind(float dt);
         protected abstract float DoorCost(int device);
         protected virtual float Extra(int node) => 0;

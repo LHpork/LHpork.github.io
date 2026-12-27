@@ -71,6 +71,15 @@ namespace Outbreak.Simulation
             types["planter"] = new[] { B(0, 0.3f, 0, 1.4f, 0.6f, 0.6f, Concrete) };
             types["rubble"] = new[] { B(0, 0.22f, 0, 1.6f, 0.44f, 1.3f, Concrete), B(0.2f, 0.6f, 0.1f, 0.8f, 0.4f, 0.7f, Concrete) };
             types["bigtank"] = new[] { B(0, 0.35f, 0, 3.4f, 0.7f, 1.42f), B(0, 0.35f, 0, 3.4f, 0.7f, 1.42f, Metal, 0, 45), B(0, 0.35f, 0, 3.4f, 0.7f, 1.42f, Metal, 0, 90), B(0, 0.35f, 0, 3.4f, 0.7f, 1.42f, Metal, 0, 135), B(0, 3f, 0, 2.4f, 4.6f, 1f, Glass, Clear), B(0, 3f, 0, 2.4f, 4.6f, 1f, Glass, Clear, 45), B(0, 3f, 0, 2.4f, 4.6f, 1f, Glass, Clear, 90), B(0, 3f, 0, 2.4f, 4.6f, 1f, Glass, Clear, 135), B(0, 5.7f, 0, 3.2f, 0.8f, 1.34f, Metal, Hold), B(0, 5.7f, 0, 3.2f, 0.8f, 1.34f, Metal, Hold, 45), B(0, 5.7f, 0, 3.2f, 0.8f, 1.34f, Metal, Hold, 90), B(0, 5.7f, 0, 3.2f, 0.8f, 1.34f, Metal, Hold, 135) };
+            types["dish"] = new[] { B(0, 0.5f, 0, 1.4f, 1f, 1.4f), B(0, 1.9f, 0, 0.36f, 1.8f, 0.36f, Metal, Hold), B(0, 3.5f, 0.1f, 2.6f, 2.4f, 0.5f, Metal, Hold) };
+            types["table"] = new[] { B(0, 0.73f, 0, 2.4f, 0.06f, 0.9f, Wood), B(-0.95f, 0.35f, 0, 0.1f, 0.7f, 0.7f), B(0.95f, 0.35f, 0, 0.1f, 0.7f, 0.7f) };
+            types["bunk"] = new[] { B(0, 0.35f, 0, 0.95f, 0.22f, 2f, Fabric), B(0, 1.5f, 0, 0.95f, 0.22f, 2f, Fabric, Hold), B(-0.44f, 0.95f, -0.97f, 0.07f, 1.9f, 0.07f, Metal, Hold), B(0.44f, 0.95f, -0.97f, 0.07f, 1.9f, 0.07f, Metal, Hold), B(-0.44f, 0.95f, 0.97f, 0.07f, 1.9f, 0.07f, Metal, Hold), B(0.44f, 0.95f, 0.97f, 0.07f, 1.9f, 0.07f, Metal, Hold) };
+            types["suitcases"] = new[] { B(0, 0.3f, 0, 1.5f, 0.6f, 0.5f, Fabric), B(0.2f, 0.7f, 0, 0.8f, 0.2f, 0.45f, Fabric) };
+            types["washer"] = new[] { B(0, 0.48f, 0, 0.75f, 0.96f, 0.7f) };
+            types["stem"] = new[] { B(0, 1.8f, 0, 0.44f, 3.6f, 0.44f, Organic, Hold), B(0, 3.5f, 0, 1.7f, 0.3f, 1.7f, Organic, Hold), B(0, 0.15f, 0, 1.1f, 0.3f, 1.1f, Organic, Hold) };
+            types["root"] = new[] { B(0, 0.18f, 0, 0.7f, 0.36f, 4f, Organic, Hold) };
+            types["vat"] = new[] { B(0, 0.3f, 0, 3f, 0.6f, 3f), B(0, 2.6f, 0, 2.3f, 4f, 2.3f, Glass, Clear), B(0, 4.9f, 0, 3f, 0.6f, 3f) };
+            types["seat"] = new[] { B(0, 0.45f, 0, 0.6f, 0.1f, 0.6f, Fabric), B(0, 0.9f, -0.27f, 0.6f, 0.9f, 0.08f, Fabric), B(0, 0.22f, 0, 0.5f, 0.44f, 0.5f) };
             types["hatchrim"] = new Part[0];
             types["extinguisher"] = new Part[0];
             types["sign"] = new Part[0];
