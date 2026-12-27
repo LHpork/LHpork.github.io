@@ -18,7 +18,7 @@ namespace Outbreak.Simulation
 
         void NoOneLeft()
         {
-            Lock("q_post", "q_square", "q_side", "q_gate", "q_office"); Lay("notice", "letter", "recovered", "signed", "suit", "carving"); Secret("LAUNDRY"); Supply(16, r => r.name != "HEAD" && r.name != "GATE" && r.name != "LAUNDRY"); director.Safe("HEAD", "POST", "LAUNDRY", "GATE"); weak.Clear();
+            Lock("q_post", "q_square", "q_side", "q_gate", "q_office"); Lay("notice", "letter", "recovered", "signed", "suit", "carving"); Secret("LAUNDRY"); Supply(16, r => r.name != "HEAD" && r.name != "GATE" && r.name != "LAUNDRY"); Arm("FLAT1", ItemKind.Pipe); Arm("CANTEEN", ItemKind.BoltGun, ItemKind.Bolts); Arm("SICK", ItemKind.Baton); director.Safe("HEAD", "POST", "LAUNDRY", "GATE"); weak.Clear();
             Director.Role role = null; Companion mara = null, ines = null; string[] street = { "STREET", "CANTEEN", "FLAT1", "FLAT2", "WING", "SICK", "KITCHEN" }; bool Free() => (flags & 1) != 0; void Bring(Creature c, float wait, params string[] where) { if (role == null) role = director.Cast(c, wait, null, where); if ((plan.plus || plan.difficulty == Difficulty.Nightmare) && director.cast.Count < 2) director.Cast(plan.plus ? Creature.Spore : Creature.Howler, wait + 50, null, where); }
             extra.Add(Dev("q_lever")); extra.Add(Dev("q_jack")); extra.Add(Dev("q_radio"));
 
@@ -50,9 +50,10 @@ namespace Outbreak.Simulation
 
         // ---- 9
 
+        bool beaten;
         void ContainmentZero()
         {
-            string[] cells = { "cell_w1", "cell_w2", "cell_w3", "cell_e1", "cell_e2", "cell_e3" }; Lock("shutter_alpha", "shutter_cells", "exit_lift", "hatch_alpha"); Lock(cells); Lay("m9_p1", "m9_p2", "m9_admin", "m9_keys", "m9_jar"); Secret("T_CELL"); Supply(16, r => r.name == "CELLS" || r.name == "OBS" || r.name == "CTRL" || r.name == "ST_NW" || r.name == "ST_NE" || r.name == "ALPHA" || r.name == "FREIGHT" || r.name == "HALL" || r.name == "C_S");
+            string[] cells = { "cell_w1", "cell_w2", "cell_w3", "cell_e1", "cell_e2", "cell_e3" }; Lock("shutter_alpha", "shutter_cells", "exit_lift", "hatch_alpha"); Lock(cells); Lay("m9_p1", "m9_p2", "m9_admin", "m9_keys", "m9_jar"); Secret("T_CELL"); Supply(16, r => r.name == "CELLS" || r.name == "OBS" || r.name == "CTRL" || r.name == "ST_NW" || r.name == "ST_NE" || r.name == "ALPHA" || r.name == "FREIGHT" || r.name == "HALL" || r.name == "C_S"); Arm("OBS", ItemKind.Pulser); Arm("CTRL", ItemKind.FlareGun, ItemKind.Shells); Arm("CELLS", ItemKind.Axe); Arm("FREIGHT", ItemKind.Bolts, ItemKind.Shells, ItemKind.BoltGun, ItemKind.CartSlow, ItemKind.Disperser);
             bool with = Has(Decision.SavedOfficer); Companion mara = with ? Mara("m9_mara") : null; mara?.Follow(); Director.Role warden = null; bool spared = (flags & 1) != 0; string[] rounds = { "CELLS", "OBS", "CTRL", "ST_NW", "ST_NE", "PRE", "NW1", "NE1" }; var inside = new System.Collections.Generic.List<Actor>();
             void Warden(float wait) { if (!spared) warden ??= director.Cast(Creature.Warden, wait, wait < 3 ? "m9_round" : null, rounds); }
             void Cage(Creature c, string spot) { Spot s = SpotOf(spot); Actor a = Release(c, s.position, s.yaw, true); if (a != null) inside.Add(a); }
@@ -71,15 +72,20 @@ namespace Outbreak.Simulation
             }).Until(() => Since0 > 15);
             B("The freight lift. Run.", "Down through the cells or down the stairs, then south, always south. Its lever is beside the gate.").Save("m9_ctrl").Use("call_lift").Begin(() =>
             {
-                if (inside.Count == 0) Inmates(); director.relentless = true; director.pressure = 1.5f; foreach (string c in cells) Open(c, false, 0.7f); Open("shutter_cells", false, 0.5f); Open("shutter_alpha"); m.Say(EventKind.Alarm, -1, -1, new Vec3(0, 5, 25)); Sound("siren_loop", new Vec3(0, 6, 25), 1, 70); Sound("brute_roar", new Vec3(0, 1, 28), 1, 60); if (with) { Say("m_run", Mouth(mara)); mara.careful = false; }
+                if (inside.Count == 0) Inmates(); (large ??= new Boss(this, Variant.Abomination, "FREIGHT")).Stand(new Vec3(-8.4f, 0, -31.6f), 1.2f); director.relentless = true; director.pressure = 1.5f; foreach (string c in cells) Open(c, false, 0.7f); Open("shutter_cells", false, 0.5f); Open("shutter_alpha"); m.Say(EventKind.Alarm, -1, -1, new Vec3(0, 5, 25)); Sound("siren_loop", new Vec3(0, 6, 25), 1, 70); Sound("brute_roar", new Vec3(0, 1, 28), 1, 60); if (with) { Say("m_run", Mouth(mara)); mara.careful = false; }
                 foreach (Actor a in inside) { string[] all = null; Director.Role r = director.Adopt(a, all); r.wait = 12; } float gap = 4.5f; foreach (Actor a in inside) { Actor b = a; After(gap, () => Brain(b)?.Set(me)); gap += plan.difficulty == Difficulty.Story ? 5 : 3.6f; } if (!spared) { warden = null; Warden(18); }
             }).Until(() => Done("call_lift")).Then(() => Finish("call_lift"));
-            B("It is coming up. Hold out.", "Eight seconds. Do not stand still.").Save("m9_lift").At(() => SpotAt("m9_in")).Begin(() => { director.relentless = true; director.pressure = 1.5f; Open("exit_lift", false, 0.11f); Sound("lift_loop", At("exit_lift"), 1, 50); if (inside.Count == 0) { director.Cast(Creature.Stalker, 1, null); if (plan.difficulty >= Difficulty.Normal) director.Cast(Creature.Brute, 6, null); } if (with) { mara.careful = false; mara.Go(SpotAt("m9_winch"), 4.4f); Say("m_lift", Mouth(mara), 1); } }).Until(() => In("LIFT"));
+            // the largest of them has hung in the corner of the hall since the first night
+            B("The lift is a long way down. Something else is here.", "").Save("m9_lift").Use("gen_freight_crank", "repair_valve").Begin(() =>
+            {
+                director.Dismiss(); inside.Clear(); warden = null; director.relentless = false; director.pressure = 0; director.least = Dread.Chase; string[] use = { "gen_freight_crank", "repair_valve" }; boss = (large ??= new Boss(this, Variant.Abomination, "FREIGHT")).Stand(new Vec3(-8.4f, 0, -31.6f), 1.2f).With(use[0]).With(use[1], Harm.Fire); boss.Hinted = h => Tell("The lift takes three minutes. Hold out, or put an end to it.", h, use); Sound("lift_loop", At("exit_lift") + Vec3.Down * 3, 0.6f, 40); Flicker(Zone.Extraction, 1); After(2, () => boss?.Wake()); if (with) { mara.careful = false; mara.Go(SpotAt("m9_winch"), 4.4f); }
+            }).Shows(() => boss?.Left ?? -1).Until(() => boss == null || boss.Dead || Since0 > (plan.difficulty == Difficulty.Story ? 100 : 180)).Then(() => { director.least = Dread.Calm; beaten = boss != null && boss.Dead; if (boss != null) { boss.Hinted = null; boss.past = true; } if (boss != null && !boss.Dead) News("The lift is here. Leave it", "lift"); foreach (string n in new[] { "gen_freight_crank", "repair_valve" }) Finish(n); });
+            B("It is coming up.", "Get in as soon as you fit through.").At(() => SpotAt("m9_in")).Begin(() => { director.relentless = !beaten; director.pressure = beaten ? 0.2f : 1.5f; if (beaten) boss = null; else if (boss != null) Brain(boss.Body)?.Set(me); Open("exit_lift", false, 0.11f); Sound("lift_loop", At("exit_lift"), 1, 50); if (boss == null && !beaten) { director.Cast(Creature.Stalker, 1, null); if (plan.difficulty >= Difficulty.Normal) director.Cast(Creature.Brute, 6, null); } if (with) { mara.careful = false; mara.Go(SpotAt("m9_winch"), 4.4f); Say("m_lift", Mouth(mara), 1); } }).Until(() => In("LIFT"));
             B("Down.", "The lever inside.").Use("m9_down").At(() => SpotAt("m9_in")).Begin(() => { beats[At].quiet = true; }).Until(() =>
             {
                 if (Done("m9_down") && Now("exit_lift").goal != 0 && Value("exit_lift") > 0.02f) { DeviceNow n = Now("exit_lift"); n.goal = 0; n.rate = 1.6f; } return In("LIFT") && Done("m9_down") && Value("exit_lift") < 0.03f;
             }).Then(() => Shut("exit_lift", true, true));
-            B("").Begin(() => { beats[At].quiet = true; director.Dismiss(true); foreach (Actor a in m.Actors) if (a.used && a.Infected) Remove(a); if (with) Say("m_wait", () => new Vec3(3.9f, 1.2f, -37)); Sound("lift_loop", me.pose.head, 0.8f, 20); }).Until(() => Since0 > (with ? 8 : 4));
+            B("").Begin(() => { beats[At].quiet = true; director.Dismiss(true); boss = null; large = null; foreach (Actor a in m.Actors) if (a.used && a.Infected) Remove(a); if (with) Say("m_wait", () => new Vec3(3.9f, 1.2f, -37)); Sound("lift_loop", me.pose.head, 0.8f, 20); }).Until(() => Since0 > (with ? 8 : 4));
         }
     }
 }

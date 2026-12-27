@@ -194,7 +194,7 @@ namespace Outbreak.Simulation
             float d = k.distance; bool sees = k.visible; Vec3 lure = sees ? v.pose.head + k.going.Flat * Mathx.Clamp(d * 0.09f, 0, 0.8f) : k.at + k.going.Flat.ClampLength(2); int n = NodeNear(lure); if (n < 0) n = NodeNear(k.at);
             if (sees && me.act == Act.None && now - lastAttack > 0.5f && Pick(d, v) is int p && p > -2) { plan = p; Go(HunterState.Attack); plan = p; strikeWind = 0; return; }
             // The Stalker does not run at somebody who has not noticed it.
-            sneaking = kind == Creature.Stalker && sees && d > 5 && Vec3.Dot(v.pose.headRot.Forward, (me.pose.head - v.pose.head).Normalized) < 0.35f && v.pose.velocity.Length < 2.5f; GoTo(n, sneaking ? Fast * 0.62f : Fast, d < 6 ? 0.35f : 0.8f);
+            sneaking = kind == Creature.Stalker && sees && d > 5 && Vec3.Dot(v.pose.headRot.Forward, (me.pose.head - v.pose.head).Normalized) < 0.35f && v.pose.velocity.Length < 2.5f; if (me.Size > 1.2f && sees && d < me.Size) { body.Stop(); body.speed = 0; return; } GoTo(n, sneaking ? Fast * 0.62f : Fast, d < 6 ? 0.35f : 0.8f);
         }
         float lastAttack = -9;
 
@@ -258,7 +258,7 @@ namespace Outbreak.Simulation
         /// <summary>It has been hit and knows it: from where, and if it can see who, by whom.</summary>
         public override void Hit(Actor by, Vec3 at)
         {
-            if (by == null || !by.Survivor || me.act != Act.None || State == HunterState.Retreat && stateTime < 5) return; passive = false; calmUntil = 0; Memory k = minds[by.index]; k.awareness = Math.Max(k.awareness, 0.9f); k.heard = now; k.at = by.pose.head; lead = by.pose.head; leadTime = now; leadTrust = 1; body.Unperch();
+            if (by == null || !by.Survivor || passive && Breed.Of(me.variant).boss || me.act != Act.None || State == HunterState.Retreat && stateTime < 5) return; passive = false; calmUntil = 0; Memory k = minds[by.index]; k.awareness = Math.Max(k.awareness, 0.9f); k.heard = now; k.at = by.pose.head; lead = by.pose.head; leadTime = now; leadTrust = 1; body.Unperch();
             if (kind == Creature.Stalker && me.variant == 0 && State < HunterState.Chase && rng.Chance(0.45f)) { Escape(by.pose.head, 4); return; } if (SeesPoint(by.pose.head, 20) && me.blind <= 0) { k.seen = now; Target = by.index; react = 0.25f; if (State != HunterState.Attack) Go(HunterState.Chase); } else if (State < HunterState.Chase) Go(HunterState.Investigate);
         }
         /// <summary>Away from here, for so long, to a place where it can lick its wounds.</summary>

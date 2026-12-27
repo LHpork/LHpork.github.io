@@ -61,7 +61,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w)
         {
             byte r = (byte)route, m = (byte)modifiers; w.Byte(ref r); w.Byte(ref m); route = (Route)(r % 3); modifiers = (Modifier)(m & 63); w.Byte(ref depth); w.Byte(ref difficulty); w.Byte(ref finished); w.UInt(ref seed); w.Float(ref health); w.Float(ref infection); w.Float(ref time); w.Int(ref xp); w.UShort(ref caught); for (int i = 0; i < 6; i++) w.Int(ref haul[i]);
-            int n = kit.Count; w.Small(ref n); if (n < 0 || n > 12) { w.Fail(); return; } var l = new List<(ItemKind, byte)>(kit); kit.Clear(); for (int i = 0; i < n; i++) { byte k = i < l.Count ? (byte)l[i].Item1 : (byte)0, c = i < l.Count ? l[i].Item2 : (byte)0; w.Byte(ref k); w.Byte(ref c); kit.Add(((ItemKind)k, c)); }
+            int n = kit.Count; w.Small(ref n); if (n < 0 || n > 24) { w.Fail(); return; } var l = new List<(ItemKind, byte)>(kit); kit.Clear(); for (int i = 0; i < n; i++) { byte k = i < l.Count ? (byte)l[i].Item1 : (byte)0, c = i < l.Count ? l[i].Item2 : (byte)0; w.Byte(ref k); w.Byte(ref c); kit.Add(((ItemKind)k, c)); }
         }
 
         public static string Name(Assignment a) => a switch { Assignment.Samples => "RECOVER SAMPLES", Assignment.Power => "RESTORE POWER", Assignment.Files => "FIND THE FILES", Assignment.Organism => "REMOVE AN ORGANISM", Assignment.Rescue => "BRING SOMEBODY BACK", Assignment.Sensors => "SET THE SENSORS", _ => "RECOVER THE PROTOTYPE" };

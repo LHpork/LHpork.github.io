@@ -38,7 +38,12 @@ namespace Outbreak.Simulation
             return false;
         }
         protected bool Lost => fails > now;
-        protected int NodeNear(Vec3 p) => Nav.Nearest(p, 2.4f, 0.8f, 3);
+        /// <summary>The nearest place to that where this body fits. Whoever is large does not get into every corner, but as near as it can.</summary>
+        protected int NodeNear(Vec3 p)
+        {
+            int n = Nav.Nearest(p, 2.4f, 0.8f, 3); if (n < 0 || Fits(n)) return n; Nav.Around(p, 2.8f, 0.8f, 3, m.Scratch); int best = n; float near = 99; foreach (int i in m.Scratch) { if (!Fits(i)) continue; float d = Vec3.Distance(Nav.nodes[i].position.WithY(p.y), p) + Math.Abs(Nav.nodes[i].position.y - Nav.nodes[n].position.y); if (d < near && (Nav.nodes[i].room == Nav.nodes[n].room || W.CanSee(p, Nav.nodes[i].position + Vec3.Up * 0.8f))) { near = d; best = i; } } return best;
+        }
+        bool Fits(int i) => Nav.nodes[i].clear >= body.legs.radius - 0.01f && Nav.nodes[i].headroom >= body.legs.height;
         /// <summary>The best node to work on something from: within reach, and on this body's side of the wall.</summary>
         protected int NodeFor(Vec3 p, Vec3 facing)
         {

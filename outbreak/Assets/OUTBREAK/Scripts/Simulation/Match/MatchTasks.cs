@@ -97,9 +97,18 @@ namespace Outbreak.Simulation
             if (Has(TaskKind.Repair)) { var l = Spread(Open(SpotKind.Item, "part"), 3); c = 0; for (int i = 0; i < 3; i++) Lay(l, ref c, Nth(ItemKind.Gear, i)); }
             if (Has(TaskKind.Synthesis)) { var l = Spread(Open(SpotKind.Item, "chem"), 4); c = 0; for (int i = 0; i < 4; i++) Lay(l, ref c, Nth(ItemKind.ChemRed, i % 3)); }
             List<Spot> gear = Open(SpotKind.Equipment, null), junk = Open(SpotKind.Equipment, "junk"); ItemKind[] kinds = { ItemKind.Stabiliser, ItemKind.Decoy, ItemKind.Flare, ItemKind.Medkit, ItemKind.MotionDetector, ItemKind.Distraction, ItemKind.Lockdown, ItemKind.Flare, ItemKind.Decoy, ItemKind.Stabiliser, ItemKind.Distraction, ItemKind.Medkit };
+            // something to fight with: few, never enough for everybody, and always a box of what goes into it
+            if (state.mode < GameMode.Story) Racks(gear, junk);
             var used = new HashSet<Vec3>(); foreach (Item it in state.items) if (it.where != ItemWhere.Gone) used.Add(it.position); gear.RemoveAll(s => { foreach (Vec3 u in used) if (Vec3.Distance(u, s.position) < 0.3f) return true; return false; });
             c = 0; for (int i = 0; i < Math.Min(balance.equipment, gear.Count); i++) { ItemKind k = kinds[i % kinds.Length]; Lay(gear, ref c, k, Charges(k)); } c = 0; for (int i = 0; i < Math.Min(balance.junk, junk.Count); i++) Lay(junk, ref c, Nth(ItemKind.Bottle, rng.Range(0, 5)));
             foreach (Spot s in level.spots) if (s.kind == SpotKind.Note) Spawn(ItemKind.Note, s.position, 0, byte.Parse(s.tag.Substring(4)));
+        }
+
+        void Racks(List<Spot> gear, List<Spot> junk)
+        {
+            ItemKind[] arms = { ItemKind.Baton, ItemKind.FlareGun, ItemKind.BoltGun, ItemKind.Disperser }, rounds = { ItemKind.Shells, ItemKind.Bolts, ItemKind.CartDaze, ItemKind.CartClean, ItemKind.Shells, ItemKind.CartSlow, ItemKind.Bolts, ItemKind.Cell }; int people = 0; foreach (Actor a in state.actors) if (a.used) people++; int n = Mathx.Clamp(people / 2, 2, arms.Length); int first = rng.Range(0, arms.Length);
+            void Put(ItemKind k, List<Spot> from) { if (from.Count == 0) return; Spot s = from[from.Count - 1]; from.RemoveAt(from.Count - 1); Spawn(k, s.position + Vec3.Up * 0.05f, rng.Range(0, Mathx.Tau), Charges(k)); }
+            for (int i = 0; i < n; i++) Put(arms[(first + i) % arms.Length], gear); Put(ItemKind.Pipe, junk); Put(rng.Chance(0.5f) ? ItemKind.Axe : ItemKind.Pipe, junk); for (int i = 0; i < n + 2; i++) Put(rounds[i % rounds.Length], i % 2 == 0 ? junk : gear);
         }
 
         void OpenChamber() { foreach (string s in new[] { "shutter_alpha", "hatch_alpha" }) { int d = Dev(s); if (d >= 0) { state.devices[d].goal = 1; state.devices[d].rate = 0.45f; } } int g = Dev("shutter_alpha"); if (g >= 0) MakeNoise(level.devices[g].position, 60, -1); }

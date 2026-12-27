@@ -15,7 +15,7 @@ namespace Outbreak.Simulation
 
         void Laboratory()
         {
-            Lock("door_labs", "door_labs_south", "door_break_labs", "door_cold", "door_chem_cold", "door_cold_imaging", "door_cold_cult", "door_decon_west"); Grow("grow_nw"); Lay("m3_trial", "m3_date", "m3_dictation", "m3_jar", "m3_detector", "m3_glasses"); Secret("WARD"); Supply(14, r => r.zone == Zone.Labs); dead.Add(Dev("synth_screen")); Director.Role role = null; string[] rooms = { "SPINE", "LAB_A", "LAB_B", "LAB_C", "LAB_D", "NW1" };
+            Lock("door_labs", "door_labs_south", "door_break_labs", "door_cold", "door_chem_cold", "door_cold_imaging", "door_cold_cult", "door_decon_west"); Grow("grow_nw"); Lay("m3_trial", "m3_date", "m3_dictation", "m3_jar", "m3_detector", "m3_glasses"); Secret("WARD"); Supply(14, r => r.zone == Zone.Labs); Arm("LAB_C", ItemKind.Baton); Arm("LAB_D", ItemKind.FlareGun, ItemKind.Shells); dead.Add(Dev("synth_screen")); Director.Role role = null; string[] rooms = { "SPINE", "LAB_A", "LAB_B", "LAB_C", "LAB_D", "NW1" };
             void Bring(float wait) { if (role == null) role = director.Cast(Creature.Stalker, wait, null, rooms); if (plan.plus || hard.hunters > 0 && plan.difficulty == Difficulty.Nightmare) if (director.cast.Count < 2) director.Cast(plan.plus ? Creature.Spore : Creature.Stalker, wait + 50, null, rooms); }
             ItemKind[] order = { ItemKind.ChemRed, ItemKind.ChemGreen, ItemKind.ChemBlue }; new Rng((uint)(plan.seed * 31 + 7)).Shuffle(order); string recipe = Colour(order[0]) + ", " + Colour(order[1]) + ", " + Colour(order[2]); for (int i = 0; i < 3; i++) asked[Dev("synth_" + (i + 1))] = order[i]; void Bottles() { Need(ItemKind.ChemRed, "m3_red"); Need(ItemKind.ChemGreen, "m3_green"); Need(ItemKind.ChemBlue, "m3_blue"); }
             When(() => Seen(0) || Seen(1), () => { Say("v_lie", null, 2); if (!save.Decided(Decision.ReadTheTruth)) save.Decide(Decision.ReadTheTruth); }); foreach (string s in new[] { "synth_1", "synth_2", "synth_3" }) extra.Add(Dev(s));
@@ -39,7 +39,7 @@ namespace Outbreak.Simulation
 
         void Below()
         {
-            Lock("u_pump", "u_gate", "u_jam"); Lay("rules", "doors", "lunch", "knuckle", "flash", "paper"); Secret("STORE"); Supply(14); weak.Add(Dev("u_pump")); weak.Add(Dev("u_jam")); Director.Role role = null; Actor first = null;
+            Lock("u_pump", "u_gate", "u_jam"); Lay("rules", "doors", "lunch", "knuckle", "flash", "paper"); Secret("STORE"); Supply(14); Arm("WORKS", ItemKind.FlareGun, ItemKind.Shells); Arm("PUMP", ItemKind.Axe); Arm("LOW", ItemKind.Shells); weak.Add(Dev("u_pump")); weak.Add(Dev("u_jam")); Director.Role role = null; Actor first = null;
             void Steps(Vec3 from, int n, float every, float loud) { for (int i = 0; i < n; i++) Sound(i % 2 == 0 ? "slam" : "land", from, loud * (0.4f + 0.6f * i / n), 60, 0.62f, i * every); }
             void Upper(float wait) { role ??= director.Cast(Creature.Brute, wait, null, "MAIN", "CROSS", "PUMP"); } void Lower(float wait) { if (role != null && role.grounds.Contains(level.Find("MAIN").id)) { director.Dismiss(true); role = null; } role ??= director.Cast(Creature.Brute, wait, null, "LOW", "LOWN"); if (plan.plus && director.cast.Count < 2) director.Cast(Creature.Stalker, wait + 25, null, "LOW", "LOWN", "SHAFT", "CRAWLB"); }
 

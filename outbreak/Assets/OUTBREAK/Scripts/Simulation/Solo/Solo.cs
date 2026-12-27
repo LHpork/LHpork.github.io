@@ -49,7 +49,7 @@ namespace Outbreak.Simulation
         public void Saw(in GameEvent e) => inbox.Add(e);
         public void Step(float dt)
         {
-            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
+            Since += dt; if (Result != Outcome.None) { Over(dt); return; } clock += dt; S.clock = Math.Min(clock, 600); read.Clear(); read.AddRange(inbox); inbox.Clear(); foreach (GameEvent e in read) Happened(e); Keep(dt); Machines(); Body(dt); Ability(dt); Beasts(dt); Large(dt); if (me.life == Life.Active) director.Step(dt); Ticks(); Run(dt);
         }
         protected abstract void Run(float dt); protected virtual void Ticks() { }
         protected virtual void Over(float dt) { }
@@ -69,7 +69,7 @@ namespace Outbreak.Simulation
         /// <summary>One of a kind of its own has been opened further than before: some of them do not take that quietly.</summary>
         public virtual void Opened(Actor v, float before, Harm harm)
         {
-            if (v.Kin != Variant.Splitter || v.burn > 0 || harm == Harm.Fire) return; int n = 0; if (before > 66 && v.health <= 66) n++; if (before > 33 && v.health <= 33) n++; if (before > 0 && v.health <= 0) n++; for (int i = 0; i < n; i++) Spill(v, 1 + i * 2.1f + v.health);
+            if (boss != null && v == boss.Body) { boss.Hurt(before); return; } if (v.Kin != Variant.Splitter || v.burn > 0 || harm == Harm.Fire) return; int n = 0; if (before > 66 && v.health <= 66) n++; if (before > 33 && v.health <= 33) n++; if (before > 0 && v.health <= 0) n++; for (int i = 0; i < n; i++) Spill(v, 1 + i * 2.1f + v.health);
         }
         void Spill(Actor v, float turn)
         {
@@ -267,11 +267,21 @@ namespace Outbreak.Simulation
         /// <summary>What belongs into that socket now.</summary>
         public virtual ItemKind Asked(int device) => level.devices[device].accepts;
 
+        /// <summary>What lies about for the things one fights with.</summary>
+        protected virtual ItemKind[] Rounds => rounds_; static readonly ItemKind[] rounds_ = { ItemKind.Shells, ItemKind.Bolts, ItemKind.CartDaze, ItemKind.Shells, ItemKind.CartSlow, ItemKind.Bolts, ItemKind.CartClean, ItemKind.CartBlind, ItemKind.Cell };
+        /// <summary>Lays these things out in that room: where nothing lies yet, and otherwise beside it.</summary>
+        protected void Arm(string room, params ItemKind[] kinds)
+        {
+            Room r = level.Find(room); var at = new List<Vec3>(); foreach (Spot s in level.spots) if (s.kind == SpotKind.Equipment && s.room == r.id) at.Add(s.position); at.RemoveAll(p => { foreach (Item i in S.items) if (i.where == ItemWhere.World && i.kind != ItemKind.None && Vec3.Distance(i.position, p) < 0.3f) return true; return false; });
+            if (at.Count < kinds.Length) { Vec3 c = r.box.Center.WithY(r.box.min.y); var near = new List<(float d, Vec3 p)>(); for (int i = 0; i < m.place.nav.Count; i++) { NavNode n = m.place.nav.nodes[i]; if (n.room == r.id && n.headroom > 0.8f) near.Add((Vec3.Distance(n.position, c) + rng.Range(0f, 3f), n.position)); } near.Sort((x, y) => x.d.CompareTo(y.d)); for (int i = 0; i < near.Count && at.Count < kinds.Length; i++) if (!at.Exists(q => Vec3.Distance(q, near[i].p) < 0.6f)) at.Add(near[i].p); }
+            for (int i = 0; i < kinds.Length && i < at.Count; i++) Place(kinds[i], at[i] + Vec3.Up * 0.05f, rng.Range(0, 6.2f));
+        }
+
         /// <summary>Things to pick up that count towards supplies, spread over the given rooms (none = everywhere that can be reached).</summary>
         protected void Supply(int amount, Func<Room, bool> where = null)
         {
-            var at = new List<Spot>(); foreach (Spot s in level.spots) if ((s.kind == SpotKind.Equipment || s.kind == SpotKind.Item && s.tag != null && !s.tag.StartsWith("k_", StringComparison.Ordinal)) && (where == null || s.room >= 0 && where(level.rooms[s.room]))) at.Add(s); rng.Shuffle(at); int n = Math.Min(at.Count, Math.Max(2, (int)Math.Round(amount * hard.supplies)));
-            for (int i = 0; i < n; i++) { ItemKind k = i % 4 == 0 ? new[] { ItemKind.Flare, ItemKind.Decoy, ItemKind.Medkit, ItemKind.Stabiliser, ItemKind.Distraction }[rng.Range(0, 5)] : i % 9 == 5 ? ItemKind.Bottle : (ItemKind)((int)ItemKind.MatParts + rng.Range(0, 6)); Place(k, at[i].position + Vec3.Up * 0.05f, rng.Range(0, 6.2f)); }
+            ItemKind[] rounds = Rounds; var at = new List<Spot>(); foreach (Spot s in level.spots) if ((s.kind == SpotKind.Equipment || s.kind == SpotKind.Item && s.tag != null && !s.tag.StartsWith("k_", StringComparison.Ordinal)) && (where == null || s.room >= 0 && where(level.rooms[s.room]))) at.Add(s); rng.Shuffle(at); int n = Math.Min(at.Count, Math.Max(2, (int)Math.Round(amount * hard.supplies)));
+            for (int i = 0; i < n; i++) { ItemKind k = i % 5 == 3 && rounds.Length > 0 ? rounds[rng.Range(0, rounds.Length)] : i % 4 == 0 ? new[] { ItemKind.Flare, ItemKind.Decoy, ItemKind.Medkit, ItemKind.Stabiliser, ItemKind.Distraction }[rng.Range(0, 5)] : i % 9 == 5 ? ItemKind.Bottle : (ItemKind)((int)ItemKind.MatParts + rng.Range(0, 6)); Place(k, at[i].position + Vec3.Up * 0.05f, rng.Range(0, 6.2f)); }
         }
         protected virtual Item Place(ItemKind k, Vec3 at, float yaw = 0, int charge = -1) => m.Spawn(k, at, yaw, charge >= 0 ? (byte)charge : Match.Charges(k));
 

@@ -23,7 +23,7 @@ namespace Outbreak.Simulation
                 case Creature.Brute: case Creature.Warden: if (open && zone != HitZone.Weak) k *= 1.8f; if (v.act == Act.RaiseFists && zone == HitZone.Body) k *= 2.2f; break;      // with the arms up nothing protects the chest
                 case Creature.Spore: k *= Math.Max(0.35f, 1 - 0.3f * GrowthsOf(v)); break;                            // what it has grown keeps it alive
             }
-            return k;
+            if (v.variant != 0 && solo != null) k *= solo.Bears(v, harm, zone); return k;
         }
         int GrowthsOf(Actor a) { int n = 0; for (int i = 0; i < level.devices.Count; i++) if (level.devices[i].kind == DeviceKind.GrowthNode && state.devices[i].value > 0.3f && state.devices[i].item == a.index) n++; return n; }
 
