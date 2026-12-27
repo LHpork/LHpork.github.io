@@ -40,11 +40,10 @@ namespace Outbreak.Simulation
                 bool off = d.Has(DeviceFlags.Broken) || def.kind == DeviceKind.GrowthNode && d.value < 0.35f; if (gone[i] != off || snap) { gone[i] = off; p.enabled = !off; }
                 bool raft = def.kind == DeviceKind.Platform; float v = d.value; if (!snap && Math.Abs(v - shown[i]) < 1e-4f && !(raft && s.flood != flooded)) { p.frameMove = Vec3.Zero; continue; } shown[i] = v;
                 if (def.kind == DeviceKind.GrowthNode) continue;
-                Vec3 to = def.position + def.travel * v; if (raft) to.y += s.flood * FloodRise; Vec3 from = p.center; world.Move(p, to, p.rot); if (snap) p.frameMove = Vec3.Zero;
+                Vec3 to = def.position + def.travel * v; if (raft) to.y += s.flood * level.rise; Vec3 from = p.center; world.Move(p, to, p.rot); if (snap) p.frameMove = Vec3.Zero;
             }
-            if (Math.Abs(s.flood - flooded) > 1e-3f || snap) { flooded = s.flood; for (int i = 0; i < waterLevel.Length; i++) world.water[i].level = waterLevel[i] + s.flood * FloodRise; }
+            if (Math.Abs(s.flood - flooded) > 1e-3f || snap) { flooded = s.flood; for (int i = 0; i < waterLevel.Length; i++) world.water[i].level = waterLevel[i] + s.flood * level.rise; }
         }
-        public const float FloodRise = 1.75f;
 
         /// <summary>How well one is lit there: 0 = black, 1 = a bright room.</summary>
         public float Light(Vec3 p)

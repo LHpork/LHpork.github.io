@@ -25,6 +25,9 @@ namespace Outbreak.Simulation
         /// <summary>The distance from a point to a body: from the crown down to the hips.</summary>
         public static float ToBody(Vec3 p, in Pose body) { Vec3 a = body.head + Vec3.Up * 0.05f, d = Vec3.Down * 0.62f; float t = Mathx.Clamp01(Vec3.Dot(p - a, d) / d.SqrLength); return Math.Max(0, Vec3.Distance(p, a + d * t) - 0.17f); }
 
+        /// <summary>Whether something that flies meets this body. The largest of them can be hit on the head and on the hands.</summary>
+        static bool Touches(Vec3 p, Actor v) => v.creature != Creature.Origin ? ToBody(p, v.pose) < 0.22f : Vec3.Distance(p, v.pose.head) < 1.3f || Vec3.Distance(p, v.pose.left) < 0.9f || Vec3.Distance(p, v.pose.right) < 0.9f;
+
         bool Blocked(Vec3 a, Vec3 b) => W.Raycast(a, b, out Hit h, ColliderFlags.Minor) && (h.solid.device >= 0 || !h.solid.Has(ColliderFlags.SeeThrough));
 
         /// <summary>A claw meets somebody, says its owner. seen: the moment of the match that was on their display.</summary>

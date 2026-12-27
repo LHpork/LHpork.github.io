@@ -176,7 +176,7 @@ namespace Outbreak.Simulation
         void Fly(Item it, float dt)
         {
             const float r = 0.07f; WaterVolume pool = W.WaterAt(it.position); it.velocity += Vec3.Down * (pool != null ? 1.2f : 9.8f) * dt; if (pool != null) it.velocity *= 1 - 2.5f * dt; float left = dt; float speed = it.velocity.Length;
-            if (it.thrower >= 0 && speed > 4) foreach (Actor v in state.actors) if (v.Up && v.Infected && v.index != it.thrower && ToBody(it.position, v.pose) < 0.22f) { Say(EventKind.ItemLanded, it.thrower, it.index, it.position, speed, (int)SurfaceType.Organic); if (it.kind == ItemKind.Wrench || it.kind == ItemKind.Bottle || it.kind == ItemKind.Mug || Precious(it.kind)) Stun(v, 0.55f, state.actors[it.thrower]); it.velocity *= -0.2f; it.thrower = -1; break; }
+            if (it.thrower >= 0 && speed > 4) foreach (Actor v in state.actors) if (v.Up && v.Infected && v.index != it.thrower && Touches(it.position, v)) { Say(EventKind.ItemLanded, it.thrower, it.index, it.position, speed, (int)SurfaceType.Organic); if (it.kind == ItemKind.Wrench || it.kind == ItemKind.Bottle || it.kind == ItemKind.Mug || Precious(it.kind)) Stun(v, 0.55f, state.actors[it.thrower]); it.velocity *= -0.2f; it.thrower = -1; break; }
             for (int k = 0; k < 3 && left > 1e-4f; k++)
             {
                 Vec3 to = it.position + it.velocity * left; if (!W.SphereCast(it.position, to, r, out Hit h, ColliderFlags.Minor)) { it.position = to; break; }
@@ -241,6 +241,7 @@ namespace Outbreak.Simulation
                     case HazardKind.Arc:      // it crackles for a second, then everything metal is live for an instant: be in the air
                         if (!beat) break; if (h.radius < 0.5f) { h.radius = 1; h.beat = 1.1f; break; } h.radius = 0.1f; h.beat = 3; Say(EventKind.ArcFired, -1, h.room, h.position); MakeNoise(h.position, 14, -1);
                         foreach (Actor v in state.actors) if (v.Up && level.rooms[h.room].Contains(v.pose.head) && (v.pose.flags & (4 | 8 | 16)) != 0) { if (v.Infected) Stun(v, 0.8f); else if (v.immune <= 0) { v.health = Math.Max(10, v.health - balance.arcDamage); v.immune = 1; Say(EventKind.Hurt, v.index, -1, v.pose.Chest, balance.arcDamage); DropAll(v); brains[v.index]?.Knocked(Vec3.Up); } } break;
+                    case HazardKind.Fire: foreach (Actor v in state.actors) if (v.Up && v.Survivor && ToBody(h.position, v.pose) < h.radius) { Hurt(v, null, 14, Vec3.Up * 1.5f + (v.pose.head - h.position).Flat.Normalized * 2); v.immune = Math.Max(v.immune, 0.8f); } break;
                     case HazardKind.Alarm: if (beat) { h.beat = 1.1f; MakeNoise(h.position, 38, -1, true); } break;
                 }
             }

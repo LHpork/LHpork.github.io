@@ -100,6 +100,7 @@ namespace Outbreak.Simulation
                 {
                     case HazardKind.SporeCloud: if (Every(h.index, dt, 0.09f)) { Vec3 at = h.position + Any(h.radius * 0.6f); Puff(at, Any(0.1f), 0.5f, 1.4f, Toxic, 0.26f, 0.5f); Spores(at, 0.4f, 1, Toxic, 1.6f, 0.7f); } break; case HazardKind.SporePatch: if (Every(h.index, dt, 0.3f)) Spores(h.position + new Vec3(rng.Range(-1f, 1f) * h.radius * 0.7f, 0.05f, rng.Range(-1f, 1f) * h.radius * 0.7f), 0.05f, 1, Toxic, 2, 0.5f); break;
                     case HazardKind.Gas: if (Every(h.index, dt, 0.07f)) { Puff(h.position + Any(0.1f), Vec3.Down * 0.6f + Any(0.9f), 0.25f, 1.8f, new Vec3(0.66f, 0.58f, 0.26f), 0.24f, 1.1f); if (h.radius > 1) Puff(h.position + Any(h.radius * 0.5f), Any(0.15f), 0.7f, 2.2f, new Vec3(0.62f, 0.56f, 0.28f), 0.12f, 0.4f); } break;
+                    case HazardKind.Fire: if (Every(h.index, dt, 0.05f)) { Vec3 at = h.position + new Vec3(rng.Range(-1f, 1f) * h.radius * 0.8f, rng.Range(-0.2f, 0.4f), rng.Range(-1f, 1f) * h.radius * 0.8f); Sparks(at, Vec3.Up * 0.9f, 3, 2.6f, new Vec3(1f, 0.46f, 0.12f)); Puff(at + Vec3.Up * 0.5f, Vec3.Up * 1.3f + Any(0.3f), 0.4f, 1.3f, new Vec3(0.75f, 0.26f, 0.06f), 0.3f, 0.7f); } break;
                     case HazardKind.Arc: if (h.radius > 0.5f && Every(h.index, dt, 0.06f)) { Lightning(h.position, h.radius * 0.45f, 1); if (rng.Chance(0.4f)) Sparks(h.position + Any(h.radius * 0.4f), Vec3.Up * 0.4f, 3, 2.4f, Electric); } break;
                 }
             }

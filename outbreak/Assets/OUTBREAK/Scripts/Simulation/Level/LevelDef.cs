@@ -99,7 +99,8 @@ namespace Outbreak.Simulation
         public readonly List<DecalDef> decals = new List<DecalDef>();
         public readonly List<Spot> spots = new List<Spot>();
         public readonly List<ExtractionDef> extractions = new List<ExtractionDef>();
-        public readonly List<WaterVolume> water = new List<WaterVolume>();
+        public readonly List<WaterVolume> water = new List<WaterVolume>(); /// <summary>How far the water, and what floats on it, rises in a flood.</summary>
+        public float rise = 1.75f;
         /// <summary>The shapes that make up the level, before any device moves. A fresh CollisionWorld is filled from here.</summary>
         public readonly List<Solid> solids = new List<Solid>();
         public Box bounds;

@@ -20,6 +20,10 @@ namespace Outbreak.Simulation
             b.Valve("drain_1", "REACTOR", 43.94f, -2.2f, -90, "DRAIN 1", 10.2f); b.Valve("drain_2", "REACTOR", 22.46f, -1.2f, 90, "DRAIN 2", 6.2f); b.Valve("drain_3", "REACTOR", 43.94f, 11.4f, -90, "DRAIN 3", 6.2f); b.Lever("m5_door", "HOIST", 49.94f, 8.6f, -90, "DOOR"); DeviceDef load = b.Device(DeviceKind.Terminal, "s_load", "TURB", 29, 1.6f, -13.96f, 0, Site09.ScreenSize); load.label = "LOAD";
             b.Mark("m5_start", "NE1", 19.6f, 0.9f, 16.6f, 90); b.Mark("m5_top", "REACTOR", 24, 9.9f, 15.4f, 120); b.Mark("m5_ledge", "REACTOR", 27, 9.9f, -2.8f, 180); b.Mark("m5_turb", "TURB", 28, 0.9f, -6, 160);
             b.Mark("m5_load", "TURB", 23.2f, 1, -5.2f, 0); b.Mark("m5_water", "REACTOR", 24.2f, 9.95f, 4.4f, 20); b.Mark("m5_last", "REACTOR", 30.2f, 11.16f, 17.4f, 0); b.Mark("m5_cross", "TURB", 25, 0.95f, -6.2f, 100); b.Mark("m5_vest", "SUMP", 48.6f, 4.06f, -1, 0);
+            // 9 CONTAINMENT ZERO
+            b.Lever("m9_down", "LIFT", 3.44f, -42, -90, "DOWN"); b.Mark("m9_start", "ALPHA", 0, 0.9f, 35.2f, 180); b.Mark("m9_mara", "ALPHA", 1.4f, 0.9f, 35.8f, 180); b.Mark("m9_block", "CELLS", 0, 0.9f, 28.4f, 180); b.Mark("m9_ctrl", "CTRL", 14, 0.9f, 24.4f, 180); b.Mark("m9_round", "PRE", 0, 0.9f, 10.4f, 0); b.Mark("m9_lift", "FREIGHT", 2.6f, 0.9f, -35.4f, 180); b.Mark("m9_in", "LIFT", 0, 0.9f, -42, 0); b.Mark("m9_winch", "FREIGHT", 5, 0.9f, -36.8f, 180);
+            b.Mark("m9_w1", "CW1", -14.4f, 0.9f, 20.5f, 90); b.Mark("m9_w3", "CW3", -14.4f, 0.9f, 29.9f, 90); b.Mark("m9_e1", "CE1", 14.4f, 0.9f, 20.5f, -90); b.Mark("m9_e3", "CE3", 14.4f, 0.9f, 29.9f, -90);
+            b.Mark("m9_p1", "OBS", -15.5f, 0.84f, 30.2f, 20); b.Mark("m9_p2", "CTRL", 15.4f, 0.87f, 29.6f, 200); b.Mark("m9_admin", "ALPHA", -3.4f, 0.1f, 33.2f, 30); b.Mark("m9_keys", "T_CELL", -6.4f, 0.1f, 27.6f, 0); b.Mark("m9_jar", "CTRL", 15.76f, 0.54f, 22, -90);
         }
     }
 }

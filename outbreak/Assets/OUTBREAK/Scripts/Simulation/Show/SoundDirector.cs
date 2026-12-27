@@ -236,7 +236,7 @@ namespace Outbreak.Simulation
             doorsKnown = true;
             foreach (Hazard h in state.hazards) switch (h.kind)
             {
-                case HazardKind.Gas: Keep("gas" + h.index, "gas_loop", h.position, 0.7f, 22); break; case HazardKind.SporeCloud: Keep("cloud" + h.index, "gas_loop", h.position, 0.3f, 12, 0.6f); break; case HazardKind.Alarm: Keep("alarm" + h.index, "siren_loop", h.position, 0.8f, 60); break; case HazardKind.Arc: if (h.radius > 0.5f) Keep("arc" + h.index, "arc_loop", h.position, 0.9f, 24); break;
+                case HazardKind.Gas: Keep("gas" + h.index, "gas_loop", h.position, 0.7f, 22); break; case HazardKind.SporeCloud: Keep("cloud" + h.index, "gas_loop", h.position, 0.3f, 12, 0.6f); break; case HazardKind.Alarm: Keep("alarm" + h.index, "siren_loop", h.position, 0.8f, 60); break; case HazardKind.Fire: Keep("fire" + h.index, "flare_loop", h.position, 0.9f, 24, 0.55f); break; case HazardKind.Arc: if (h.radius > 0.5f) Keep("arc" + h.index, "arc_loop", h.position, 0.9f, 24); break;
             }
             foreach (Item it in state.items) if (it.active && it.kind == ItemKind.Flare && it.where != ItemWhere.Gone) Keep("flare" + it.index, "flare_loop", it.where == ItemWhere.Held && it.holder >= 0 ? state.actors[it.holder].pose.Hand(it.hand) : it.position, 0.6f, 14);
             if (state.called && state.extraction >= 0) { Vec3 p = place.level.extractions[state.extraction].call; Keep("lift", "lift_loop", p, 0.9f, 60); if (state.callTimer < 12) Keep("liftbell", "lockdown_loop", p, 0.4f, 40, 0.8f); } if (state.doorsOpen && state.extraction >= 0) Keep("liftbell", "lockdown_loop", place.level.extractions[state.extraction].call, 0.35f, 40);

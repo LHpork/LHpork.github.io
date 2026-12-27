@@ -89,7 +89,7 @@ namespace Outbreak.Simulation
         void Poses()
         {
             scratch.Reset(); byte playing = 1; scratch.Byte(ref playing); uint t = (uint)(Match.time * 1000); scratch.UInt(ref t); int at = scratch.pos; byte n = 0; scratch.Byte(ref n);
-            foreach (Actor a in Match.Actors) { if (!a.InPlay) continue; byte i = (byte)a.index; scratch.Byte(ref i); a.pose.Io(scratch); n++; } scratch.data[at] = n; foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Loose((byte)Msg.Snapshot, scratch, Now);
+            foreach (Actor a in Match.Actors) { if (!a.InPlay) continue; bool giant = a.creature == Creature.Origin; byte i = (byte)(a.index | (giant ? 128 : 0)); scratch.Byte(ref i); a.pose.Io(scratch, giant ? 16 : 2); n++; } scratch.data[at] = n; foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Loose((byte)Msg.Snapshot, scratch, Now);
         }
 
         void Compare() { for (int i = 0; i < records.Length; i++) { one.Reset(); Match.state.Record(i, one); byte[] old = records[i]; bool same = old.Length == one.pos; for (int k = 0; same && k < old.Length; k++) if (old[k] != one.data[k]) same = false; if (!same) { records[i] = one.ToArray(); if (++versions[i] == 0) versions[i] = 1; } } }

@@ -20,7 +20,7 @@ static class Alone
     public static void Run(string[] a)
     {
         int mission = int.Parse(a[1]); Difficulty d = a.Length > 2 && Enum.TryParse(a[2], true, out Difficulty x) ? x : Difficulty.Normal; int n = a.Length > 3 && int.TryParse(a[3], out int k) ? k : 1; bool brave = a.Contains("brave");
-        for (int i = 0; i < n; i++) { var plan = new SoloPlan { mission = mission, level = MissionInfo.Of(mission).level, difficulty = d, seed = (uint)(i + 1), plus = a.Contains("plus") }; var (m, log) = One(plan, brave, 3000, a.Contains("trace") ? Trace : null); if (i == 0) foreach (string l in log) Console.WriteLine(l); else Console.WriteLine(log[^1] + (log[^2].StartsWith("STUCK") ? "  " + log[^2] : "")); }
+        for (int i = 0; i < n; i++) { var plan = new SoloPlan { mission = mission, level = MissionInfo.Of(mission).level, difficulty = d, seed = (uint)(i + 1), plus = a.Contains("plus") }; if (a.Contains("mara")) plan.save.Decide(Decision.SavedOfficer); foreach (string c in new[] { "burn", "lock", "hand" }) if (a.Contains(c)) Understudy.Wish = c; var (m, log) = One(plan, brave, 3000, a.Contains("trace") ? Trace : null); if (i == 0) foreach (string l in log) Console.WriteLine(l); else Console.WriteLine(log[^1] + (log[^2].StartsWith("STUCK") ? "  " + log[^2] : "")); }
     }
     /// <summary>Which spots and machines somebody on foot gets to from a spot, all doors open, and which not.</summary>
     public static void Reach(string level, string from, float height)

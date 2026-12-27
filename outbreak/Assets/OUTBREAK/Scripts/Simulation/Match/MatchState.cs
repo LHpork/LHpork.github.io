@@ -31,9 +31,10 @@ namespace Outbreak.Simulation
         {
             Quat q = Quat.FromYaw(yaw); return new Pose { head = head, headRot = q, left = head + q * new Vec3(-0.25f, -0.45f, 0.2f), right = head + q * new Vec3(0.25f, -0.45f, 0.2f), leftRot = q, rightRot = q, flags = 16 };
         }
-        public void Io(Wire w)
+        /// <summary>arm: how far a hand can be from the head.</summary>
+        public void Io(Wire w, float arm = 2)
         {
-            w.Place(ref head); Vec3 l = left - head, r = right - head; w.Offset(ref l, 2); w.Offset(ref r, 2); if (!w.writing) { left = head + l; right = head + r; }
+            w.Place(ref head); Vec3 l = left - head, r = right - head; w.Offset(ref l, arm); w.Offset(ref r, arm); if (!w.writing) { left = head + l; right = head + r; }
             w.Rotation(ref headRot); w.Rotation(ref leftRot); w.Rotation(ref rightRot); w.Direction(ref velocity, 16); w.Byte(ref flags);
         }
         public static Pose Lerp(in Pose a, in Pose b, float t) => new Pose { head = Vec3.Lerp(a.head, b.head, t), left = Vec3.Lerp(a.left, b.left, t), right = Vec3.Lerp(a.right, b.right, t), velocity = Vec3.Lerp(a.velocity, b.velocity, t), headRot = Quat.Slerp(a.headRot, b.headRot, t), leftRot = Quat.Slerp(a.leftRot, b.leftRot, t), rightRot = Quat.Slerp(a.rightRot, b.rightRot, t), flags = t < 0.5f ? a.flags : b.flags };
@@ -128,7 +129,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w) { byte k = (byte)((int)kind | (done ? 128 : 0) | (open ? 64 : 0)); w.Byte(ref k); if (!w.writing) { kind = (TaskKind)(k & 63); done = (k & 128) != 0; open = (k & 64) != 0; } w.Unit(ref progress); w.UShort(ref d0); w.UShort(ref d1); w.UShort(ref d2); w.Byte(ref code); w.Text(ref hint, 40); }
     }
 
-    public enum HazardKind : byte { None, SporeCloud, SporePatch, Gas, Arc, Alarm, Rubble }
+    public enum HazardKind : byte { None, SporeCloud, SporePatch, Gas, Arc, Alarm, Rubble, Fire }
 
     public sealed class Hazard
     {
@@ -162,7 +163,7 @@ namespace Outbreak.Simulation
         public void Header(Wire w)
         {
             w.Text(ref level, 24); w.UInt(ref seed); byte p = (byte)((int)phase | (int)mode << 4); w.Byte(ref p); if (!w.writing) { phase = (MatchPhase)(p & 15); mode = (GameMode)(p >> 4); }
-            w.Time(ref clock); w.Time(ref phaseTime); w.Bool(ref exitKnown); int e = exitKnown || !w.writing ? extraction : -1; w.Small(ref e); if (!w.writing) extraction = e; w.Bool(ref called); w.Bool(ref doorsOpen); w.Time(ref callTimer); w.Byte(ref power); w.Unit(ref flood); w.Byte(ref goal); w.Byte(ref finished); w.Small(ref taskCount); w.Byte(ref round);
+            w.Time(ref clock); w.Time(ref phaseTime); w.Bool(ref exitKnown); int e = exitKnown || !w.writing ? extraction : -1; w.Small(ref e); if (!w.writing) extraction = e; w.Bool(ref called); w.Bool(ref doorsOpen); w.Time(ref callTimer); w.Byte(ref power); w.Fine(ref flood, 0, 1); w.Byte(ref goal); w.Byte(ref finished); w.Small(ref taskCount); w.Byte(ref round);
             if (taskCount < 0 || taskCount > MaxTasks) { taskCount = 0; w.Fail(); }
         }
 

@@ -42,7 +42,7 @@ namespace Outbreak.Simulation
 
     public static class Protocol
     {
-        public const int Version = 4; public const float Tick = 1 / 30f, StateEvery = 1 / 15f, SeatHeld = 60, Silence = 6, Earshot = 28;
+        public const int Version = 5; public const float Tick = 1 / 30f, StateEvery = 1 / 15f, SeatHeld = 60, Silence = 6, Earshot = 28;
         public static byte[] Pack(Msg m, Action<Wire> body = null) { Wire w = Wire.Writer(64); byte k = (byte)m; w.Byte(ref k); body?.Invoke(w); return w.ToArray(); }
         public static byte[] Hello(string code, Identity me) => Pack(Msg.Hello, w => { ushort v = Version; string c = code ?? ""; w.UShort(ref v); w.Text(ref c, 16); me.Io(w); });
         public static string Explain(Refusal r) => r switch { Refusal.Full => "This lobby is full.", Refusal.Version => "This lobby runs a different version of OUTBREAK. Update the game and try again.", Refusal.Kicked => "The host removed you from this lobby.", Refusal.WrongRoom => "There is no lobby with that code here.", Refusal.Closing => "The host has closed the lobby.", _ => "The lobby refused the connection." };

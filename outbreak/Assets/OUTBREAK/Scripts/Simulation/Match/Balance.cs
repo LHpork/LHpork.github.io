@@ -56,7 +56,7 @@ namespace Outbreak.Simulation
             new CreatureSpec { kind = Creature.Spore, name = "SPORE", line = "Where it has been, nobody is safe.", weakness = "Slow. Fire burns what it grows.", strikeDamage = 28, strikeEvery = 1f, cool = new[] { 11f, 15f, 16f }, windup = new[] { 0.6f, 0.4f, 0.8f }, ability = new[] { "SPORE CLOUD", "TAINT GROUND", "GROWTH" } },
             // met only by somebody who plays alone
             new CreatureSpec { kind = Creature.Warden, name = "THE WARDEN", line = "Still on duty.", weakness = "Keeps to its rounds. Can not bear light.", strikeDamage = 45, strikeEvery = 1.1f, strikeReach = 0.42f, hearing = 1.15f, stagger = 0.5f, cool = new[] { 7f, 9f, 0 }, windup = new[] { 0.8f, 0.75f, 0 }, ability = new[] { "SLAM", "POUNCE", "" } },
-            new CreatureSpec { kind = Creature.Origin, name = "THE ORIGIN", line = "It has your hands.", weakness = "The cold.", strikeDamage = 40, strikeEvery = 1.4f, strikeReach = 0.6f, stagger = 0, cool = new[] { 5f, 0, 0 }, windup = new[] { 1.1f, 0, 0 }, ability = new[] { "REACH", "", "" } },
+            new CreatureSpec { kind = Creature.Origin, name = "THE ORIGIN", line = "It has your hands.", weakness = "The cold.", strikeDamage = 40, strikeEvery = 1.4f, strikeReach = 0.6f, stagger = 1, cool = new[] { 5f, 0, 0 }, windup = new[] { 1.1f, 0, 0 }, ability = new[] { "REACH", "", "" } },
         };
 
         public static string UpgradeName(Upgrade u) => u switch { Upgrade.LongLimbs => "LONG LIMBS", Upgrade.OpenEars => "OPEN EARS", Upgrade.ThickHide => "THICK HIDE", Upgrade.Coiled => "COILED", Upgrade.WideThroat => "WIDE THROAT", Upgrade.Siege => "SIEGE", _ => "FERTILE" };

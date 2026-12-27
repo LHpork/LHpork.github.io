@@ -56,7 +56,8 @@ namespace Outbreak.Simulation
         public void Fooled() => habits.lures += 1; public void Beaten(Actor a) => Stress = Math.Max(0, Stress - 0.1f);
         public void Fell() { Stress = 0; relief = 14; Dread = Dread.Relief; hunted = 0; wasHunted = false; }
         /// <summary>No peace until it is over: for a scripted flight.</summary>
-        public bool relentless;
+        public bool relentless; /// <summary>It is at least as bad as this, whatever the creatures do: for what is no ordinary creature.</summary>
+        public Dread least;
 
         // ---- time passes
 
@@ -77,6 +78,7 @@ namespace Outbreak.Simulation
             if (now == Dread.Chase || now == Dread.Hunt) { hunted += dt; TimeInDanger += dt; if (now == Dread.Chase) wasHunted = true; } else { if (wasHunted) { wasHunted = false; Escapes++; s.Escaped(near); Room r = s.level.RoomAt(s.me.pose.head); if (r != null) { habits.Went(r.id); if (r.style == RoomStyle.Duct) habits.ducts++; } } hunted = 0; }
             float up = now == Dread.Chase ? 0.045f : now == Dread.Hunt ? 0.028f : now == Dread.Threat ? 0.012f : now == Dread.Suspicion ? 0.002f : -0.02f; if (s.me.health < 45 && up > 0) up *= 1.5f; Stress = Mathx.Clamp01(Stress + up * dt / Math.Max(0.3f, pressure));
             if (Stress >= 1 && !relentless && relief <= 0) { relief = s.hard.relief / Math.Max(0.5f, pressure); Stress = 0.25f; foreach (HunterBrain h in s.Hunters) if (!h.passive && h.SeenAgo > 1.2f) h.Leave(s.me.pose.head, relief * 0.8f); else if (!h.passive) h.Tire(); }
+            if (now < least) { now = least; if (now >= Dread.Hunt) TimeInDanger += dt; }
             Dread = relief > 0 && now < Dread.Hunt ? Dread.Relief : now; calm = Dread <= Dread.Unease ? calm + dt : 0;
         }
 
