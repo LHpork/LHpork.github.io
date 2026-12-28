@@ -1,15 +1,18 @@
 # Tested, and not tested
 
-As of 27 December 2026.
+As of 28 December 2026.
 
 ## Works, and was checked
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 241 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 319 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
 | Weapons: each swung, fired and loaded with the hands of a headset and with keys; not through walls; hung at the hip, handed over; every weakness; limbs; death; the large ones through all three lives; matches with weapons for everybody | `CombatTests`, `HandTests`, `KindTests`, `BossTests`, `GoreTests` |
+| Memory: only what was seen, heard or told is known; it fades, turns into facts, survives saving; old careers are taken over; creatures come back and adapt; people choose differently and do not repeat themselves; the building stays as it was left | `MindTests`, `BeastTests`, `PeopleTests`, `PlaceTests` |
+| Weight: trolleys and heavy cases follow a hand, are pushed by bodies, stop at walls and come to rest; light and heavy throws; doors that go on by themselves; long things stay out of walls; bodies fall on this side of a wall; eyes wander | `BodiesTests` |
+| Load: about 70 loose things thrown about for a minute among eight bots: a step takes 0.06 ms in the middle, 5 ms at 99 of 100, 34 ms once; nothing gets lost | `outbreak-cli stress`, on a server and not on a headset |
 | A guest shoots over a line that loses packets: the same wounds, ammunition and death for everybody, and nobody sees a creature fall before it has | `NetTests` |
-| Load in a full arena: 1.5 ms of game for each picture, about 60 draw calls and 145,000 triangles | Chromium on a server, not on a headset |
+| Load in a full arena: 1.7 ms of game for each picture (2.2 ms at 95 of 100), about 60 draw calls and 134,000 triangles | Chromium on a server, not on a headset |
 | Mouse and keyboard | `DeskPlayTests` press the keys: starting a mission with clicks, taking and throwing, every machine with one key, climbing, reading the first paper, walking at 10 to 60 pictures a second. In Chromium with real key and mouse events: the menu, the band, the first paper, the start page and back. Not yet played by a person at a desk. |
 | Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all five arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
 | Every line of the story has a voice, every document and recording can be found, everything the growth tree and the clothes ask for exists | tests |

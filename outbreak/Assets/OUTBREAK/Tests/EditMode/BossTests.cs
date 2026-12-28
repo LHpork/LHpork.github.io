@@ -64,7 +64,7 @@ public class BossTests
     /// <summary>From two sides: never out of thin air, and one gets out of it.</summary>
     [Test] public void They_Come_From_Two_Sides_And_One_Gets_Out()
     {
-        int pinned = 0, won = 0, runs = 0; var bad = new List<string>(); for (uint seed = 3; seed < 40 && pinned < 3 && runs < 9; seed++) { var c = new Contract { seed = seed, depth = 6, route = (Route)(seed % 3) }; if (!c.Pincers) continue; runs++; bool pin = false; Match m = Depth(c.route, seed, 6, (x, e) => { if (e.Pinned && !pin) { pin = true; foreach (Actor a in x.Actors) if (a.used && a.Infected && x.solo.Brain(a) is HunterBrain h && h.OnErrand && x.solo.Sees(a.pose.head)) bad.Add($"seed {seed}: seen when it came"); } }, 700); if (pin) { pinned++; if (m.solo.Result == Outcome.Won) won++; } }
+        int pinned = 0, won = 0, runs = 0; var bad = new List<string>(); for (uint seed = 3; seed < 40 && pinned < 3 && runs < 9; seed++) { var c = new Contract { seed = seed, depth = 6, route = (Route)(seed % 3) }; if (!c.Pincers) continue; runs++; bool pin = false; Match m = Depth(c.route, seed, 6, (x, e) => { if (e.Pinned && !pin) { pin = true; foreach (Actor a in x.Actors) if (a.used && a.Infected && x.solo.Brain(a) is HunterBrain h && h.OnErrand && x.solo.Sees(a.pose.head)) bad.Add($"seed {seed}: seen when it came, {a.creature} at {a.pose.head} from {x.solo.me.pose.head}"); } }, 700); if (pin) { pinned++; if (m.solo.Result == Outcome.Won) won++; } }
         TestContext.WriteLine($"{runs} depths, {pinned} times between two, {won} got out"); Assert.IsEmpty(bad, string.Join("\n", bad)); Assert.Greater(pinned, 0); Assert.Greater(won, 0);
     }
 

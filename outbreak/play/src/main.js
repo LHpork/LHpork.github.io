@@ -6,7 +6,7 @@ import { Sound } from './sound.js';
 import { Headset, diary } from './headset.js';
 import { Desk } from './desk.js';
 import { Net } from './net.js';
-const $ = (id) => document.getElementById(id), VERSION = 7, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
+const $ = (id) => document.getElementById(id), VERSION = 8, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
 /** Two large bodies that only somebody alone meets; they come after everything else. */
 const RARE = ['warden', 'origin'], CAREER = ['profile.sav', 'settings.sav', 'descent.sav'];
 /** These stay on the graphics card once they are there. The others make room for each other. */
@@ -58,10 +58,12 @@ class Outbreak {
   /** One step of the game, however it is looked at. */
   step(dt) {
     const { core, net, sound } = this; core.frame(dt, sound.due, (l, p, b) => net.carry(l, p, b)); this.stepped = performance.now(); this.steps++; this.picture.fresh(); sound.follow(); const f = core.f, o = core.out, level = core.name(f[o + 70]); if (f[o + 69]) net.wishes(this.game.Wishes()); if (level !== this.level) this.#enter(level).catch((e) => trouble('A part of the facility did not arrive: ' + e.message));
-    if (f[o + 67] > .5 !== sound.wanted) this.#listen(f[o + 67] > .5); if (this.steps % 40 === 0 && this.nav) this.#look(); const failed = this.steps % 60 ? '' : this.game.Failed(); if (failed) console.error(failed); if ((this.keepIn = (this.keepIn || 0) - dt) < 0) { this.keepIn = 2; this.save(false); }
+    if (f[o + 67] > .5 !== sound.wanted) this.#listen(f[o + 67] > .5); if (this.steps % 40 === 0 && this.nav) this.#look(); if (q.has('inspect') && this.steps % 20 === 0) this.#inspect(); const failed = this.steps % 60 ? '' : this.game.Failed(); if (failed) console.error(failed); if ((this.keepIn = (this.keepIn || 0) - dt) < 0) { this.keepIn = 2; this.save(false); }
   }
   /** The browser asks for the microphone on a flat page only, so inside the headset it is opened only if it has been allowed before. */
   async #listen(on) { if (on && this.headset.session) { if (this.asked) return; this.asked = true; const may = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null); if (may && may.state !== 'granted') { console.info('Voice chat is off: the microphone was not allowed on the start page.'); return; } this.asked = false; } this.sound.microphone(on); }
+  /** Opened with ?inspect, the flat page shows what the nearest creatures and people know, remember, feel and want, and why. Only for somebody who plays alone. */
+  #inspect() { if (!this.heads) { const p = this.heads = document.createElement('pre'); p.id = 'heads'; p.style.cssText = 'position:fixed;left:8px;top:56px;max-width:46vw;max-height:70vh;overflow:hidden;margin:0;padding:8px 10px;background:#000a;color:#cfe8dc;font:11px/1.35 monospace;white-space:pre-wrap;pointer-events:none;z-index:5'; document.body.append(p); } this.heads.textContent = this.game.Inspect(); this.heads.hidden = !this.heads.textContent; }
   save(now) { if (this.game.Changed(now)) for (const n of CAREER) keep(n, this.game.Saved(n)); }
 
   async begin() {

@@ -35,6 +35,7 @@ vec3 lit(vec3 pos, vec3 V, vec3 N, vec3 Ng, half3 base, half rough, half metal, 
 #else
   half open = clamp(lum(lm) / (lum(reflection(pos, N, 3.)) * .8 + .004), .15, 1.3);
 #endif
+  if (rough < .22) { half w = 1. - smoothstep(.06, .22, rough); far = mix(far, far + lm * vec3(.92, 1., 1.05) * (.07 + .40 * smoothstep(-.02, .10, R.y - .22 + N.x * .6)), w); open = mix(open, 3., w); }      // standing water shows the room, however dark its floor is
   vec3 c = base * (1. - metal) * lm + far * F * open * (1. - .35 * rough);
   for (int i = 0; i < uLamps; i++) { vec3 L = uLamp[i].xyz - pos; float r = uLamp[i].w, d2 = dot(L, L), w = clamp(1. - d2 * d2 / (r * r * r * r), 0., 1.); if (w > 0.) { float d = sqrt(d2); L /= d; float nl = clamp(dot(N, L), 0., 1.); vec3 H = normalize(L + V); float a = rough * rough + .02, nh = clamp(dot(N, H), 0., 1.), q = nh * nh * (a * a - 1.) + 1.; c += uLampColor[i] * (w * w * nl / (d2 + .05)) * (base * (1. - metal) + F0 * min(a * a / (q * q) * .25, 8.)); } }
   return c; }
@@ -49,7 +50,7 @@ const cube = `uniform vec3 uCube[6]; half3 cube(vec3 n) { vec3 q = n * n; return
 // What a room has taken on: water that lies on its floor and ripples, and growth that creeps out of its nodes. See Show/Traces.cs.
 const traces = noise + `uniform int uSpots; uniform vec4 uSpotAt[8], uSpotIs[8];
 vec3 trace(vec3 pos, vec3 Ng, inout vec3 N, inout vec3 base, inout half rough) { vec3 burn = vec3(0.); for (int i = 0; i < uSpots; i++) { vec4 a = uSpotAt[i], w = uSpotIs[i]; vec3 v = pos - a.xyz; float d = length(v) / a.w; if (d > 1.) continue; float n = soft(pos * 3.1 + w.w) * .6 + soft(pos * 8.3) * .3;
-  if (w.x < 1.5) { if (Ng.y < .6 || abs(v.y) > .25) continue; float k = 1. - smoothstep(.80, 1., d + n * .30 + (1. - w.y) * .8); base *= .45 + .55 * smoothstep(.6, 1., d + n * .3 + (1. - w.y) * .6); rough = mix(rough, .05, k); float q = length(v.xz), f = q - w.z * .55, r = sin(f * 70.) * exp(-w.z * 1.8 - abs(f) * 16.) * .35 * k; N = normalize(mix(N, Ng, k * .92) + vec3(v.x, 0., v.z) / max(q, .01) * r); }
+  if (w.x < 1.5) { if (Ng.y < .6 || abs(v.y) > .25) continue; float k = 1. - smoothstep(.80, 1., d + n * .30 + (1. - w.y) * .8); base *= .58 + .42 * smoothstep(.6, 1., d + n * .3 + (1. - w.y) * .6); rough = mix(rough, .05, k); float q = length(v.xz), f = q - w.z * .55, r = sin(f * 70.) * exp(-w.z * 1.8 - abs(f) * 16.) * .35 * k; N = normalize(mix(N, Ng, k * .92) + vec3(soft(pos * 5. + uTime * .25), 0., soft(pos * 5. + 40. - uTime * .22)) * .035 * k + vec3(v.x, 0., v.z) / max(q, .01) * r); }
   else { float m = w.y * 1.35 - d + n * .62, c = smoothstep(.10, .30, m), e = soft(pos * 5.2 + 7.) + .5 * soft(pos * 12.), vein = (1. - smoothstep(.02, .20, abs(e))) * smoothstep(-.30, .05, m); float k = max(c * .93, vein * .85); if (k < .01) continue;
 #ifndef CHEAP
     N = normalize(N + vec3(soft(pos * 9.), soft(pos * 9. + 31.), soft(pos * 9. + 67.)) * .55 * k);

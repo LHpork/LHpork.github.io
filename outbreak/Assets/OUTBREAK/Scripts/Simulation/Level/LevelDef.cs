@@ -33,7 +33,9 @@ namespace Outbreak.Simulation
         // only for one player: a recording, a jar, a drawing, somebody's belongings, what things are made of, and what the story turns on
         Recorder, Specimen, Design, Keepsake, MatParts, MatBio, MatMeds, MatMetal, MatChem, MatCells, Serum, Module, Charge, Flower,
         // to fight with, and what goes with it
-        Baton, FlareGun, BoltGun, Disperser, Pulser, Pipe, Axe, Shells, Bolts, CartDaze, CartSlow, CartClean, CartBlind, Cell
+        Baton, FlareGun, BoltGun, Disperser, Pulser, Pipe, Axe, Shells, Bolts, CartDaze, CartSlow, CartClean, CartBlind, Cell,
+        // what stands about and is pushed, never picked up
+        Trolley, Crate
     }
 
     [Serializable]

@@ -126,7 +126,7 @@ namespace Outbreak.Simulation
 
         void Slam(Actor a, Vec3 at)
         {
-            float z = a.Size; Vec3 mid = (a.pose.left + a.pose.right) * 0.5f; if (Vec3.Distance(at, mid) > 1.2f * z) at = mid; a.act = Act.Slam; a.actLength = 0.55f; Say(EventKind.Slam, a.index, -1, at, balance.slamOuter * z); MakeNoise(at, 32, a.index);
+            float z = a.Size; Vec3 mid = (a.pose.left + a.pose.right) * 0.5f; if (Vec3.Distance(at, mid) > 1.2f * z) at = mid; a.act = Act.Slam; a.actLength = 0.55f; Say(EventKind.Slam, a.index, -1, at, balance.slamOuter * z); MakeNoise(at, 32, a.index); Jolt(at, 4.5f * z, 1);
             foreach (Actor v in state.actors)
             {
                 if (!v.Up || !v.Survivor) continue; float d = Math.Min(ToBody(at, v.pose), ToBody(at + Vec3.Up * 0.8f, v.pose)); if (d > balance.slamOuter * z || Blocked(a.pose.head, v.pose.Chest)) continue; Vec3 away = (v.pose.head - at).Flat.Normalized;

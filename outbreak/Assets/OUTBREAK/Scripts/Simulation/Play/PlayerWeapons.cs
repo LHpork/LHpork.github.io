@@ -40,7 +40,7 @@ namespace Outbreak.Simulation
         /// <summary>One frame with something in the hand that can strike or fire. true: the trigger belongs to it.</summary>
         bool Fights(int h, Actor a, Item it, in RigInput rig, bool trigger, float dt)
         {
-            Weapon w = Weapon.Of(it.kind); Arm m = armed[h]; Grasp g = grasps[h]; if (w == null) { m.known = false; return false; } if (m.kind != it.kind) { m.kind = it.kind; m.known = false; m.kick = 0; }
+            Weapon w = Weapon.Of(it.kind); Arm m = armed[h]; Grasp g = grasps[h]; if (m.kind != it.kind) { m.kind = it.kind; m.known = false; m.kick = 0; } if (w == null) { Quat to = arms.ToWorld((h == 0 ? rig.body.leftRot : rig.body.rightRot).Safe()); m.follows = m.known ? Quat.Slerp(m.follows, to, Mathx.Damp(0.002f + 0.03f * Heft.Of(it.kind).Lag, dt)) : to; m.known = true; return false; }
             Quat now = pose.HandRot(h); if (last.body.head == default) now = Quat.Identity; now = arms.ToWorld((h == 0 ? rig.body.leftRot : rig.body.rightRot).Safe()); m.quiet -= dt; m.fireIn -= dt; m.kick = Math.Max(0, m.kick - dt * 5); if (!m.known) m.follows = now; else m.follows = Quat.Slerp(m.follows, now, Mathx.Damp(0.004f + 0.011f * w.weight, dt));
             ThingShow.InHand(it.kind, h, out Vec3 at, out Quat turn); Vec3 hand = HandAt(h), tip = hand + m.follows * (at + turn * ThingShow.Tip(it.kind)), seen = Quat.FromYaw(-arms.yaw) * (tip - arms.head); if (m.known && dt > 0) m.speed = Vec3.Lerp(m.speed, (seen - m.was) / dt, 0.55f); else m.speed = Vec3.Zero; Vec3 before = m.known ? m.tip : tip; m.was = seen; m.tip = tip; bool steady = m.known; m.known = true;
             if (steady && !guided[h]) Sweeps(h, a, it, w, hand, before, tip, Quat.FromYaw(arms.yaw) * m.speed);

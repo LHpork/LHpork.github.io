@@ -48,6 +48,28 @@ The browser version keeps all its files on the device (`play/sw.js`) once they h
 - **`Solo/Boss.cs`**: three lives each, each with something in the room that hurts more than a weapon does. They can be outlasted as well. **`Solo/Encounters.cs`**: a creature behind glass, two at once from both ends.
 - **`Play/PlayerWeapons.cs`** is a weapon in a hand of a headset, `DeskPlayer` moves the same hands with keys.
 
+## Heads, memories and the building
+
+Nobody in here asks a service or a language model anything. All of it is rules and lists that run on the device, and the same life always leaves the same memories.
+
+- **`Mind/`**: a `Mind` has working memory (seven things, for seconds), episodes (what happened, who, where, how it felt), facts made of what repeats itself, bonds to others, and a temper. What is unimportant fades, what mattered stays. Nothing gets in except through `Live` (it was there and could see or hear it) and `Told` (somebody said so, and is trusted that far). `Chronicle` holds the souls and what became of each place; it lies in `descent.sav`, version 3, and older files are taken over.
+- **`AI/Senses.cs`** is the one way of seeing and hearing for creatures and people alike.
+- **`AI/HunterMind.cs`**: what a creature makes of what it has learned about you, how it stands to the world just now, and how it holds on to a grudge or an injury. **`Solo/Companion.cs`, `People.cs`, `Remarks.cs`, `Refuge.cs`**: people who do what they are like, choose their words by what they remember, and live in the Refuge between missions.
+- **`Solo/Place.cs`**: doors, glass, growth, power and remains are found as they were left.
+- **`Show/Gaze.cs`** decides where eyes go: to whoever speaks, to a noise, to what frightens, and away again.
+- **`Match/MatchBodies.cs`**: how heavy each thing is and what follows from it. Trolleys and heavy cases are pushed and dragged, never lifted. The host moves them; what is seen and heard of it is made on each device.
+- **`Show/Traces.cs`, `Unrest.cs`, `Particles.cs`** are only for the eye and ear. They have fixed sizes and never change the match.
+
+To look into a head, open the browser version with `?inspect` and play alone, on the flat page: the nearest creatures and people show what they know, what they last noticed, what they remember and feel, what they want, and why they chose or dropped it. With others it shows nothing, as it would give them away. The same in a terminal, and a load test that is the same every time:
+
+```bash
+cd outbreak/Tools/Sim/Cli && dotnet run -c Release -- mind 3 240 60
+```
+
+```bash
+cd outbreak/Tools/Sim/Cli && dotnet run -c Release -- stress 60
+```
+
 ## Changing the balance
 
 All numbers are in `Assets/OUTBREAK/Resources/Config/Balance.asset` and can be edited in Unity's inspector. To see the effect, let bots play:

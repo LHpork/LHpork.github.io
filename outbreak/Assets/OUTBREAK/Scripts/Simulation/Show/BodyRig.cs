@@ -13,7 +13,8 @@ namespace Outbreak.Simulation
         public float fear, talk, hurt, stun;
         /// <summary>What no longer works on it; whether it is dying, and for how many seconds; the way it was pushed just now, and how hard (0..1).</summary>
         public Maim maim; public bool dies; public float dead; public Vec3 push; public float flinch, fury; public byte variant;
-        public bool holdsLeft, holdsRight; public Vec3 lookAt; public bool looks;
+        public bool holdsLeft, holdsRight; public Vec3 lookAt; public bool looks; /// <summary>The head may follow the eyes a little: nobody else is steering it.</summary>
+        public bool turns;
     }
 
     /// <summary>What the visor of a subject shows.</summary>
@@ -27,7 +28,8 @@ namespace Outbreak.Simulation
         /// <summary>For the shader: how brightly the glowing parts burn, 0..1.</summary>
         public float pulse; public Face face; public float bodyYaw;
         /// <summary>Finds the floor under a point: from, how far down, gives the height, or NaN.</summary>
-        public Func<Vec3, float, float> floor;
+        public Func<Vec3, float, float> floor; /// <summary>How far something thick gets from one point to another.</summary>
+        public Func<Vec3, Vec3, float, Vec3> reach; float gazeYaw, gazePitch;
 
         readonly Dictionary<string, int> id = new Dictionary<string, int>(); readonly Creature kind; readonly Style style; readonly Vec3 eye;
         int head, neck, chest, spine, pelvis, jaw, sac, sacL, sacR; readonly int[] arm = new int[2], fore = new int[2], hand = new int[2], thigh = new int[2], shin = new int[2], foot = new int[2], ear = new int[2]; readonly int[,] finger = new int[2, 8];
@@ -68,7 +70,7 @@ namespace Outbreak.Simulation
         public void Update(in Pose given, in BodyLook look, float dt)
         {
             if (size == 1 && was == 1) { Move(given, look, dt); return; } if (size != was) { started = false; was = size; for (int i = 0; i < scale.Length; i++) scale[i] = Vec3.One * size; } float k = 1 / size; for (int i = 0; i < place.Length; i++) { place[i] *= k; scale[i] *= k; }
-            Pose p = given; p.head *= k; p.left *= k; p.right *= k; p.velocity *= k; BodyLook l = look; l.lookAt *= k; Func<Vec3, float, float> real = floor; if (real != null) floor = (at, down) => real(at * size, down * size) / size; Move(p, l, dt); floor = real; for (int i = 0; i < place.Length; i++) { place[i] *= size; scale[i] *= size; }
+            Pose p = given; p.head *= k; p.left *= k; p.right *= k; p.velocity *= k; BodyLook l = look; l.lookAt *= k; Func<Vec3, float, float> real = floor; Func<Vec3, Vec3, float, Vec3> way = reach; if (real != null) floor = (at, down) => real(at * size, down * size) / size; if (way != null) reach = (a, b, r) => way(a * size, b * size, r * size) / size; Move(p, l, dt); floor = real; reach = way; for (int i = 0; i < place.Length; i++) { place[i] *= size; scale[i] *= size; }
         }
 
         void Move(in Pose given, in BodyLook look, float dt)
@@ -86,6 +88,8 @@ namespace Outbreak.Simulation
 
             Vec3 Jitter(int k) => tremor <= 0 ? Vec3.Zero : new Vec3((float)Math.Sin(time * 47 + k * 2.1f), (float)Math.Sin(time * 53 + k * 3.7f), (float)Math.Sin(time * 41 + k * 1.3f)) * (tremor * 0.012f);
             Quat body = Reeling(look) * Quat.FromYaw(bodyYaw) * Quat.AxisAngle(Vec3.Right, lean) * Quat.AxisAngle(Vec3.Forward, look.act == Act.Stunned ? (float)Math.Sin(time * 5) * 0.12f : 0); Quat skull = pose.headRot; if (look.act == Act.Stunned && !look.dies) skull = skull * Quat.Euler(0.35f + 0.1f * (float)Math.Sin(time * 4.4f), 0, (float)Math.Sin(time * 5.3f) * 0.3f);
+            // the eyes lead and the head comes after, as far as a neck turns without the shoulders
+            float gy = 0, gp = 0; if (look.turns && look.looks && !down && look.stun <= 0) { Vec3 g = pose.headRot.Inverse * (look.lookAt - pose.head); if (g.z > -0.2f * g.Length) { gy = Mathx.Clamp((float)Math.Atan2(g.x, Math.Max(0.05f, g.z)), -0.62f, 0.62f); gp = Mathx.Clamp(-(float)Math.Atan2(g.y, Math.Max(0.1f, g.Flat.Length)), -0.35f, 0.45f); } } float swift = kind == Creature.Stalker ? 0.02f : kind == Creature.None ? 0.06f : 0.16f; gazeYaw += (gy - gazeYaw) * Mathx.Damp(swift, dt); gazePitch += (gp - gazePitch) * Mathx.Damp(swift, dt); if (Math.Abs(gazeYaw) + Math.Abs(gazePitch) > 0.004f) skull = skull * Quat.FromYaw(gazeYaw) * Quat.AxisAngle(Vec3.Right, gazePitch);
             patience += ((kind == Creature.Stalker && look.act == Act.None && !down && look.life == Life.Active && look.stun <= 0 && pose.velocity.SqrLength < 0.03f ? 1 : 0) - patience) * Mathx.Damp(patience < 0.5f ? 1.4f : 0.3f, dt); if (patience > 0.02f) skull = skull * Quat.AxisAngle(Vec3.Forward, patience * 0.42f * (float)Math.Sin(time * 0.31f) * Mathx.Clamp01(Math.Abs((float)Math.Sin(time * 0.13f)) * 1.6f));       // it stands and looks, and only the head goes over to one side
             Set(head, pose.head + skull * (Rest(head) - eye) + Jitter(0), skull); int below = head;
             if (neck >= 0) { Hang(neck, below, Quat.Slerp(skull, body, 0.55f)); below = neck; }

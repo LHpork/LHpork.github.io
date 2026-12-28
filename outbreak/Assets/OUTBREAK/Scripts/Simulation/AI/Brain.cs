@@ -15,6 +15,8 @@ namespace Outbreak.Simulation
             m = match; me = a; rng = new Rng((uint)(a.index * 7919 + 17) ^ match.state.seed ^ (uint)(match.time * 60)); body = new BotBody(match, a); body.Place(a.pose.head, a.pose.headRot.Yaw); skill = match.rules.botSkill; body.legs.device = DoorCost; body.legs.extra = Extra;
         }
         public abstract string Mood { get; }
+        /// <summary>What goes on in there, line by line: see Inspector.</summary>
+        public virtual void Tell(List<string> l) { }
         public virtual void Placed(Vec3 at, float yaw) { body.Place(at, yaw); wayGoal = -1; }
         public virtual void Knocked(Vec3 push) { body.Pause(0.4f); }
         /// <summary>Hit, but still on its feet.</summary>

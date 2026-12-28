@@ -33,6 +33,23 @@ static class Alone
     {
         int arena = int.Parse(a[1]); Difficulty d = Enum.Parse<Difficulty>(a[2], true); int n = int.Parse(a[3]); for (int i = 0; i < n; i++) { var plan = new SoloPlan { mode = GameMode.LastStand, arena = arena, level = Arena.All[arena].level, difficulty = d, seed = (uint)(i + 1) }; var (m, log) = One(plan, a.Contains("brave"), a.Contains("brave") ? 900 : 1800, a.Contains("trace") ? Trace : null, 30, 400); var x = (LastStand)m.solo; if (i == 0 && a.Contains("log")) foreach (string l in log) Console.WriteLine(l); Console.WriteLine($"{Arena.All[arena].name} wave {x.Wave}, drove off {x.Beaten}, unhurt {x.Unhurt:0} s, place {x.Place}: {log[^1].Split(", creature")[0]}"); }
     }
+    /// <summary>outbreak-cli mind mission seconds [every]: plays a mission and shows what is in every head from time to time.</summary>
+    public static void Minds(string[] a)
+    {
+        int mission = int.Parse(a[1]); float until = float.Parse(a[2]), every = a.Length > 3 ? float.Parse(a[3]) : until / 3, next = every; var plan = new SoloPlan { mission = mission, level = MissionInfo.Of(mission).level, difficulty = Difficulty.Normal, seed = 1 };
+        One(plan, true, until, m => { if (m.time < next) return; next += every; Console.WriteLine($"==== {m.time:0} s"); foreach (Actor h in Inspector.Heads(m)) { if (h.life == Life.Out || h.life == Life.Escaped) continue; foreach (string l in Inspector.Of(m, h)) Console.WriteLine("  " + l); Console.WriteLine(); } });
+    }
+    /// <summary>outbreak-cli stress seconds: everything at once, the same way every time, and what a step of it costs.</summary>
+    public static void Stress(string[] a)
+    {
+        float seconds = a.Length > 1 ? float.Parse(a[1]) : 60; foreach (string level in new[] { "ward", "site09", "under" })
+        {
+            Match m; if (level == "site09") { m = new Match(new MatchRules { level = level }, null, 9); for (int i = 0; i < 8; i++) m.Join(i, "P" + i, true); m.Begin(new[] { 6, 7 }); } else { var plan = new SoloPlan { mission = level == "ward" ? 0 : 3, level = level, seed = 9 }; MatchRules rules = MatchRules.For(plan.mode); rules.level = level; rules.botSkill = 1; m = new Match(rules, null, 9); plan.Attach(m); m.Join(0, "YOU", true); m.Begin(new int[0]); } var r = new Rng(77); var w = new System.Diagnostics.Stopwatch(); var steps = new List<double>(); var nodes = m.place.nav.nodes; for (float t = 0; t < 12; t += 1 / 30f) { m.Step(1 / 30f); m.events.Clear(); }
+            for (int i = 0; i < 60; i++) { NavNode n = nodes[r.Range(0, nodes.Length)]; m.Spawn(i % 9 == 0 ? ItemKind.Crate : i % 4 == 0 ? ItemKind.Trolley : i % 2 == 0 ? ItemKind.Can : ItemKind.Pipe, n.position + Vec3.Up * 0.4f, 0); } int made = 0; foreach (Item it in m.state.items) if (it.where == ItemWhere.World) made++; long before = GC.GetTotalAllocatedBytes();
+            for (float t = 0; t < seconds; t += 1 / 60f) { if ((int)(t * 60) % 45 == 0) foreach (Item it in m.state.items) if (it.where == ItemWhere.World && r.Range(0f, 1f) < 0.6f) { it.asleep = false; it.velocity = new Vec3(r.Range(-5f, 5f), r.Range(1f, 4f), r.Range(-5f, 5f)); } w.Restart(); m.Step(1 / 60f); w.Stop(); steps.Add(w.Elapsed.TotalMilliseconds); m.events.Clear(); }
+            int lost = 0; foreach (Item it in m.state.items) if (it.where == ItemWhere.World && (!it.position.IsFinite || it.position.y < -30)) lost++; steps.Sort(); Console.WriteLine($"{level,-8} {made} things about, {steps.Count} steps: middle {steps[steps.Count / 2]:0.000} ms, 99 of 100 {steps[steps.Count * 99 / 100]:0.000} ms, worst {steps[^1]:0.00} ms, {(GC.GetTotalAllocatedBytes() - before) / (double)steps.Count / 1024:0.0} KB a step, {lost} lost");
+        }
+    }
     /// <summary>Which spots and machines somebody on foot gets to from a spot, all doors open, and which not.</summary>
     public static void Reach(string level, string from, float height)
     {

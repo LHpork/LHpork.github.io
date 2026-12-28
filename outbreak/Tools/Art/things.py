@@ -94,6 +94,21 @@ def hangroot(m):
     r = np.random.default_rng(8); c = M('growth', 0x8A5450)
     for i in range(6): a = i * 1.05; l = r.uniform(.45, 1.0); m.tube(smooth([(math.sin(a) * .05, .01, math.cos(a) * .05)] + [(math.sin(a + k * .5) * r.uniform(.02, .07), -l * (k + 1) / 4, math.cos(a + k * .5) * r.uniform(.02, .07)) for k in range(4)], 4), .012 * (1.25 - .5 * l), c, 6)
     blob(m, [((0, -.01, 0), .07), ((.05, -.02, .02), .05), ((-.04, -.02, -.03), .05), ((.01, -.46, .02), .026), ((-.03, -.70, .01), .02)], 12, 'growth', .022, 0xA8605E)
+# ---- what stands about and is pushed: the middle is 30 cm above the floor
+@thing
+def Trolley(m):
+    for y in (-.16, .20): m.box((0, y, 0), (.44, .018, .64), P['steel'], .005); [m.box((s * .215, y + .022, 0), (.012, .034, .64), P['steel'], .004) for s in (1, -1)]; [m.box((0, y + .022, s * .315), (.42, .034, .012), P['steel'], .004) for s in (1, -1)]
+    for x in (-.20, .20):
+        for z in (-.29, .29): m.cyl((x, -.20, z), .011, .44, P['iron'], 8); m.box((x, -.225, z), (.026, .04, .04), P['iron'], .004); m.cyl((x - .011, -.265, z + .012), .035, .022, P['rubber'], 12, (1, 0, 0), .004); m.cyl((x - .013, -.265, z + .012), .014, .026, P['steel'], 8, (1, 0, 0))
+        m.tube(smooth([(x, .22, -.29), (x, .36, -.33), (x * .92, .42, -.36)], 4), .011, P['iron'], 7)
+    m.cyl((-.19, .42, -.36), .015, .38, P['rubber'], 10, (1, 0, 0)); m.box((.06, -.10, .08), (.22, .10, .26), P['blue'], .008); m.box((-.12, -.115, -.12), (.14, .07, .18), P['white'], .006); m.box((-.05, .225, .12), (.20, .03, .26), P['charcoal'], .008); m.cyl((.12, .21, -.10), .035, .10, P['white'], 12); m.cyl((.12, .31, -.10), .02, .025, P['red'], 10); m.decal((.06, -.095, .2105), .16, .06, 'hazard', (0, 0, 1))
+@thing
+def Crate(m):
+    m.box((0, 0, 0), (.56, .56, .74), P['grey'], .012)
+    for x in (-.27, .27):
+        for y in (-.27, .27): m.box((x, y, 0), (.05, .05, .76), P['iron'], .008)
+    for z in (-.36, .36): [m.box((0, y, z), (.56, .05, .05), P['iron'], .008) for y in (-.27, .27)]; [m.box((x, 0, z), (.05, .56, .05), P['iron'], .008) for x in (-.27, .27)]; s = 1 if z > 0 else -1; m.tube(smooth([(-.09, .06, z), (-.09, .06, z + s * .05), (.09, .06, z + s * .05), (.09, .06, z)], 3), .011, P['steel'], 7); m.decal((0, -.12, z + s * .0115), .40, .08, 'hazard', (0, 0, s))
+    m.box((0, .286, 0), (.42, .012, .60), P['yellow'], .004); m.box((0, .295, 0), (.10, .012, .20), P['black'], .003)
 # ---- things to carry
 def grip(m, c, h, r=.018, mat='rubber'): m.cyl((c[0], c[1] - h / 2, c[2]), r, h, P[mat], 10)
 @thing

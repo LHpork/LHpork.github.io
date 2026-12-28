@@ -7,7 +7,7 @@ namespace Outbreak.Simulation
     /// Somebody who comes along. Keeps a few steps behind, gets out of the way, ducks when it gets dangerous, looks at what makes a noise, and can be
     /// asked to work something. Never has to be fetched: whoever falls too far behind catches up while nobody looks.
     /// </summary>
-    public sealed class Companion : Brain
+    public sealed partial class Companion : Brain
     {
         public enum Aim : byte { Follow, Stay, Go, Hold, Hide }
         public Aim Now { get; private set; } = Aim.Stay; public Actor Body => me; readonly Solo solo; Aim before; Vec3 to, facing; float speed, aimFor, lookIn, stuck, aside, clearFor, turn; int goal = -1, device = -1; Action then; Vec3? look, pointed; float pointFor; bool said;

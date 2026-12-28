@@ -19,11 +19,12 @@ namespace Outbreak.Simulation
                 fallen = 0; writhe = 0; if ((look.maim & Maim.HurtHead) != 0) p.headRot = p.headRot * Quat.AxisAngle(Vec3.Forward, 0.30f + 0.05f * (float)Math.Sin(time * 2.1f)) * Quat.AxisAngle(Vec3.Right, 0.12f);
                 if ((look.maim & Maim.HurtLegs) != 0 && kind != Creature.Origin) p.head += Vec3.Up * (-0.05f * Math.Abs((float)Math.Sin(time * 5)) * Mathx.Clamp01(p.velocity.Flat.Length));
                 Quat f = Quat.FromYaw(p.headRot.Yaw); if (look.flinch > 0) { p.head += look.push * (0.13f * look.flinch); p.headRot = Quat.AxisAngle(Vec3.Cross(Vec3.Up, look.push.SqrLength > 0.01f ? look.push.Normalized : Vec3.Forward).Normalized, 0.55f * look.flinch) * p.headRot; }
+                if (look.act == Act.Stunned && look.actLength > 1.1f && kind != Creature.Origin && look.life == Life.Active) { float k = Ease(look.actTime, 0.05f, 0.4f) * (1 - Ease(look.actTime, look.actLength - 0.6f, look.actLength)); p.head += Vec3.Down * (0.17f * k) + look.push * (0.06f * k); }      // it goes down on a knee, and has to get up again
                 // an arm that hurts is held close, one that is gone hangs as a stump
                 for (int s = 0; s < 2; s++) { bool hurt = (look.maim & (s == 0 ? Maim.HurtLeft : Maim.HurtRight)) != 0, lost = (look.maim & (s == 0 ? Maim.LostLeft : Maim.LostRight)) != 0; if (!hurt && !lost && look.act != Act.Stunned) continue; float g = s == 0 ? -1 : 1; Vec3 near = p.head + f * new Vec3(g * 0.20f, -0.40f, 0.20f); float k = lost ? 0.9f : look.act == Act.Stunned ? 0.45f : look.act == Act.None ? 0.35f : 0; Vec3 to = Vec3.Lerp(p.Hand(s), near + (look.act == Act.Stunned ? new Vec3(0, 0.12f * (float)Math.Sin(time * 7 + s * 2), 0) : Vec3.Zero), k); if (s == 0) p.left = to; else p.right = to; }
                 return p;
             }
-            float t = look.dead, big = kind == Creature.Brute || kind == Creature.Warden ? 1.6f : 1; Quat yaw = Quat.FromYaw(given.headRot.Yaw); Vec3 fw = yaw * Vec3.Forward; float ground = floor != null ? floor(given.head + Vec3.Up * 0.05f, 9) : given.head.y - Hitbox.Height(kind); if (float.IsNaN(ground)) ground = given.head.y - Hitbox.Height(kind); float low = ground + 0.17f * big, high = Math.Max(low, Math.Min(given.head.y, ground + Hitbox.Height(kind) * 1.05f)), drop = given.head.y - high; p.velocity = Vec3.Zero; p.flags = 0;
+            float t = look.dead, big = kind == Creature.Brute || kind == Creature.Warden ? 1.6f : 1; Quat yaw = Quat.FromYaw(given.headRot.Yaw); Vec3 fw = yaw * Vec3.Forward; if (look.push.SqrLength > 0.1f) fw = (fw * 0.35f + look.push).Flat.Normalized; float ground = floor != null ? floor(given.head + Vec3.Up * 0.05f, 9) : given.head.y - Hitbox.Height(kind); if (float.IsNaN(ground)) ground = given.head.y - Hitbox.Height(kind); float low = ground + 0.17f * big, high = Math.Max(low, Math.Min(given.head.y, ground + Hitbox.Height(kind) * 1.05f)), drop = given.head.y - high; p.velocity = Vec3.Zero; p.flags = 0;
             Vec3 Hand(float x, float y, float z) => p.head + yaw * new Vec3(x, y, z); float w(float hz, float o) => (float)Math.Sin(t * hz + o); switch (kind)
             {
                 case Creature.Stalker:
@@ -46,7 +47,12 @@ namespace Outbreak.Simulation
                 }
                 default: { fallen = Ease(t, 0, 0.8f); p.head = given.head.WithY(drop * (1 - Ease(t, 0, 0.3f)) + Mathx.Lerp(high, low, fallen)) + fw * (0.2f * fallen); p.headRot = yaw * Quat.Euler(0.3f, 0, 0.9f * fallen); p.left = Hand(-0.4f, -0.05f, 0.25f); p.right = Hand(0.35f, -0.05f, 0.35f); break; }
             }
-            p.left.y = Math.Max(p.left.y, ground + 0.05f * big); p.right.y = Math.Max(p.right.y, ground + 0.05f * big); p.leftRot = yaw * Quat.Euler(0.5f, 0.3f, 0.4f); p.rightRot = yaw * Quat.Euler(0.5f, -0.3f, -0.4f); if (fallen > 0.97f && !done) { done = true; thud = t < 6; } if (fallen < 0.5f) done = false; return p;
+            if (reach != null)
+            {   // it falls where there is room to fall, and every hand comes to rest on what is under it
+                p.head = reach(given.head, p.head, 0.15f * big); for (int s = 0; s < 2; s++) { Vec3 q = reach(p.head, p.Hand(s), 0.05f); if (floor != null && fallen > 0.6f) { float under = floor(q + Vec3.Up * 0.1f, 1.2f); if (!float.IsNaN(under)) q.y = Mathx.Lerp(q.y, under + 0.05f * big, (fallen - 0.6f) * 2.5f); } if (s == 0) p.left = q; else p.right = q; }
+            }
+            else { p.left.y = Math.Max(p.left.y, ground + 0.05f * big); p.right.y = Math.Max(p.right.y, ground + 0.05f * big); }
+            p.leftRot = yaw * Quat.Euler(0.5f, 0.3f, 0.4f); p.rightRot = yaw * Quat.Euler(0.5f, -0.3f, -0.4f); if (fallen > 0.97f && !done) { done = true; thud = t < 6; } if (fallen < 0.5f) done = false; return p;
         }
         bool done;
 

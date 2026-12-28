@@ -117,7 +117,7 @@ namespace Outbreak.Simulation
     public sealed class DeviceNow
     {
         public int index; public float value; public DeviceFlags flags; public byte health = 3; public ItemKind holds;
-        [NonSerialized] public float held, timer, lockTime, goal = -1, rate = 2.5f; [NonSerialized] public int holder = -1, item = -1;
+        [NonSerialized] public float held, timer, lockTime, goal = -1, rate = 2.5f, swing; [NonSerialized] public int holder = -1, item = -1;
         public bool Has(DeviceFlags f) => (flags & f) != 0;
         public void Set(DeviceFlags f, bool on) { if (on) flags |= f; else flags &= ~f; }
         public void Io(Wire w) { w.Unit(ref value); byte f = (byte)flags; w.Byte(ref f); flags = (DeviceFlags)f; byte h = (byte)holds; w.Byte(ref h); holds = (ItemKind)h; w.Byte(ref health); }

@@ -55,6 +55,7 @@ half3 Lit(Place o, float3 pos, float3 V, float3 N, float3 Ng, half3 base, half r
 #else
     half open = clamp(Lum(lm) / (Lum(Reflection(o, pos, N, 3)) * .8 + .004), .15, 1.3);
 #endif
+    UNITY_BRANCH if (rough < .22) { half w = 1 - smoothstep(.06, .22, rough); far = lerp(far, far + lm * half3(.92, 1, 1.05) * (.07 + .40 * smoothstep(-.02, .10, R.y - .22 + N.x * .6)), w); open = lerp(open, 3, w); }      // standing water shows the room, however dark its floor is
     half3 c = base * (1 - metal) * lm + far * F * open * (1 - .35 * rough);
     for (int i = 0; i < _ObLamps; i++)
     {
@@ -91,8 +92,8 @@ float3 Trace(float3 pos, float3 Ng, inout float3 N, inout half3 base, inout half
         float4 a = _ObSpotAt[i], w = _ObSpotIs[i]; float3 v = pos - a.xyz; float d = length(v) / a.w; UNITY_BRANCH if (d > 1) continue; float n = Soft(pos * 3.1 + w.w) * .6 + Soft(pos * 8.3) * .3;
         UNITY_BRANCH if (w.x < 1.5)
         {
-            if (Ng.y < .6 || abs(v.y) > .25) continue; float k = 1 - smoothstep(.80, 1, d + n * .30 + (1 - w.y) * .8); base *= .45 + .55 * smoothstep(.6, 1, d + n * .3 + (1 - w.y) * .6); rough = lerp(rough, .05, k);
-            float q = length(v.xz), f = q - w.z * .55, r = sin(f * 70) * exp(-w.z * 1.8 - abs(f) * 16) * .35 * k; N = normalize(lerp(N, Ng, k * .92) + float3(v.x, 0, v.z) / max(q, .01) * r);
+            if (Ng.y < .6 || abs(v.y) > .25) continue; float k = 1 - smoothstep(.80, 1, d + n * .30 + (1 - w.y) * .8); base *= .58 + .42 * smoothstep(.6, 1, d + n * .3 + (1 - w.y) * .6); rough = lerp(rough, .05, k);
+            float q = length(v.xz), f = q - w.z * .55, r = sin(f * 70) * exp(-w.z * 1.8 - abs(f) * 16) * .35 * k; N = normalize(lerp(N, Ng, k * .92) + float3(Soft(pos * 5 + _ObTime * .25), 0, Soft(pos * 5 + 40 - _ObTime * .22)) * .035 * k + float3(v.x, 0, v.z) / max(q, .01) * r);
         }
         else
         {

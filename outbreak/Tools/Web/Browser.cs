@@ -62,6 +62,12 @@ namespace Outbreak.Web
         [JSExport] internal static void Play(string what) { if (what == "training") game.Train(); else game.Solo((GameMode)Enum.Parse(typeof(GameMode), what, true)); }
         /// <summary>What a test does without hands: the same calls the terminals make.</summary>
         [JSExport] internal static void Test(string what) { string[] w = what.Split(' '); switch (w[0]) { case "share": game.Share(w.Length > 1 && w[1] == "public"); break; case "join": game.Join(w[1]); break; case "quick": game.QuickPlay(null); break; case "ready": game.ToggleReady(); break; case "leave": game.Leave(); break; case "mission": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2]), false, w.Length < 4); break; case "arena": game.Go(int.Parse(w[1]), (Difficulty)int.Parse(w[2])); break; case "up": game.Ascend(); break; case "refuge": foreach (ushort id in new ushort[] { 1, 2, 3, 4 }) game.alone.book.Person(id).fate = Fate.Refuge; game.Visit(); break; case "expedition": var c0 = new Contract { route = (Route)int.Parse(w[1]), depth = 1, seed = 1 }; while (w.Length > 2 && c0.Where.level != w[2]) c0.seed++; game.Go(c0); break; case "friend": game.online.AddFriend(w[1], t => game.Tell(t)); break; case "accept": foreach (Friend f in new List<Friend>(game.online.Friends)) if (f.asks) game.online.Accept(f); break; case "invite": game.Share(false, c => { if (c != null) game.online.Invite(game.online.Friends[0], c); }); break; default: Stage_(w); break; } }
+        /// <summary>What goes on in everybody's head, for the page opened with ?inspect. Only for somebody who plays alone: with others it would give them away.</summary>
+        [JSExport] internal static string Inspect()
+        {
+            Match m = game.Alone ? game.Hosted : null; if (m == null) return ""; Vec3 eye = m.state.actors[game.Seat].pose.head; var near = new List<Actor>(Inspector.Heads(m)); near.RemoveAll(a => a.index == game.Seat || a.life == Life.Out || a.life == Life.Escaped); near.Sort((a, b) => Vec3.Distance(a.pose.head, eye).CompareTo(Vec3.Distance(b.pose.head, eye))); var s = new StringBuilder();
+            for (int i = 0; i < near.Count && i < 3; i++) { foreach (string l in Inspector.Of(m, near[i])) s.Append(l).Append('\n'); s.Append('\n'); } return s.ToString();
+        }
         /// <summary>For pictures, and only for somebody who plays alone: a creature that stands still, and what is done to it.</summary>
         static void Stage_(string[] w)
         {

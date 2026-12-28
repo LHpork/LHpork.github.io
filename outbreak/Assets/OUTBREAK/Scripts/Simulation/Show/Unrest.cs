@@ -21,7 +21,7 @@ namespace Outbreak.Simulation
 
         public void Enter(MatchWorld w)
         {
-            place = w; hangings.Clear(); Array.Clear(tremors, 0, tremors.Length); int n = w.level.devices.Count; door = new float[n]; still = new float[n]; spit = new float[n]; known = false; var r = new Rng((uint)(w.level.id.Length * 131 + w.level.rooms.Count * 7 + w.level.solids.Count)); foreach (Room room in w.level.rooms)
+            place = w; hangings.Clear(); Array.Clear(tremors, 0, tremors.Length); int n = w.level.devices.Count; door = new float[n]; still = new float[n]; spit = new float[n]; known = false; Array.Clear(rolled, 0, rolled.Length); Array.Clear(run, 0, run.Length); var r = new Rng((uint)(w.level.id.Length * 131 + w.level.rooms.Count * 7 + w.level.solids.Count)); foreach (Room room in w.level.rooms)
             {
                 string mesh = Kind(room.style, r); if (mesh == null) continue; Vec3 size = room.box.Size; int want = Math.Min(4, 1 + (int)(size.x * size.z / 40)); for (int i = 0; i < want * 5 && want > 0 && hangings.Count < Most; i++)
                 {
@@ -63,7 +63,7 @@ namespace Outbreak.Simulation
 
         public void Update(MatchState s, in Pose me, int seat, float dt)
         {
-            if (place == null || dt <= 0) return; time += dt; rattleIn -= dt; for (int i = 0; i < tremors.Length; i++) tremors[i].age += dt; if (s != null) { Bodies(s, me, dt); Doors(s, me.head, dt); } Swing(s, me, seat, dt); known = true;
+            if (place == null || dt <= 0) return; time += dt; rattleIn -= dt; for (int i = 0; i < tremors.Length; i++) tremors[i].age += dt; if (s != null) { Bodies(s, me, dt); Doors(s, me.head, dt); Carts(s, me.head, dt); } Swing(s, me, seat, dt); known = true;
         }
         void Bodies(MatchState s, in Pose me, float dt)
         {
@@ -73,6 +73,16 @@ namespace Outbreak.Simulation
                 if (v > (heavy ? 1 : 3.4f) && place.world.Raycast(a.pose.head, a.pose.head + Vec3.Down * 2.2f, out Hit g, ColliderFlags.Minor) && g.normal.y > 0.6f) air.Trod(g.position, a.pose.velocity.Flat.Normalized * -0.35f, g.solid.surface, heavy ? 1 : 0.45f);
             }
         }
+        /// <summary>Wheels rattle and a heavy case scrapes, as fast as they go.</summary>
+        void Carts(MatchState s, Vec3 eye, float dt)
+        {
+            foreach (Item it in s.items)
+            {
+                if (!Heft.Rolls(it.kind) || it.where != ItemWhere.World) continue; Vec3 was = rolled[it.index]; rolled[it.index] = it.position; float go = Vec3.FlatDistance(was, it.position); if (was == Vec3.Zero || go > 1 || Vec3.Distance(it.position, eye) > 18) continue; run[it.index] += go; bool wheels = it.kind == ItemKind.Trolley; if (run[it.index] < (wheels ? 0.34f : 0.26f)) continue; run[it.index] = 0;
+                float v = Mathx.Clamp01(go / dt / 3); heard(wheels ? "hand_grating" : "scratch", it.position, 0.16f + 0.4f * v, 16, wheels ? rng.Range(0.55f, 0.75f) + 0.3f * v : rng.Range(0.45f, 0.6f)); if (!wheels) air.Puff(it.position + Vec3.Down * 0.27f, new Vec3(rng.Range(-0.3f, 0.3f), 0.1f, rng.Range(-0.3f, 0.3f)), 0.08f, 0.8f, new Vec3(0.34f, 0.33f, 0.31f), 0.25f);
+            }
+        }
+        readonly Vec3[] rolled = new Vec3[MatchState.MaxItems]; readonly float[] run = new float[MatchState.MaxItems];
         /// <summary>A door that begins to move sheds dust along its edge, and whatever hangs near it feels the draught.</summary>
         void Doors(MatchState s, Vec3 eye, float dt)
         {
