@@ -6,7 +6,7 @@ As of 28 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 319 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 320 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
 | Weapons: each swung, fired and loaded with the hands of a headset and with keys; not through walls; hung at the hip, handed over; every weakness; limbs; death; the large ones through all three lives; matches with weapons for everybody | `CombatTests`, `HandTests`, `KindTests`, `BossTests`, `GoreTests` |
 | Memory: only what was seen, heard or told is known; it fades, turns into facts, survives saving; old careers are taken over; creatures come back and adapt; people choose differently and do not repeat themselves; the building stays as it was left | `MindTests`, `BeastTests`, `PeopleTests`, `PlaceTests` |
 | Weight: trolleys and heavy cases follow a hand, are pushed by bodies, stop at walls and come to rest; light and heavy throws; doors that go on by themselves; long things stay out of walls; bodies fall on this side of a wall; eyes wander | `BodiesTests` |

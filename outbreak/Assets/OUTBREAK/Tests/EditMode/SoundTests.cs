@@ -18,6 +18,12 @@ public class SoundTests
         foreach (SurfaceType s in Enum.GetValues(typeof(SurfaceType))) Assert.IsTrue(b.Has(SoundDirector.Hand(s)), s.ToString()); var score = b.clips.Values.Where(c => c.name.StartsWith("music_") && c.name != "music_menu").ToList(); foreach (var c in score) Assert.That(c.seconds, Is.EqualTo(score[0].seconds).Within(0.001f), "layers of the score must stay together: " + c.name);
     }
 
+    [Test] public void A_Trolley_Rolls_A_Case_Scrapes_And_The_Building_Drips_And_Creaks()
+    {
+        SoundBank b = Bank(); foreach (string s in new[] { "cart", "drag", "drip", "creak" }) Assert.IsTrue(b.Has(s), s); var m = new Match(new MatchRules { events = false }, null, 21); m.Join(0, "ME", false); m.Begin(new int[0]); m.state.phase = MatchPhase.Hunt; var d = new SoundDirector(b, new Settings(), 21); d.Enter(m.place); Actor me = m.state.actors[0]; var heard = new HashSet<string>(); int last = 0;
+        for (float t = 0; t < 300; t += 0.1f) { d.Update(new Ear { head = me.pose.head, turn = Quat.Identity }, m.state, 0, 0.1f); foreach (SoundVoice v in d.voices) if (v.serial > last) { last = v.serial; heard.Add(v.clip.group); } } Assert.That(heard, Has.Member("creak")); Assert.That(heard, Has.Member("drip")); Assert.That(d.Missing, Is.Empty);
+    }
+
     [TestCase(11u, 0)] [TestCase(12u, 3)] [TestCase(13u, 6)] public void A_Whole_Match_Can_Be_Heard(uint seed, int who)
     {
         var m = new Match(new MatchRules(), null, seed); for (int i = 0; i < 8; i++) m.Join(i, "S" + i, true); m.Begin(new[] { 6 }); var d = new SoundDirector(Bank(), new Settings(), seed); d.Enter(m.place); int most = 0, played = 0, captions = 0; float loudest = 0, tension = 0, chase = 0; var heard = new HashSet<string>(); int last = 0; float worst = 0; var level = new double[4]; int ticks = 0;

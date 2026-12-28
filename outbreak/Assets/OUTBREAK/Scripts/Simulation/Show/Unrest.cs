@@ -79,7 +79,7 @@ namespace Outbreak.Simulation
             foreach (Item it in s.items)
             {
                 if (!Heft.Rolls(it.kind) || it.where != ItemWhere.World) continue; Vec3 was = rolled[it.index]; rolled[it.index] = it.position; float go = Vec3.FlatDistance(was, it.position); if (was == Vec3.Zero || go > 1 || Vec3.Distance(it.position, eye) > 18) continue; run[it.index] += go; bool wheels = it.kind == ItemKind.Trolley; if (run[it.index] < (wheels ? 0.34f : 0.26f)) continue; run[it.index] = 0;
-                float v = Mathx.Clamp01(go / dt / 3); heard(wheels ? "hand_grating" : "scratch", it.position, 0.16f + 0.4f * v, 16, wheels ? rng.Range(0.55f, 0.75f) + 0.3f * v : rng.Range(0.45f, 0.6f)); if (!wheels) air.Puff(it.position + Vec3.Down * 0.27f, new Vec3(rng.Range(-0.3f, 0.3f), 0.1f, rng.Range(-0.3f, 0.3f)), 0.08f, 0.8f, new Vec3(0.34f, 0.33f, 0.31f), 0.25f);
+                float v = Mathx.Clamp01(go / dt / 3); heard(wheels ? "cart" : "drag", it.position, 0.2f + 0.5f * v, 16, rng.Range(0.85f, 0.95f) + 0.25f * v); if (!wheels) air.Puff(it.position + Vec3.Down * 0.27f, new Vec3(rng.Range(-0.3f, 0.3f), 0.1f, rng.Range(-0.3f, 0.3f)), 0.08f, 0.8f, new Vec3(0.34f, 0.33f, 0.31f), 0.25f);
             }
         }
         readonly Vec3[] rolled = new Vec3[MatchState.MaxItems]; readonly float[] run = new float[MatchState.MaxItems];

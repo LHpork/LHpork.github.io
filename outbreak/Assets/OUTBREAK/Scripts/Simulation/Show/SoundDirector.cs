@@ -261,6 +261,7 @@ namespace Outbreak.Simulation
             Vec3 best = default; float near = 14; foreach (WaterVolume w in place.world.water) { Vec3 p = new Vec3(Mathx.Clamp(ear.head.x, w.min.x, w.max.x), w.level, Mathx.Clamp(ear.head.z, w.min.z, w.max.z)); float d = Vec3.Distance(p, ear.head); if (w.level > w.min.y + 0.05f && d < near) { near = d; best = p; } } if (near < 14) Keep("water", "water_loop", best, 0.45f + (state?.flood ?? 0) * 0.4f, 14);
             if (state == null || state.phase == MatchPhase.Lobby) { if (Chance(dt, 40)) Play("groan", Around(16), 0.35f, 40); return; }
             if (state.phase == MatchPhase.Results || paused) return; if (solo != null && (!solo.director.ambient || Telling)) return; if (Chance(dt, on ? 34 : 22)) Play(rng.Chance(0.6f) ? "groan" : "vent", Around(14), 0.55f, 34); if (Tension < 0.35f && Chance(dt, 48)) Play("distant", Around(22), 0.8f, 60);
+            bool damp = near < 14 || r.style == RoomStyle.Tunnel || r.style == RoomStyle.Overgrown; if (Chance(dt, damp ? 5 : on ? 60 : 16)) Play("drip", Around(rng.Range(3f, 9f)), 0.45f, 20); if (Chance(dt, on ? 70 : 36)) Play("creak", Around(rng.Range(8f, 16f)), 0.45f, 34);      // water finds its way, and the building settles
         }
         bool Chance(float dt, float every) => rng.Value() < dt / every;
         Vec3 Around(float r) { float a = rng.Range(0, Mathx.Tau); return ear.head + new Vec3((float)Math.Sin(a) * r, rng.Range(-2f, 4f), (float)Math.Cos(a) * r); }

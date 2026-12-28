@@ -9,9 +9,10 @@ def take(name):
         x = np.frombuffer(subprocess.run(['ffmpeg', '-v', 'error', '-i', os.path.join(HERE, 'takes.opus'), '-ac', '1', '-ar', str(R), '-f', 'f32le', '-'], capture_output=True, check=True).stdout, '<f4'); _all = (x, {n: (int(a), int(l)) for n, a, l in (q.split(':') for q in open(os.path.join(HERE, 'takes.txt')).read().split())})
     a, l = _all[1][name]; return _all[0][a:a + l].astype('f8')
 def loud(x, step=441): n = len(x) // step; return 20 * np.log10(np.sqrt((x[:n * step].reshape(n, step) ** 2).mean(1) + 1e-12))
-def events(name, gap=.12, under=30, least=.02, pre=.004, tail=.06, floor=-56):
-    """Everything in a take that stands out, one after the other."""
-    x = take(name); d = loud(x); hot = d > max(d.max() - under, floor); out = []; i = 0; n = len(hot)
+def events(name, gap=.12, under=30, least=.02, pre=.004, tail=.06, floor=-56): return peaks(take(name), gap, under, least, pre, tail, floor)
+def peaks(x, gap=.12, under=30, least=.02, pre=.004, tail=.06, floor=-56):
+    """Everything in a recording that stands out, one after the other."""
+    d = loud(x); hot = d > max(d.max() - under, floor); out = []; i = 0; n = len(hot)
     while i < n:
         if not hot[i]: i += 1; continue
         j = i; q = 0
@@ -53,7 +54,7 @@ def run(put):
         if k == 'wet': l += [shift(l[0], .9), shift(l[1], 1.12), shift(l[0], 1.2)]
         for i, e in enumerate(l[:8]): put(f'hand_{k}_{i}', level(e, -3), 'hit')
     soft = [short(snap(e), .3) for e in hits['concrete']]
-    for i, e in enumerate(soft[:5]): put(f'hand_fabric_{i}', level(filt(e, 60, 900), -6), 'hit'); put(f'hand_rubber_{i}', level(filt(e, 70, 2200) + .4 * shift(np.pad(filt(e, 100, 1500), (0, 2000)), .8)[:len(e)], -4), 'hit'); put(f'hand_plastic_{i}', level(shift(short(snap(hits['wood'][i % len(hits['wood'])]), .3), 1.35), -4), 'hit'); g = modes(.35, [(2310, .5, .05), (3720, .35, .035), (5150, .2, .02), (812, .5, .06)]); e = e[:len(g)]; g[:len(e)] += e * .8; put(f'hand_glass_{i}', level(g, -5), 'hit')
+    for i, e in enumerate(soft[:5]): put(f'hand_rubber_{i}', level(filt(e, 70, 2200) + .4 * shift(np.pad(filt(e, 100, 1500), (0, 2000)), .8)[:len(e)], -4), 'hit')
     for i in range(4): e = snap(hits['concrete'][i]); n = round(.5 * R); b = np.sin(sweep(np.linspace(95, 44, n))) * env(n, .002, .09); y = b * .8; s = shift(e, .62)[:n]; y[:len(s)] += s / np.abs(s).max() * .55; put(f'land_{i}', level(edges(y), -2), 'hit')
     for i, (a, b) in enumerate(((.6, 5.6), (6.4, 11))): put(f'stalker_idle_{i}', level(edges(part('stalker_idle1', a, b), .3, .5), -4, -20), 'voice')
     put('stalker_idle_2', level(edges(part('stalker_idle2', .5, 6.8), .3, .6), -4, -20), 'voice'); put('stalker_idle_3', level(edges(part('stalker_idle3', .6, 7), .3, .6), -4, -20), 'voice')
