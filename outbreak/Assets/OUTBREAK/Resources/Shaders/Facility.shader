@@ -21,7 +21,7 @@ Shader "Outbreak/Facility"
             half4 Frag(Mid i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); Place o; o.room = _Room; o.power = _Power; o.lo = _RoomMin.xyz; o.hi = _RoomMax.xyz; o.eye = _RoomEye.xyz; int k = (int)(i.kind.z + .5); half3 base = SAMPLE_TEXTURE2D_ARRAY(_ObAlbedo, sampler_ObAlbedo, i.kind.xy, k).rgb; base = base * base * i.tint * 2.05; half3 s = SAMPLE_TEXTURE2D_ARRAY(_ObSurface, sampler_ObSurface, i.kind.xy, k).rgb;
-                float3 Ng = normalize(i.normal), N = Bumped(s.xy, Ng, i.tangent, .05), V = normalize(GetCameraPositionWS() - i.pos); half3 c = Lit(o, i.pos, V, N, Ng, base, s.z, METAL[k & 15], Baked(i.light.xy, i.light.z, _Power)); c += i.tint * Glowing(i.kind.w, _Power) * .5; return Finish(c, o, i.pos, i.clip.xy);
+                float3 Ng = normalize(i.normal), N = Bumped(s.xy, Ng, i.tangent, .05), V = normalize(GetCameraPositionWS() - i.pos); half rough = s.z; float3 burn = Trace(i.pos, Ng, N, base, rough); half3 c = Lit(o, i.pos, V, N, Ng, base, rough, METAL[k & 15], Baked(i.light.xy, i.light.z, _Power) * Shaded(i.pos)) + burn; c += i.tint * Glowing(i.kind.w, _Power) * .5; return Finish(c, o, i.pos, i.clip.xy);
             }
             ENDHLSL
         }

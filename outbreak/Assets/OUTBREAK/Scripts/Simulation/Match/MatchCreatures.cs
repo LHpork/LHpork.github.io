@@ -156,7 +156,7 @@ namespace Outbreak.Simulation
         void GrowWall(Actor a)
         {
             int best = -1, own = 0; float near = 5; for (int i = 0; i < level.devices.Count; i++) if (level.devices[i].kind == DeviceKind.GrowthNode) { DeviceNow n = state.devices[i]; if (n.value > 0) { if (n.item == a.index) own++; continue; } float d = Vec3.Distance(level.devices[i].position, a.pose.head); if (d < near) { near = d; best = i; } }
-            if (best < 0 || own >= balance.growthMax) { a.cool2 = 1.5f; Taint(a); return; } DeviceNow g = state.devices[best]; g.flags = 0; g.health = 5; g.timer = balance.growthTime; g.value = 0.02f; g.item = a.index; Say(EventKind.GrowthUp, a.index, best, level.devices[best].position); MakeNoise(level.devices[best].position, 12, a.index);
+            if (best < 0 || own >= balance.growthMax) { a.cool2 = 1.5f; Taint(a); return; } DeviceNow g = state.devices[best]; g.flags = 0; g.health = 5; g.timer = balance.growthTime; g.goal = -1; g.value = 0.02f; g.item = a.index; Say(EventKind.GrowthUp, a.index, best, level.devices[best].position); MakeNoise(level.devices[best].position, 12, a.index);
         }
 
         /// <summary>The Stalker disappears where it does not move.</summary>

@@ -36,8 +36,8 @@ namespace Outbreak.Simulation
         public const int Most = 72; public string level = ""; public uint visited; public byte visits; public readonly List<WorldMark> marks = new List<WorldMark>();
         public void Set(Change what, int which, Vec3 at, uint when, int detail = 0)
         {
-            bool thing = what != Change.Remains && what != Change.Stain; marks.RemoveAll(m => m.what == what && (thing ? m.which == which : Vec3.Distance(m.at, at) < 0.7f)); if (what == Change.Powered) marks.RemoveAll(m => m.what == Change.Unpowered && m.which == which); if (what == Change.Unpowered) marks.RemoveAll(m => m.what == Change.Powered && m.which == which); marks.Add(new WorldMark { what = what, which = (ushort)which, at = at, when = when, detail = (byte)detail });
-            if (marks.Count > Most) { int i = marks.FindIndex(m => m.what == Change.Stain); if (i < 0) i = marks.FindIndex(m => m.what == Change.Remains); marks.RemoveAt(Math.Max(0, i)); }
+            bool thing = what != Change.Remains && what != Change.Stain && what != Change.Burnt; marks.RemoveAll(m => m.what == what && (thing ? m.which == which : Vec3.Distance(m.at, at) < 0.7f)); if (what == Change.Powered) marks.RemoveAll(m => m.what == Change.Unpowered && m.which == which); if (what == Change.Unpowered) marks.RemoveAll(m => m.what == Change.Powered && m.which == which); marks.Add(new WorldMark { what = what, which = (ushort)which, at = at, when = when, detail = (byte)detail });
+            if (marks.Count > Most) { int i = marks.FindIndex(m => m.what == Change.Stain); if (i < 0) i = marks.FindIndex(m => m.what == Change.Burnt); if (i < 0) i = marks.FindIndex(m => m.what == Change.Remains); marks.RemoveAt(Math.Max(0, i)); }
         }
         public bool Has(Change what, int which) => marks.Exists(m => m.what == what && m.which == which);
         public void Io(Wire w) { w.Text(ref level, 16); w.UInt(ref visited); w.Byte(ref visits); Mind.List(w, marks, 200, () => new WorldMark(), m => m.Io(w)); }
@@ -101,8 +101,8 @@ namespace Outbreak.Simulation
         /// <summary>The last attempt was broken off: people and places are as they were.</summary>
         public void Back() { if (kept.Length == 0) return; var c = new Chronicle(); Wire r = Wire.Reader(kept); c.Part(r); if (r.Bad) { kept = new byte[0]; return; } souls.RemoveAll(s => !s.Beast); souls.InsertRange(0, c.souls); sites.Clear(); sites.AddRange(c.sites); nextStranger = c.nextStranger; }
         void Part(Wire w) { var people = w.writing ? souls.FindAll(s => !s.Beast) : souls; Mind.List(w, people, 40, () => new Soul(), s => s.Io(w)); Mind.List(w, sites, 16, () => new SiteRecord(), s => s.Io(w)); w.UShort(ref nextStranger); }
-        /// <summary>A mission is played over again: the creatures are the same ones, the people have not met anybody yet.</summary>
-        public Chronicle Echo() { var c = new Chronicle { clock = clock, nextBeast = nextBeast, visits = visits }; foreach (Soul s in souls) if (s.Beast) c.souls.Add(s); return c; }
+        /// <summary>A mission is played over again: the creatures are the same ones and the walls bear what they bear, but the people have not met anybody yet.</summary>
+        public Chronicle Echo() { var c = new Chronicle { clock = clock, nextBeast = nextBeast, visits = visits }; foreach (Soul s in souls) if (s.Beast) c.souls.Add(s); Wire w = Wire.Writer(1024); Mind.List(w, sites, 16, () => new SiteRecord(), x => x.Io(w)); Wire r = Wire.Reader(w.ToArray()); Mind.List(r, c.sites, 16, () => new SiteRecord(), x => x.Io(r)); return c; }
         /// <summary>That is how it went, then. What came out differently this time takes the place of what was.</summary>
         public void Take(Chronicle echo) { clock = Math.Max(clock, echo.clock); nextBeast = Math.Max(nextBeast, echo.nextBeast); souls.RemoveAll(s => s.Beast); foreach (Soul s in echo.souls) { if (s.Beast) { souls.Add(s); continue; } Soul own = Find(s.id); if (own == null) souls.Add(s); else if (own.fate != s.fate && s.fate != Fate.Unmet && !(s.fate == Fate.Along && own.fate == Fate.Refuge)) { souls.Remove(own); souls.Add(s); } } foreach (SiteRecord s in echo.sites) { sites.RemoveAll(x => x.level == s.level); sites.Add(s); } }
 

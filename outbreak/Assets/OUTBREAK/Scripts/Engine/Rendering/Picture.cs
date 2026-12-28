@@ -74,8 +74,12 @@ namespace Outbreak
             if (level == null || game.place == null || game.place.level != level) { if (game.loading) Panels(true); return; }
             Shader.SetGlobalFloat(Clock, stage.time); Shader.SetGlobalFloat(Fog, stage.fog); Shader.SetGlobalFloat(Exposure, stage.exposure); Shader.SetGlobalVector(FogColor, stage.fogColor.U4()); int lamps = 0;
             for (int i = 0; i < Stage.Lamps; i++) if (stage.lampAt[i].w > 0) { lampAt[lamps] = stage.lampAt[i].U4(); lampColor[lamps++] = stage.lampColor[i].U4(); } Shader.SetGlobalInteger(LampCount, lamps); Shader.SetGlobalVectorArray(LampAt, lampAt); Shader.SetGlobalVectorArray(LampColor, lampColor);
+            Traces t = game.traces; Four(SpotAt, t.spotAt); Four(SpotIs, t.spotIs); Four(ShadeAt, t.shadeAt); Four(ShadeTo, t.shadeTo); Shader.SetGlobalInteger(SpotCount, t.spots); Shader.SetGlobalInteger(ShadeCount, t.shades);
             Rooms(); Things(); Bodies(); Smoke(); Panels(false);
         }
+
+        static readonly int SpotCount = Shader.PropertyToID("_ObSpots"), SpotAt = Shader.PropertyToID("_ObSpotAt"), SpotIs = Shader.PropertyToID("_ObSpotIs"), ShadeCount = Shader.PropertyToID("_ObShades"), ShadeAt = Shader.PropertyToID("_ObShadeAt"), ShadeTo = Shader.PropertyToID("_ObShadeTo"); readonly Vector4[] eight = new Vector4[Traces.Spots], five = new Vector4[Traces.Shades];
+        void Four(int name, Vec4[] from) { Vector4[] to = from.Length == eight.Length ? eight : five; for (int i = 0; i < from.Length; i++) to[i] = from[i].U4(); Shader.SetGlobalVectorArray(name, to); }
 
         void Rooms()
         {

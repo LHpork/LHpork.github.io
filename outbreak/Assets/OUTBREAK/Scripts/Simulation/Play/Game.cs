@@ -21,7 +21,7 @@ namespace Outbreak.Simulation
     public sealed class Game : IDisposable
     {
         public readonly GameFiles files; public Settings settings; public Profile profile; /// <summary>What somebody has done alone. A file of its own, that never goes anywhere.</summary>
-        public readonly SoloSave alone; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Remains remains; public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
+        public readonly SoloSave alone; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Remains remains; public readonly Unrest unrest; public readonly Traces traces; public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
         public Stage stage; /// <summary>Set as long as somebody plays with keys and a mouse; null with a headset.</summary>
         public DeskPlayer desk { get => sits; set { if (sits != null && value != sits) sits.Leave(); sits = value; } } DeskPlayer sits; public IOnline online = new NoOnline();
         public GameSession session { get; private set; } public ClientSession Client => session?.Client; public int Seat => Client?.Seat ?? -1; public LobbyState Lobby => Client?.Lobby;
@@ -37,7 +37,7 @@ namespace Outbreak.Simulation
         {
             this.files = files; this.balance = balance ?? new Balance(); if (online != null) this.online = online; settings = SaveFile.Read(PathOf("settings.sav"), () => new Settings(), x => x.Io); profile = SaveFile.Read(PathOf("profile.sav"), () => new Profile(), x => x.Io); alone = SaveFile.Read(PathOf(Descent), () => new SoloSave(), x => x.Io);
             if (profile.token == 0) { profile.token = Protocol.NewToken(); ushort number = (ushort)(new Rng((uint)profile.token).Next() % 1000); profile.name = "SUBJECT " + number.ToString("000"); profile.outfit.number = number; profile.outfit.suit = (byte)(number % 4); SaveSoon(0); }
-            sound = new SoundDirector(files.bank, settings, (uint)profile.token); remains = new Remains(particles); cast = new Cast(files.bones); cast.fell = (at, c) => { particles.Fell(at, c); sound.Fell(at, c); }; remains.landed = (at, v, flesh) => sound.Splat(at, v); body = new PlayerBody(settings, this.balance) { send = c => { if (live != null) Client.Send(c); }, moved = e => { sound.Moved(e); particles.Moved(e); } }; body.Pressed += name => { if (name == "ready") ToggleReady(); };
+            sound = new SoundDirector(files.bank, settings, (uint)profile.token); remains = new Remains(particles); unrest = new Unrest(particles); traces = new Traces(particles, remains); cast = new Cast(files.bones); cast.fell = (at, c) => { particles.Fell(at, c); sound.Fell(at, c); }; remains.landed = (at, v, flesh) => sound.Splat(at, v); traces.heard = unrest.heard = (name, at, loud, far, pitch) => sound.Told(new Cue { sound = name, at = at, loud = loud, range = far, pitch = pitch }); body = new PlayerBody(settings, this.balance) { send = c => { if (live != null) Client.Send(c); }, moved = e => { sound.Moved(e); particles.Moved(e); } }; body.Pressed += name => { if (name == "ready") ToggleReady(); };
             idle.Fit(Levels.Get("lobby").devices.Count); screens = new Screens(this); this.online.Invited += (who, code) => { if (settings.allowInvites && !InMatch) screens.Invite(who, code); }; OpenOwn(new MatchRules(), false); Go("lobby", idle);
         }
 
@@ -225,7 +225,7 @@ namespace Outbreak.Simulation
         public void Prepare(string level) => World(level);
         void Go(string level, MatchState s)
         {
-            bool far = place == null || place.level.id != level; place = World(level); State = s; place.Follow(s, true); sound.Enter(place); particles.Enter(place); remains.Enter(place); cast.Enter(place); if (far) { sight = new Sight(place.level, place.Shut); } int seat = Math.Max(0, Seat); var spots = place.level.Spots(SpotKind.Survivor); Spot at = spots[seat % spots.Count]; body.Enter(place, at.position, at.yaw); screens.Enter(); if (far) Moved?.Invoke(level);
+            bool far = place == null || place.level.id != level; place = World(level); State = s; place.Follow(s, true); sound.Enter(place); particles.Enter(place); remains.Enter(place); unrest.Enter(place); traces.Enter(place); if (Run != null) { remains.amount = settings.gore; remains.Old(Run.scars, Run.book.Now); } cast.Enter(place); if (far) { sight = new Sight(place.level, place.Shut); } int seat = Math.Max(0, Seat); var spots = place.level.Spots(SpotKind.Survivor); Spot at = spots[seat % spots.Count]; body.Enter(place, at.position, at.yaw); screens.Enter(); if (far) Moved?.Invoke(level);
         }
         public Tally tally { get; private set; } = new Tally(); public Profile.Gain gain { get; private set; } public List<(string medal, int actor)> medals { get; private set; } = new List<(string, int)>(); int finishedSeat;
         void Follow()
@@ -243,7 +243,7 @@ namespace Outbreak.Simulation
         readonly List<GameEvent> early = new List<GameEvent>();
         void Event(GameEvent e)
         {
-            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); remains.Event(e, live); body.Event(e); cast.Event(e); stage?.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
+            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); remains.Event(e, live); unrest.Event(e, live); traces.Event(e, live); body.Event(e); cast.Event(e); stage?.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
         }
 
         // ---- one frame
@@ -255,7 +255,7 @@ namespace Outbreak.Simulation
             if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); Come(); Attend(dt); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
             sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
-            particles.flashes = settings.reducedFlashes ? 0.25f : 1; remains.amount = settings.gore; particles.Update(me.head, live, dt); remains.Update(live, dt); screens.Update(dt); Ache(dt); Teach(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
+            particles.flashes = settings.reducedFlashes ? 0.25f : 1; remains.amount = settings.gore; particles.Update(me.head, live, dt); remains.Update(live, dt); unrest.Update(live, me, Seat, dt); screens.Update(dt); Ache(dt); Teach(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
         }
         /// <summary>How much being hurt shows at the edge of the view, 0 to 1. The middle always stays clear, and whoever does not want it does not get it.</summary>
         public float Pain { get; private set; } float healthWas = 100;

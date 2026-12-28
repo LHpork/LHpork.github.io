@@ -19,6 +19,10 @@ namespace Outbreak.Simulation
 
         protected override float Odd(Director.Role r) => contract.Has(Modifier.Unknown) && r == director.cast[0] ? 1 : contract.depth < 2 ? 0 : Math.Min(0.7f, 0.15f + 0.08f * contract.depth + 0.06f * contract.difficulty);
 
+        protected override bool Wild => true;
+        protected override bool Cuts(int device) { if (paths == null || begun < 0) return true; DeviceNow n = S.devices[device]; float was = n.value; int all = open.Count; n.value = 1; Reachable(begun); bool cut = float.IsInfinity(paths.CostTo(ends)) || open.Count < all * 0.985f; n.value = was; Reachable(begun); return cut; }
+        int begun = -1, ends = -1;
+
         // ---- laying it out
 
         public override void Prepare() { base.Prepare(); S.tasks[0].code = 20; if (contract.Has(Modifier.Blackout)) S.power = 0; }
@@ -38,7 +42,7 @@ namespace Outbreak.Simulation
             }
             m.place.Follow(S, true); paths = new PathFinder(Nav); legs.device = i => { DeviceNow n = S.devices[i]; if (level.devices[i].kind == DeviceKind.Pane || level.devices[i].kind == DeviceKind.GrowthNode && n.value > 0.3f) return float.PositiveInfinity; return n.Has(DeviceFlags.Locked) && n.value < 0.6f ? float.PositiveInfinity : 0; };
             string from = sector.starts[rng.Range(0, sector.starts.Length)]; int start = Middle(from); var outs = new List<string>(sector.exits); outs.Remove(from); rng.Shuffle(outs); string to = outs[0]; Reachable(start); int end = -1; foreach (string e in outs) { int k = Middle(e); if (k >= 0 && !float.IsInfinity(paths.CostTo(k))) { end = k; to = e; break; } } if (end < 0) { end = Farthest(start); to = level.rooms[Nav.nodes[end].room].name; }
-            Bar(start, end); Reachable(start); Out = Nav.nodes[end].position + Vec3.Up * 0.9f; OutName = level.Find(to).title; OutNode = to; Vec3 at = Nav.nodes[start].position + Vec3.Up * 0.9f; m.Warp(me, at, Toward(start, end)); Item b = m.Spawn(ItemKind.Flare, Out + Vec3.Down * 0.8f, 0); if (b != null) { b.active = true; b.timer = 60000; b.asleep = true; beacon = b.index; }
+            begun = start; ends = end; Bar(start, end); Reachable(start); Out = Nav.nodes[end].position + Vec3.Up * 0.9f; OutName = level.Find(to).title; OutNode = to; Vec3 at = Nav.nodes[start].position + Vec3.Up * 0.9f; m.Warp(me, at, Toward(start, end)); Item b = m.Spawn(ItemKind.Flare, Out + Vec3.Down * 0.8f, 0); if (b != null) { b.active = true; b.timer = 60000; b.asleep = true; beacon = b.index; }
             int hunters = 1 + (contract.depth - 1) / 2 + hard.hunters + (contract.Has(Modifier.Failure) ? 2 : 0); hunters = Math.Min(5, hunters); director.pressure = 0.75f + 0.12f * Math.Min(6, (int)contract.depth); var kinds = new List<Creature>(sector.kinds); string[] names = sector.rooms; for (int i = 0; i < hunters; i++) { Creature c = contract.depth >= 4 && i == hunters - 1 && rng.Chance(0.5f) ? Creature.Warden : kinds[(i + rng.Range(0, kinds.Count)) % kinds.Count]; Director.Role r = director.Cast(c, 18 + i * 32 + rng.Range(0f, 14f), null, names); if (rng.Chance(0.1f) || contract.Has(Modifier.Unknown) && i == 0) r.look = (byte)rng.Range(1, 3); }
             if (contract.Has(Modifier.Silent)) director.ambient = false; mayBlink = !contract.Has(Modifier.Blackout); Supply((int)((8 + rooms.Count / 2) * (contract.Has(Modifier.Low) ? 0.35f : 1)), r => rooms.Contains(r.id)); if (contract.Extra == Bonus.Cache) { int c = Place_(2.5f, 14, true); if (c >= 0) { Item it = m.Spawn(ItemKind.Module, Nav.nodes[c].position + Vec3.Up * 0.2f, rng.Range(0, 6f), 9); if (it != null) cache = it.index; } }
             Rack(start); if (contract.Meets) Cage(start, end); Along(start); News("DEPTH " + contract.depth + ": " + sector.name, "down"); Next();
@@ -144,7 +148,7 @@ namespace Outbreak.Simulation
         {
             if (director.Hunted) return; Room here = level.RoomAt(me.pose.head); int other = -1; if (here != null) { var l = new List<int>(); foreach (Hole h in here.holes) if (h.other >= 0 && rooms.Contains(h.other)) l.Add(h.other); if (l.Count > 0) other = l[rng.Range(0, l.Count)]; } if (other < 0) return; Room r = level.rooms[other]; Vec3 at = r.box.Center.WithY(r.box.min.y + 0.4f); switch (rng.Range(0, 5))
             {
-                case 0: if (S.Powered(here.zone) && !contract.Has(Modifier.Blackout)) { Zone z = here.zone; Power(z, false); back.Add((clock + rng.Range(20f, 40f), z)); News("Power failure", "power"); } break;
+                case 0: if (S.Powered(here.zone) && !contract.Has(Modifier.Blackout) && !Repaired(here.zone)) { Zone z = here.zone; Power(z, false); back.Add((clock + rng.Range(20f, 40f), z)); News("Power failure", "power"); } break;
                 case 1: m.AddHazard(HazardKind.Gas, at.WithY(r.box.max.y - 0.5f), 2, 26, -1, r.id); m.Say(EventKind.GasLeak, -1, r.id, at, 26); break; case 2: m.AddHazard(HazardKind.Alarm, at.WithY(r.box.max.y - 0.4f), 1, 16, -1, r.id); m.Say(EventKind.Alarm, -1, r.id, at, 16); break;
                 case 3: m.AddHazard(HazardKind.SporePatch, at.WithY(r.box.min.y + 0.05f), 1.8f, 60, -1, r.id); break; default: foreach (DeviceDef d in level.devices) if (d.kind == DeviceKind.Door && d.room == here.id && rooms.Contains(d.room2) && !S.devices[d.id].Has(DeviceFlags.Locked) && S.devices[d.id].value > 0.5f) { S.devices[d.id].goal = 0; Sound("slam", d.position, 1, 30); break; } break;
             }

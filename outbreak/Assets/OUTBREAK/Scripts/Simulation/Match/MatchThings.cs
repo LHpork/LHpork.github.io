@@ -80,7 +80,7 @@ namespace Outbreak.Simulation
                         if (n.goal >= 0) { if (n.goal < n.value && d.kind != DeviceKind.Cabinet) { bool body = false; foreach (Actor o in state.actors) if (o.InPlay && InDoorway(i, o.pose)) body = true; if (body) break; } n.value = Mathx.MoveTowards(n.value, n.goal, dt * n.rate); if (n.value == n.goal) n.goal = -1; }
                         if ((n.Has(DeviceFlags.Bolted) || n.Has(DeviceFlags.Jammed)) && (n.lockTime -= dt) <= 0) { n.Set(DeviceFlags.Bolted | DeviceFlags.Jammed, false); n.health = Toughness(d.kind); Say(EventKind.LockdownOver, -1, i, d.position); }
                         break;
-                    case DeviceKind.GrowthNode: if (n.value > 0) { if (n.timer > 0) { n.timer -= dt; n.value = Math.Min(1, n.value + dt * 0.6f); } else n.value = Math.Max(0, n.value - dt * 0.25f); } break;
+                    case DeviceKind.GrowthNode: if (n.value > 0) { if (n.timer > 0) { if (n.goal <= 0 || n.timer < 29) n.timer -= dt; n.value = Math.Min(n.goal > 0 ? n.goal : 1, n.value + dt * 0.6f); } else n.value = Math.Max(0, n.value - dt * 0.25f); } break;
                     case DeviceKind.Crank: if (!n.Has(DeviceFlags.Done) && time - n.held > 0.6f) n.value = Math.Max(0, n.value - dt * 0.025f); break;
                     case DeviceKind.Lever: if (!n.Has(DeviceFlags.Done) && time - n.held > 0.7f) { n.value = Mathx.MoveTowards(n.value, 0, dt * 1.5f); if (n.value < 0.05f) n.Set(DeviceFlags.Used, false); } break;
                     case DeviceKind.Button: if (time - n.held > 0.4f) n.value = Math.Max(0, n.value - dt * 4); break;

@@ -37,7 +37,7 @@ namespace Outbreak.Simulation
         {
             if (e.actor == me.index && e.target >= 0 && e.target < level.devices.Count && (e.kind == EventKind.DeviceUsed || e.kind == EventKind.DoorHit || e.kind == EventKind.DoorBroken)) moved[e.target] = m.time;
             if (e.kind == EventKind.Scream && e.actor >= 0) { Actor by = m.Actors[e.actor]; foreach (HunterBrain h in Hunters) if (h.Body != by && Senses.Hears(m, h.Body, e.position, 42) > 0) h.Called(e.position, by); }
-            People(e);
+            Scar(e); People(e);
         }
         partial void People(in GameEvent e);
         /// <summary>The run is over, one way or the other: everybody takes with them what they know.</summary>

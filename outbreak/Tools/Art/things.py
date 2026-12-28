@@ -79,6 +79,21 @@ def holdpad(m): m.box((0, .02, .018), (.27, .31, .012), P['black'], .006); m.box
 def reader(m): m.box((0, .135, .03), (.10, .018, .014), own(0xFFFFFF, 7), .003)
 @thing
 def socket(m): m.lathe((0, -.015, 0), [(.155, 0), (.165, .004), (.165, .02), (.155, .024)], own(0xFFFFFF, 5), 20)
+# ---- what hangs from the ceiling: from its hook at the origin down to one metre below it
+def link(m, y, a, r=.016, l=.052): c, s = math.cos(a), math.sin(a); p = [(math.sin(t) * r, math.cos(t) * l / 2) for t in np.linspace(0, 2 * pi, 9)]; m.tube([(x * c, y + h, x * s) for x, h in p], .0042, P['steel'], 5)
+@thing
+def hangchain(m):
+    m.cyl((0, -.02, 0), .035, .02, P['iron'], 10); [link(m, -.05 - i * .042, (i % 2) * pi / 2 + .1) for i in range(19)]; m.tube(smooth([(0, -.85, 0), (0, -.89, 0), (.034, -.93, 0), (.030, -.985, 0), (-.012, -1.0, 0), (-.034, -.965, 0), (-.030, -.94, 0)], 3), .009, P['yellow'], 7)
+@thing
+def hangcable(m):
+    r = np.random.default_rng(5); m.box((0, -.012, 0), (.12, .024, .08), P['iron'], .004)
+    for i, (c, l) in enumerate((('black', .98), ('charcoal', .80), ('red', .62), ('black', .46))): x, z = (i - 1.5) * .024, r.uniform(-.02, .02); m.tube(smooth([(x, 0, z)] + [(x + r.uniform(-.035, .035) * (k + 1) * .5, -l * (k + 1) / 4, z + r.uniform(-.035, .035) * (k + 1) * .5) for k in range(4)], 4), .0085 if i < 2 else .006, P[c], 6)
+    m.cyl((.0, -.99, 0), .006, .03, P['brass'], 6)
+@thing
+def hangroot(m):
+    r = np.random.default_rng(8); c = M('growth', 0x8A5450)
+    for i in range(6): a = i * 1.05; l = r.uniform(.45, 1.0); m.tube(smooth([(math.sin(a) * .05, .01, math.cos(a) * .05)] + [(math.sin(a + k * .5) * r.uniform(.02, .07), -l * (k + 1) / 4, math.cos(a + k * .5) * r.uniform(.02, .07)) for k in range(4)], 4), .012 * (1.25 - .5 * l), c, 6)
+    blob(m, [((0, -.01, 0), .07), ((.05, -.02, .02), .05), ((-.04, -.02, -.03), .05), ((.01, -.46, .02), .026), ((-.03, -.70, .01), .02)], 12, 'growth', .022, 0xA8605E)
 # ---- things to carry
 def grip(m, c, h, r=.018, mat='rubber'): m.cyl((c[0], c[1] - h / 2, c[2]), r, h, P[mat], 10)
 @thing
@@ -244,7 +259,7 @@ def flesh(c=0x8A3438): return M('growth', c)
 def cutend(m, r): m.cyl((0, .004, 0), r * .90, .026, flesh(0xB02A28), 12, bevel=.004); m.cyl((r * .15, -.022, 0), r * .30, .026, M('plastic', 0xC8B898), 8, bevel=.004); m.cyl((-r * .45, -.014, r * .2), r * .16, .016, M('plastic', 0xB8A888), 7, bevel=.003); [m.tube([(math.cos(a) * r * .7, .004, math.sin(a) * r * .7), (math.cos(a) * r * .8, -.022, math.sin(a) * r * .8), (math.cos(a + .4) * r * .7, -.045, math.sin(a + .4) * r * .7)], r * .10, flesh(0x7A1A1E), 5) for a in (.4, 1.9, 3.3, 5.0)]
 def limb(L, r, skin, claw, fat):
     def f(m):
-        cutend(m, r); n = 11; blob(m, [((.004 * math.sin(q * 5), r * .80 + (L - r * .8) * q, .006 * math.sin(q * 3)), r * (.86 + .20 * math.sin(min(1, q * 1.5) * 3.14) - .16 * q)) for q in np.linspace(0, 1, n)] + [((0, L + .03, .004), r * .95), ((0, L + .055, .008), r * .85)], 33, 'growth', .006, skin)
+        cutend(m, r); n = 11; blob(m, [((.004 * math.sin(q * 5), r * .80 + (L - r * .8) * q, .006 * math.sin(q * 3)), r * (.86 + .20 * math.sin(min(1, q * 1.5) * 3.14) - .16 * q)) for q in np.linspace(0, 1, n)] + [((0, L + .03, .004), r * .95), ((0, L + .055, .008), r * .85)], 33, 'growth', max(.008, r * .16), skin)
         for i, a in enumerate((-.42, -.12, .16, .44)):
             u = np.array((math.sin(a), math.cos(a), .10)); b = np.array((0, L + .055, .006)) + u * .02; k = b + u * .065 * fat; e = k + (u + np.array((0, -.25, .85))) * .055 * fat; m.tube([b, k, e], r * .36, M('growth', skin), 6); m.tube([e, e + (u * .4 + np.array((0, -.1, .9))) * .022 * fat, e + (u * .2 + np.array((0, -.5, .9))) * .050 * fat], r * .20, M('plastic', claw), 5)
     return f

@@ -124,7 +124,7 @@ namespace Outbreak.Simulation
 
         protected virtual void End(Outcome o, string why)
         {
-            if (Result != Outcome.None) return; Result = o; Reason = why; Since = 0; Disperse(); book.Pass(0, true); foreach (Brain b in m.brains) if (b is HunterBrain h) h.Calm(999); if (o == Outcome.Caught) me.life = Life.Out; wantsSave = true;
+            if (Result != Outcome.None) return; Result = o; Reason = why; Since = 0; if (Lasting) LeaveDark(); Disperse(); book.Pass(0, true); foreach (Brain b in m.brains) if (b is HunterBrain h) h.Calm(999); if (o == Outcome.Caught) me.life = Life.Out; wantsSave = true;
         }
         public void Leave() => End(Outcome.Left, "");
 
@@ -248,7 +248,7 @@ namespace Outbreak.Simulation
 
         readonly Dictionary<int, float> kept = new Dictionary<int, float>();
         /// <summary>Growth across a way. sealed: nothing gets through; otherwise fire does, and hands with patience.</summary>
-        public void Grow(string name, bool closed = true) { int i = Dev(name); DeviceNow n = S.devices[i]; n.value = 1; n.timer = closed ? 60000 : 26; n.health = 5; n.Set(DeviceFlags.Locked, closed); n.Set(DeviceFlags.Broken, false); kept[i] = n.timer; }
+        public void Grow(string name, bool closed = true) { int i = Dev(name); DeviceNow n = S.devices[i]; n.value = 1; n.goal = -1; n.timer = closed ? 60000 : 26; n.health = 5; n.Set(DeviceFlags.Locked, closed); n.Set(DeviceFlags.Broken, false); kept[i] = n.timer; }
         public void Wither(string name) { int i = Dev(name); DeviceNow n = S.devices[i]; kept.Remove(i); n.Set(DeviceFlags.Locked, false); n.timer = 0; }
         public bool Grown(string name) => Now(name).value > 0.3f;
         void Keep(float dt) { foreach (var k in new List<int>(kept.Keys)) { DeviceNow n = S.devices[k]; if (n.value <= 0 || n.timer <= 0) { kept.Remove(k); n.timer = 0; continue; } if (n.timer < 50000) n.timer += dt; } }

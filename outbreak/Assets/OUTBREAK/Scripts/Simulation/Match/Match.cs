@@ -61,7 +61,7 @@ namespace Outbreak.Simulation
                 if (solo == null) Say(EventKind.RoleReveal, a.index, -1, a.pose.head, alpha ? 1 : 0, 0, a.index);
                 if (a.bot) GiveBrain(a);
             }
-            solo?.Begin(); report.survivors = state.Count(a => a.Survivor); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase);
+            solo?.Begin(); solo?.Return(); report.survivors = state.Count(a => a.Survivor); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase);
         }
 
         public void Warp(Actor a, Vec3 to, float yaw)

@@ -21,7 +21,7 @@ Shader "Outbreak/FacilityDecal"
             half4 Frag(Mid i) : SV_Target
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); half4 t = SAMPLE_TEXTURE2D(_ObDecals, sampler_ObDecals, i.kind.xy); Place o; o.room = _Room; o.power = _Power; o.lo = _RoomMin.xyz; o.hi = _RoomMax.xyz; o.eye = _RoomEye.xyz; half3 base = t.rgb * t.rgb; float3 N = normalize(i.normal), V = normalize(GetCameraPositionWS() - i.pos);
-                half3 c = Lit(o, i.pos, V, N, N, base, i.kind.z, 0, Baked(i.light.xy, i.light.z, _Power)) + base * Glowing(i.kind.w, _Power); return Over(Shown(c, o, i.pos, i.clip.xy), t.a);
+                half3 c = Lit(o, i.pos, V, N, N, base, i.kind.z, 0, Baked(i.light.xy, i.light.z, _Power) * Shaded(i.pos)) + base * Glowing(i.kind.w, _Power); return Over(Shown(c, o, i.pos, i.clip.xy), t.a);
             }
             ENDHLSL
         }

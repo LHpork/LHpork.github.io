@@ -13,6 +13,7 @@ public class DescentTests
 {
     static SoundBank bank; static SoundBank Bank => bank ??= SoundBank.Parse(File.ReadAllText(Path.Combine(Baked.Resources, "Sound", "bank.txt")));
     /// <summary>One run by the understudy. watch sees every step.</summary>
+    internal static Match Mission(int mission, SoloSave save, uint seed) => Play(new SoloPlan { mission = mission, level = MissionInfo.Of(mission).level, seed = seed, save = save }, true, 2400);
     static Match Play(SoloPlan plan, bool brave, float limit, Action<Match> watch = null, bool keeps = false)
     {
         MatchRules rules = MatchRules.For(plan.mode); rules.level = plan.level; rules.botSkill = Hardness.Of(plan.difficulty).skill; var m = new Match(rules, null, plan.seed); plan.Attach(m); Actor a = m.Join(0, "YOU", true); a.connected = true; m.Begin(Array.Empty<int>()); var u = new Understudy(m, a); m.brains[0] = u; u.Placed(a.pose.head, a.pose.headRot.Yaw); int beat = -1;

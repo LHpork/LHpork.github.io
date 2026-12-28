@@ -63,7 +63,7 @@ namespace Outbreak.Simulation
             {
                 case EventKind.Shot: ItemKind k = e.target >= 0 && g.State != null && e.target < g.State.items.Length ? g.State.items[e.target].kind : ItemKind.None; if (k == ItemKind.FlareGun) Shine(at, new Vec3(12, 6, 2.6f), 9, 0.16f); else if (k == ItemKind.BoltGun) Shine(at, new Vec3(1.6f, 1.3f, 0.8f), 4, 0.1f); break; case EventKind.PulseWave: Shine(at, new Vec3(6, 12, 14), 11, 0.4f); DipNear(at, 0.9f); break; case EventKind.Zap: Shine(at, new Vec3(3, 5.5f, 9), e.target >= 0 || e.extra >= 1000 ? 7 : 3, 0.22f, true); break; case EventKind.Ignited: Shine(at, new Vec3(6, 2.4f, 0.7f), 7, 0.5f); break; case EventKind.ShotHit: if ((Ammo)e.extra == Ammo.Shell) Shine(at, new Vec3(7, 2.4f, 1.1f), 8, 0.3f); break;
                 case EventKind.FlashBang: Shine(at, new Vec3(26, 26, 24), 14, 0.5f); break; case EventKind.FlareLit: Shine(at, new Vec3(5, 1.6f, 0.9f), 8, 0.3f); break;
-                case EventKind.ArcFired: Shine(at, new Vec3(5, 9, 14), 9, 0.45f, true); DipNear(at, 0.7f); break; case EventKind.ElectricFault: Shine(at, new Vec3(3, 5, 8), 7, 0.6f, true); DipNear(at, 1); break;
+                case EventKind.ArcFired: Shine(at, new Vec3(5, 9, 14), 9, 0.45f, true); DipNear(at, 0.7f); Hurt(at, 45); break; case EventKind.ElectricFault: Shine(at, new Vec3(3, 5, 8), 7, 0.6f, true); DipNear(at, 1); Hurt(at, 60); break;
                 case EventKind.PowerOut: Shine(at, new Vec3(3, 5, 8), 8, 0.35f, true); break; case EventKind.GeneratorOn: Shine(at, new Vec3(1.2f, 3, 2.6f), 7, 0.9f); break; case EventKind.SocketFilled: Shine(at, new Vec3(0.5f, 2, 1.8f), 3, 0.5f); break; case EventKind.SocketWrong: Shine(at, new Vec3(3, 0.6f, 0.3f), 4, 0.5f, true); break;
                 case EventKind.TaskDone: Shine(at, new Vec3(0.6f, 2.6f, 2), 6, 1.3f); break; case EventKind.SporeBurst: Shine(at, new Vec3(0.8f, 1.6f, 0.3f), 5, 0.8f); break; case EventKind.Infected: Shine(at, new Vec3(1.1f, 1.7f, 0.4f), 4, 1.2f); break; case EventKind.Transformed: Shine(at, new Vec3(2.4f, 0.5f, 0.35f), 5, 1.4f); break;
                 case EventKind.Screamed: DipNear(at, 0.75f); break; case EventKind.DoorBroken: Shine(at, new Vec3(3, 1.6f, 0.6f), 4, 0.25f); break; case EventKind.Slam: DipNear(at, 0.35f); break; case EventKind.Breach: DipNear(at, 0.6f); break; case EventKind.Rescued: Shine(at, new Vec3(0.5f, 1.9f, 2.2f), 4, 0.9f); break;
@@ -84,17 +84,20 @@ namespace Outbreak.Simulation
         public void Update(float dt)
         {
             time += dt; if (probes == null || level == null || g.place == null || g.place.level != level || g.State == null) { puffCount = 0; parts.Clear(); foreach (BodyShot b in bodies) b.shown = false; return; }
-            MatchState s = g.State; Pose me = g.body.pose; Currents(s, dt); Haze(s, me, dt); Candles(s, me, dt); g.cast.Things(g.place, s, g.Seat, me, sees, parts, g.body); g.remains.Parts(sees, parts); People(me); int n = parts.Count; if (partRoom.Length < n) { Array.Resize(ref partRoom, n * 2); Array.Resize(ref partLight, n * 36); }
+            MatchState s = g.State; Pose me = g.body.pose; Currents(s, dt); Haze(s, me, dt); Candles(s, me, dt); g.cast.Things(g.place, s, g.Seat, me, sees, parts, g.body); g.remains.Parts(sees, parts); g.unrest.Parts(sees, me.head, parts); People(me); g.traces.Update(s, me.head, sees, bodies, g.settings.quality == 0 ? 4 : Traces.Spots, dt); int n = parts.Count; if (partRoom.Length < n) { Array.Resize(ref partRoom, n * 2); Array.Resize(ref partLight, n * 36); }
             for (int i = 0; i < n; i++) partRoom[i] = Lit(parts[i].at, g.sight.Room, partLight, i * 18);
             puffCount = g.remains.Draw(me.head, puffs, 0, Remains.Marks); puffCount += g.particles.Draw(me.head, me.headRot, puffs, puffCount);
         }
 
+        readonly float[] hurt = new float[8]; /// <summary>A circuit that has been hurt goes on faltering for a while.</summary>
+        void Hurt(Vec3 at, float seconds) { Room r = level?.RoomAt(at); if (r != null) hurt[(int)r.zone] = Math.Max(hurt[(int)r.zone], seconds); }
         void Currents(MatchState s, float dt)
         {
+            for (int i = 0; i < hurt.Length; i++) hurt[i] = Math.Max(0, hurt[i] - dt);
             for (int i = 0; i < power.Length; i++)
             {
-                Zone z = level.rooms[i].zone; bool now = s.Powered(z); if (now != on[i]) { on[i] = now; since[i] = 0; } since[i] += dt; dip[i] = Math.Max(0, dip[i] - dt * 0.8f); float t = since[i], want = now ? 1 : 0;
-                if (g.settings.reducedFlashes) { power[i] = Mathx.MoveTowards(power[i], want, dt * 1.4f); continue; } int beat = (int)(time * 15); if (t < 1.1f) { float back = 0.55f * (1 - t / 1.1f); want = Dice(beat, (int)z) < back ? 1 - want : want; } else if (dip[i] > 0 && now) want = Dice(beat, (int)z + 9) < dip[i] * 0.7f ? 0.25f : 1;
+                Zone z = level.rooms[i].zone; bool now = s.Powered(z); if (now != on[i]) { on[i] = now; since[i] = now ? -Math.Min(1.8f, Vec3.Distance(level.rooms[i].box.Center, g.body.pose.head) * 0.05f) : 0; } since[i] += dt; dip[i] = Math.Max(0, dip[i] - dt * 0.8f); if (hurt[(int)z] > 0) { if (hurt[(int)z] > 0.1f && now && rng.Chance(dt * 0.16f)) dip[i] = Math.Max(dip[i], 0.45f); } float t = since[i], want = t < 0 ? now ? 0 : 1 : now ? 1 : 0;
+                if (g.settings.reducedFlashes) { power[i] = Mathx.MoveTowards(power[i], want, dt * 1.4f); continue; } int beat = (int)(time * 15); if (t < 0) { } else if (t < 1.1f) { float back = 0.55f * (1 - t / 1.1f); want = Dice(beat, (int)z) < back ? 1 - want : want; } else if (dip[i] > 0 && now) want = Dice(beat, (int)z + 9) < dip[i] * 0.7f ? 0.25f : 1;
                 power[i] = Mathx.MoveTowards(power[i], want, dt * (want > power[i] ? 14 : 20));
             }
         }

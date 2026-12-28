@@ -42,7 +42,7 @@ namespace Outbreak.Simulation
     /// <summary>The campaign: ten missions, told step by step.</summary>
     public sealed partial class Story : Solo
     {
-        public readonly MissionInfo info; public readonly List<Beat> beats = new List<Beat>(); public int At { get; private set; } = -1; public Beat Now => At >= 0 && At < beats.Count ? beats[At] : null; readonly List<(Func<bool> when, Action then)> triggers = new List<(Func<bool>, Action)>(); readonly List<(float at, Action then)> timers = new List<(float, Action)>();
+        public readonly MissionInfo info; public readonly List<Beat> beats = new List<Beat>(); public new int At { get; private set; } = -1; public new Beat Now => At >= 0 && At < beats.Count ? beats[At] : null; readonly List<(Func<bool> when, Action then)> triggers = new List<(Func<bool>, Action)>(); readonly List<(float at, Action then)> timers = new List<(float, Action)>();
         public int Grade { get; private set; } public int Gained { get; private set; } public byte NewChallenges { get; private set; } public byte MetChallenges { get; private set; } public int FoundHere { get { int n = 0; foreach (Find f in Outbreak.Simulation.Find.In(info.index)) if (save.Found(f.id)) n++; return n; } } public int FindsHere => Outbreak.Simulation.Find.In(info.index).Count;
         /// <summary>What somebody decided in this mission; kept with the checkpoint.</summary>
         public uint flags; readonly HashSet<string> pulled = new HashSet<string>(), pressed = new HashSet<string>(); readonly uint[] taken = new uint[4]; readonly Dictionary<int, int> origin = new Dictionary<int, int>(); int placed; public bool Plus => plan.plus; public SoloAbility? Awarded { get; private set; } public int Ending { get; private set; } = -1;

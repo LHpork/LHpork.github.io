@@ -75,7 +75,7 @@ namespace Outbreak.Simulation
             float sx = lx < 0 ? -1 : 1, sy = ly < 0 ? -1 : 1, sz = lz < 0 ? -1 : 1;
             float qx = lx * sx - half.x, qy = ly * sy - half.y, qz = lz * sz - half.z;
             Vec3 n; float dist;
-            if (qx <= 0 && qy <= 0 && qz <= 0)
+            if (qx <= 1e-7f && qy <= 1e-7f && qz <= 1e-7f)      // on the surface counts as inside, or there would be no way out of it to name
             {
                 if (qx > qy && qx > qz) { n = new Vec3(sx, 0, 0); dist = qx; }
                 else if (qy > qz) { n = new Vec3(0, sy, 0); dist = qy; }

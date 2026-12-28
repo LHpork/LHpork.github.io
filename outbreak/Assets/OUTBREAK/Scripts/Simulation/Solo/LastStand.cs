@@ -24,7 +24,7 @@ namespace Outbreak.Simulation
     public sealed class LastStand : Solo
     {
         public enum Manner : byte { Ordinary, Rush, Ambush, Dark, Garden, Siege, Pack, Warden, Prototype, Abomination }
-        public readonly Arena arena; public int Wave { get; private set; } public int Beaten { get; private set; } public float Unhurt { get; private set; } public int Place { get; private set; } = -1; public int Gained { get; private set; } public Manner How { get; private set; } public bool Resting { get; private set; } = true; public float Left { get; private set; }
+        public readonly Arena arena; public int Wave { get; private set; } public int Beaten { get; private set; } public float Unhurt { get; private set; } public new int Place { get; private set; } = -1; public int Gained { get; private set; } public Manner How { get; private set; } public bool Resting { get; private set; } = true; public float Left { get; private set; }
         readonly HashSet<int> rooms = new HashSet<int>(); readonly Dictionary<int, int> tough = new Dictionary<int, int>(); readonly List<Creature> coming = new List<Creature>(); float nextIn, calm, health = 100, outside, tellIn; int crate = -1, broken; readonly List<Actor> fleeing = new List<Actor>(); readonly List<int> floor = new List<int>(); bool cleared; float topSpeed; NavGraph Nav => m.place.nav;
 
         public LastStand(Match m, SoloPlan plan) : base(m, plan) { arena = Arena.All[Mathx.Clamp(plan.arena, 0, Arena.All.Length - 1)]; rng = new Rng(plan.seed * 131 + 9); }

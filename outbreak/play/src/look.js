@@ -11,7 +11,7 @@ const corner = `uniform mat4 uView[2]; uniform vec3 uEye[2]; flat out vec3 vEye;
 
 const facility = `
 uniform sampler2DArray uAlbedo, uSurface, uLight; uniform sampler2D uMains, uEmergency, uDecals; uniform float uTime, uFog, uExposure, uPages; uniform vec3 uFogColor; uniform int uLamps; uniform vec4 uLamp[6]; uniform vec3 uLampColor[6];
-uniform float uRoom, uPower; uniform vec3 uRoomMin, uRoomMax, uRoomEye; flat in vec3 vEye; out vec4 result;
+uniform float uRoom, uPower; uniform vec3 uRoomMin, uRoomMax, uRoomEye; uniform int uShades; uniform vec4 uShadeAt[5], uShadeTo[5]; flat in vec3 vEye; out vec4 result;
 const half METAL[16] = float[16](0.,0.,0.,1.,.3,.85,.85,0.,0.,0.,0.,0.,0.,0.,0.,.2);
 half lum(half3 c) { return dot(c, vec3(.2126, .7152, .0722)); }
 vec2 octa(vec3 d) { d /= abs(d.x) + abs(d.y) + abs(d.z); vec2 p = d.xz; if (d.y < 0.) p = (1. - abs(p.yx)) * vec2(p.x >= 0. ? 1. : -1., p.y >= 0. ? 1. : -1.); return p * (126. / 128.) * .5 + .5; }
@@ -38,11 +38,24 @@ vec3 lit(vec3 pos, vec3 V, vec3 N, vec3 Ng, half3 base, half rough, half metal, 
   vec3 c = base * (1. - metal) * lm + far * F * open * (1. - .35 * rough);
   for (int i = 0; i < uLamps; i++) { vec3 L = uLamp[i].xyz - pos; float r = uLamp[i].w, d2 = dot(L, L), w = clamp(1. - d2 * d2 / (r * r * r * r), 0., 1.); if (w > 0.) { float d = sqrt(d2); L /= d; float nl = clamp(dot(N, L), 0., 1.); vec3 H = normalize(L + V); float a = rough * rough + .02, nh = clamp(dot(N, H), 0., 1.), q = nh * nh * (a * a - 1.) + 1.; c += uLampColor[i] * (w * w * nl / (d2 + .05)) * (base * (1. - metal) + F0 * min(a * a / (q * q) * .25, 8.)); } }
   return c; }
+// How much of the baked light a body lets through on its way here. A body is an egg: L is scaled so that it becomes a ball.
+half shaded(vec3 pos) { half open = 1.; for (int i = 0; i < uShades; i++) { vec4 a = uShadeAt[i], b = uShadeTo[i]; vec3 q = a.xyz - pos; q.y *= b.w; float dark = length(b.xyz); vec3 L = normalize(vec3(b.x, b.y * b.w, b.z)); float t = dot(q, L); if (t < -.1 || t > 4.) continue; float d = length(q - L * t); open *= 1. - dark * (1. - smoothstep(a.w * .35, a.w * (1.1 + t * .30), d)) * smoothstep(-.1, .15, t) * (1. - t * .25); } return open; }
 vec3 bumped(half2 s, vec3 Ng, vec4 t, half least) { vec2 n = s * 2. - 1.; vec3 T = normalize(t.xyz - Ng * dot(Ng, t.xyz)), B = cross(Ng, T) * t.w; return normalize(Ng * sqrt(max(least, 1. - dot(n, n))) + T * n.x + B * n.y); }
 `;
-const cube = `uniform vec3 uCube[6]; half3 cube(vec3 n) { vec3 q = n * n; return (n.x < 0. ? uCube[0] : uCube[1]) * q.x + (n.y < 0. ? uCube[2] : uCube[3]) * q.y + (n.z < 0. ? uCube[4] : uCube[5]) * q.z; }
+const noise = `
 float hash(vec3 p) { p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float soft(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z) * 2. - 1.; }\n`;
+const cube = `uniform vec3 uCube[6]; half3 cube(vec3 n) { vec3 q = n * n; return (n.x < 0. ? uCube[0] : uCube[1]) * q.x + (n.y < 0. ? uCube[2] : uCube[3]) * q.y + (n.z < 0. ? uCube[4] : uCube[5]) * q.z; }\n` + noise;
+// What a room has taken on: water that lies on its floor and ripples, and growth that creeps out of its nodes. See Show/Traces.cs.
+const traces = noise + `uniform int uSpots; uniform vec4 uSpotAt[8], uSpotIs[8];
+vec3 trace(vec3 pos, vec3 Ng, inout vec3 N, inout vec3 base, inout half rough) { vec3 burn = vec3(0.); for (int i = 0; i < uSpots; i++) { vec4 a = uSpotAt[i], w = uSpotIs[i]; vec3 v = pos - a.xyz; float d = length(v) / a.w; if (d > 1.) continue; float n = soft(pos * 3.1 + w.w) * .6 + soft(pos * 8.3) * .3;
+  if (w.x < 1.5) { if (Ng.y < .6 || abs(v.y) > .25) continue; float k = 1. - smoothstep(.80, 1., d + n * .30 + (1. - w.y) * .8); base *= .45 + .55 * smoothstep(.6, 1., d + n * .3 + (1. - w.y) * .6); rough = mix(rough, .05, k); float q = length(v.xz), f = q - w.z * .55, r = sin(f * 70.) * exp(-w.z * 1.8 - abs(f) * 16.) * .35 * k; N = normalize(mix(N, Ng, k * .92) + vec3(v.x, 0., v.z) / max(q, .01) * r); }
+  else { float m = w.y * 1.35 - d + n * .62, c = smoothstep(.10, .30, m), e = soft(pos * 5.2 + 7.) + .5 * soft(pos * 12.), vein = (1. - smoothstep(.02, .20, abs(e))) * smoothstep(-.30, .05, m); float k = max(c * .93, vein * .85); if (k < .01) continue;
+#ifndef CHEAP
+    N = normalize(N + vec3(soft(pos * 9.), soft(pos * 9. + 31.), soft(pos * 9. + 67.)) * .55 * k);
+#endif
+    base = mix(base, mix(mix(vec3(.060, .030, .022), vec3(.20, .062, .055), clamp(.5 + e, 0., 1.)), vec3(.095, .012, .018), vein), k); rough = mix(rough, .30 + .25 * abs(e), k); burn += vec3(.16, .020, .022) * vein * k * (.25 + .75 * pow(.5 + .5 * sin(w.z - d * 7.), 3.)) * w.y; } }
+  return burn; }\n`;
 const own = `uniform vec3 uOwn; half3 burning(half3 col) { return vKind.w > .5 && vKind.w < 16. ? uOwn * vKind.w * .5 : col * glowing(vKind.w) * .5; }\n`;
 const model = `layout(location = 0) in vec3 position; layout(location = 1) in vec3 normal; layout(location = 2) in vec4 tang; layout(location = 3) in vec4 tint; layout(location = 4) in vec4 kind; layout(location = 5) in vec2 light;\n`;
 const veins = `vec3 base = texture(uAlbedo, vec3(vKind.xy, float(k))).rgb; base = base * base * vTint * 2.05; half3 s = texture(uSurface, vec3(vKind.xy, float(k))).rgb; vec3 Ng = normalize(vNormal), N = bumped(s.xy, Ng, vTang, .05), V = normalize(vEye - vPos);`;
@@ -50,11 +63,11 @@ const veins = `vec3 base = texture(uAlbedo, vec3(vKind.xy, float(k))).rgb; base 
 /** name: [corners, dots]. o.both: both eyes at once; o.cheap: one look at the walls less. */
 export const programs = {
   facility: [model + corner + `out vec3 vPos, vNormal, vTint; out vec4 vTang, vKind; out vec3 vLight; void main() { vPos = position; vNormal = normal; vTang = tang; vTint = tint.rgb * tint.rgb; vKind = kind; vLight = vec3(light, floor(tint.a * 3. + .5)); gl_Position = place(position); }`,
-    facility + `in vec3 vPos, vNormal, vTint, vLight; in vec4 vTang, vKind; void main() { int k = int(vKind.z + .5); ${veins} vec3 c = lit(vPos, V, N, Ng, base, s.z, METAL[k & 15], baked(vLight.xy, vLight.z)) + vTint * glowing(vKind.w) * .5; result = vec4(shown(c, vPos), 1.); }`],
+    facility + traces + `in vec3 vPos, vNormal, vTint, vLight; in vec4 vTang, vKind; void main() { int k = int(vKind.z + .5); ${veins} half rough = s.z; vec3 burn = trace(vPos, Ng, N, base, rough); vec3 c = lit(vPos, V, N, Ng, base, rough, METAL[k & 15], baked(vLight.xy, vLight.z) * shaded(vPos)) + burn + vTint * glowing(vKind.w) * .5; result = vec4(shown(c, vPos), 1.); }`],
   marks: [model + corner + `out vec3 vPos, vNormal; out vec4 vKind; out vec3 vLight; void main() { vPos = position; vNormal = normal; vKind = kind; vLight = vec3(light, floor(tint.a * 3. + .5)); gl_Position = place(position); }`,
-    facility + `in vec3 vPos, vNormal, vLight; in vec4 vKind; void main() { half4 t = texture(uDecals, vKind.xy); if (t.a < .01) discard; vec3 base = t.rgb * t.rgb, N = normalize(vNormal), V = normalize(vEye - vPos); vec3 c = lit(vPos, V, N, N, base, vKind.z, 0., baked(vLight.xy, vLight.z)) + base * glowing(vKind.w); result = vec4(shown(c, vPos), t.a); }`],
+    facility + `in vec3 vPos, vNormal, vLight; in vec4 vKind; void main() { half4 t = texture(uDecals, vKind.xy); if (t.a < .01) discard; vec3 base = t.rgb * t.rgb, N = normalize(vNormal), V = normalize(vEye - vPos); vec3 c = lit(vPos, V, N, N, base, vKind.z, 0., baked(vLight.xy, vLight.z) * shaded(vPos)) + base * glowing(vKind.w); result = vec4(shown(c, vPos), t.a); }`],
   thing: [model + corner + `uniform mat4 uModel; out vec3 vPos, vNormal, vTint; out vec4 vTang, vKind; void main() { vPos = (uModel * vec4(position, 1.)).xyz; mat3 m = mat3(uModel); vNormal = m * normal; vTang = vec4(m * tang.xyz, tang.w); vTint = tint.rgb * tint.rgb; vKind = kind; gl_Position = place(vPos); }`,
-    facility + cube + `in vec3 vPos, vNormal, vTint; in vec4 vTang, vKind; ${own} void main() { int k = int(vKind.z + .5); ${veins} vec3 c = lit(vPos, V, N, Ng, base, s.z, METAL[k & 15], cube(N)) + burning(vTint); result = vec4(shown(c, vPos), 1.); }`],
+    facility + cube + `in vec3 vPos, vNormal, vTint; in vec4 vTang, vKind; ${own} void main() { int k = int(vKind.z + .5); ${veins} vec3 c = lit(vPos, V, N, Ng, base, s.z, METAL[k & 15], cube(N) * shaded(vPos)) + burning(vTint); result = vec4(shown(c, vPos), 1.); }`],
   thingMarks: [model + corner + `uniform mat4 uModel; out vec3 vPos, vNormal; out vec4 vKind; void main() { vPos = (uModel * vec4(position, 1.)).xyz; vNormal = mat3(uModel) * normal; vKind = kind; gl_Position = place(vPos); }`,
     facility + cube + `in vec3 vPos, vNormal; in vec4 vKind; ${own} void main() { half4 t = texture(uDecals, vKind.xy); if (t.a < .01) discard; vec3 base = t.rgb * t.rgb, N = normalize(vNormal), V = normalize(vEye - vPos); vec3 c = lit(vPos, V, N, N, base, vKind.z, 0., cube(N)) + base * burning(vec3(1.)); result = vec4(shown(c, vPos), t.a); }`],
   // Living things: light comes from six directions, colour and relief from two pictures. The faces of the subjects are drawn here, behind their visors.

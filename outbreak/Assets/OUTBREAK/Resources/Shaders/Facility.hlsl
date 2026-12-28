@@ -7,7 +7,7 @@
 
 TEXTURE2D_ARRAY(_ObAlbedo); SAMPLER(sampler_ObAlbedo); TEXTURE2D_ARRAY(_ObSurface); SAMPLER(sampler_ObSurface); TEXTURE2D_ARRAY(_ObLight); SAMPLER(sampler_ObLight);
 TEXTURE2D(_ObReflectMains); SAMPLER(sampler_ObReflectMains); TEXTURE2D(_ObReflectEmergency); TEXTURE2D(_ObDecals); SAMPLER(sampler_ObDecals);
-float _ObTime, _ObFog, _ObExposure, _ObPages; int _ObLamps; float4 _ObFogColor, _ObLampAt[6], _ObLampColor[6];
+float _ObTime, _ObFog, _ObExposure, _ObPages; int _ObLamps; float4 _ObFogColor, _ObLampAt[6], _ObLampColor[6]; int _ObShades, _ObSpots; float4 _ObShadeAt[5], _ObShadeTo[5], _ObSpotAt[8], _ObSpotIs[8];
 
 static const half METAL[16] = { 0, 0, 0, 1, .3, .85, .85, 0, 0, 0, 0, 0, 0, 0, 0, .2 };
 half Lum(half3 c) { return dot(c, half3(.2126, .7152, .0722)); }
@@ -63,6 +63,16 @@ half3 Lit(Place o, float3 pos, float3 V, float3 N, float3 Ng, half3 base, half r
     }
     return c;
 }
+// How much of the baked light a body lets through on its way here. A body is an egg: L is scaled so that it becomes a ball.
+half Shaded(float3 pos)
+{
+    half open = 1; for (int i = 0; i < _ObShades; i++)
+    {
+        float4 a = _ObShadeAt[i], b = _ObShadeTo[i]; float3 q = a.xyz - pos; q.y *= b.w; float dark = length(b.xyz); float3 L = normalize(float3(b.x, b.y * b.w, b.z)); float t = dot(q, L);
+        UNITY_BRANCH if (t > -.1 && t < 4) { float d = length(q - L * t), r0 = a.w * (1.1 + t * .30), r1 = a.w * .35, k = saturate((r0 - d) / (r0 - r1)); open *= 1 - dark * k * k * (3 - 2 * k) * smoothstep(-.1, .15, t) * (1 - t * .25); }
+    }
+    return open;
+}
 float3 Bumped(half2 s, float3 Ng, float4 tangent, half least) { half2 n = s * 2 - 1; float3 T = normalize(tangent.xyz - Ng * dot(Ng, tangent.xyz)), B = cross(Ng, T) * tangent.w; return normalize(Ng * sqrt(max(least, 1 - dot(n, n))) + T * n.x + B * n.y); }
 
 // Light for things that move: six colours, from -x, +x, -y, +y, -z, +z.
@@ -72,5 +82,27 @@ float Soft(float3 p)
 {
     float3 i = floor(p), f = frac(p); f = f * f * (3 - 2 * f);
     return lerp(lerp(lerp(Hash(i), Hash(i + float3(1, 0, 0)), f.x), lerp(Hash(i + float3(0, 1, 0)), Hash(i + float3(1, 1, 0)), f.x), f.y), lerp(lerp(Hash(i + float3(0, 0, 1)), Hash(i + float3(1, 0, 1)), f.x), lerp(Hash(i + float3(0, 1, 1)), Hash(i + float3(1, 1, 1)), f.x), f.y), f.z) * 2 - 1;
+}
+// What a room has taken on: water that lies on its floor and ripples, and growth that creeps out of its nodes. See Show/Traces.cs.
+float3 Trace(float3 pos, float3 Ng, inout float3 N, inout half3 base, inout half rough)
+{
+    float3 burn = 0; for (int i = 0; i < _ObSpots; i++)
+    {
+        float4 a = _ObSpotAt[i], w = _ObSpotIs[i]; float3 v = pos - a.xyz; float d = length(v) / a.w; UNITY_BRANCH if (d > 1) continue; float n = Soft(pos * 3.1 + w.w) * .6 + Soft(pos * 8.3) * .3;
+        UNITY_BRANCH if (w.x < 1.5)
+        {
+            if (Ng.y < .6 || abs(v.y) > .25) continue; float k = 1 - smoothstep(.80, 1, d + n * .30 + (1 - w.y) * .8); base *= .45 + .55 * smoothstep(.6, 1, d + n * .3 + (1 - w.y) * .6); rough = lerp(rough, .05, k);
+            float q = length(v.xz), f = q - w.z * .55, r = sin(f * 70) * exp(-w.z * 1.8 - abs(f) * 16) * .35 * k; N = normalize(lerp(N, Ng, k * .92) + float3(v.x, 0, v.z) / max(q, .01) * r);
+        }
+        else
+        {
+            float m = w.y * 1.35 - d + n * .62, c = smoothstep(.10, .30, m), e = Soft(pos * 5.2 + 7) + .5 * Soft(pos * 12), vein = (1 - smoothstep(.02, .20, abs(e))) * smoothstep(-.30, .05, m), k = max(c * .93, vein * .85); if (k < .01) continue;
+#if !defined(OB_CHEAP)
+            N = normalize(N + float3(Soft(pos * 9), Soft(pos * 9 + 31), Soft(pos * 9 + 67)) * .55 * k);
+#endif
+            base = lerp(base, lerp(lerp(half3(.060, .030, .022), half3(.20, .062, .055), saturate(.5 + e)), half3(.095, .012, .018), vein), k); rough = lerp(rough, .30 + .25 * abs(e), k); burn += float3(.16, .020, .022) * vein * k * (.25 + .75 * pow(saturate(.5 + .5 * sin(w.z - d * 7)), 3)) * w.y;
+        }
+    }
+    return burn;
 }
 #endif
