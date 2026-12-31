@@ -45,11 +45,13 @@ namespace Outbreak.Simulation
         /// <summary>When somebody last opened, shut or pushed this. For whoever looks for traces.</summary>
         public float StirredAt(int device) => device >= 0 && device < stirred.Length ? stirred[device] : -99;
 
+        static readonly string[] Sealed = { "secret_gate", "secret_gate2" };
         /// <summary>Nothing to repair and nowhere to leave to: baskets, trolleys, screens, and a few things that help.</summary>
         void PrepareSeek()
         {
             state.extraction = -1; state.power = 0xFF; darkZones = 0; Remember(); if (Nightmare) { state.power = 0; darkZones = 0xFF; foreach (DeviceDef d in level.devices) if (d.kind == DeviceKind.Cabinet && d.breakable && rng.Chance(0.22f)) state.devices[d.id].Set(DeviceFlags.Broken, true); }
             foreach (DeviceDef d in level.devices) if (d.kind == DeviceKind.Cabinet && !state.devices[d.id].Has(DeviceFlags.Broken)) state.devices[d.id].value = d.look == "panel" || d.look == "hatch" ? 0 : rng.Chance(0.35f) ? 0 : 1;
+            foreach (string g in Sealed) { int d = Dev(g); if (d >= 0) { state.devices[d].Set(DeviceFlags.Locked, true); state.devices[d].value = 0; } }
             foreach (Spot s in level.spots) if (s.kind == SpotKind.Item && s.tag != null && Enum.TryParse(s.tag, out ItemKind k)) Spawn(k, s.position, s.yaw);
             List<Spot> gear = level.Spots(SpotKind.Equipment); rng.Shuffle(gear); ItemKind[] helps = { ItemKind.Decoy, ItemKind.Decoy, ItemKind.MotionDetector, ItemKind.Decoy, ItemKind.Distraction, ItemKind.MotionDetector, ItemKind.Can, ItemKind.Box, ItemKind.Can, ItemKind.Box, ItemKind.Can, ItemKind.Can };
             for (int i = 0; i < Math.Min(helps.Length, gear.Count); i++) Spawn(helps[i], gear[i].position + Vec3.Up * 0.05f, rng.Range(0, Mathx.Tau), Charges(helps[i]));
@@ -146,7 +148,7 @@ namespace Outbreak.Simulation
         void PulledSeek(Actor a, int i, string name)
         {
             if (name == "hs_lights") { if (darkAgain > 0) { Say(EventKind.DeviceDenied, a.index, i, level.devices[i].position); return; } darkFor = Sb.lightsOut; darkAgain = Sb.lightsAgain; state.power = 0; Say(EventKind.PowerOut, a.index, -1, level.devices[i].position); a.tasks++; Merits(a, Merit.Objective); }
-            else if (name == "hs_route") { state.devices[i].Set(DeviceFlags.Done, true); foreach (string s in new[] { "secret_gate", "secret_gate2" }) { int d = Dev(s); if (d < 0) continue; state.devices[d].Set(DeviceFlags.Locked, false); state.devices[d].goal = 1; state.devices[d].rate = 0.5f; MakeNoise(level.devices[d].position, 26, -1); Say(EventKind.Secret, a.index, d, level.devices[d].position); } a.tasks++; Merits(a, Merit.Objective); }
+            else if (name == "hs_route") { state.devices[i].Set(DeviceFlags.Done, true); foreach (string s in Sealed) { int d = Dev(s); if (d < 0) continue; state.devices[d].Set(DeviceFlags.Locked, false); state.devices[d].goal = 1; state.devices[d].rate = 0.5f; MakeNoise(level.devices[d].position, 26, -1); Say(EventKind.Secret, a.index, d, level.devices[d].position); } a.tasks++; Merits(a, Merit.Objective); }
         }
 
         // ---- what goes on all the time

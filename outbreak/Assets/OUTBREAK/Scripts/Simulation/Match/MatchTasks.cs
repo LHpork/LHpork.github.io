@@ -11,7 +11,7 @@ namespace Outbreak.Simulation
         readonly bool[] sealedDoor = new bool[256];
         readonly PathAgent survivorLegs = new PathAgent { radius = 0.2f, height = 0.7f };
 
-        int Dev(string name) => level.Device(name)?.id ?? -1;
+        public int Dev(string name) => level.Device(name)?.id ?? -1;
         ushort Ref(string name) { int i = Dev(name); return i < 0 ? (ushort)0xFFFF : (ushort)i; }
 
         /// <summary>Where the players stand is known: work out what can be reached from there past the doors that are sealed now.</summary>

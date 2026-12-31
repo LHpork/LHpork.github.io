@@ -80,6 +80,7 @@ namespace Outbreak.Simulation
             types["root"] = new[] { B(0, 0.18f, 0, 0.7f, 0.36f, 4f, Organic, Hold) };
             types["vat"] = new[] { B(0, 0.3f, 0, 3f, 0.6f, 3f), B(0, 2.6f, 0, 2.3f, 4f, 2.3f, Glass, Clear), B(0, 4.9f, 0, 3f, 0.6f, 3f) };
             types["seat"] = new[] { B(0, 0.45f, 0, 0.6f, 0.1f, 0.6f, Fabric), B(0, 0.9f, -0.27f, 0.6f, 0.9f, 0.08f, Fabric), B(0, 0.22f, 0, 0.5f, 0.44f, 0.5f) };
+            types["hoop"] = new[] { B(0, 3.0f, -0.3f, 1.4f, 1.0f, 0.06f, Plastic), B(0, 1.7f, -0.6f, 0.16f, 3.4f, 0.16f, Metal, Hold), B(0, 0.1f, -0.6f, 0.9f, 0.2f, 0.8f), B(0, 2.62f, 0, 0.5f, 0.04f, 0.5f, Metal, Clear | Small) };
             types["hatchrim"] = new Part[0];
             types["extinguisher"] = new Part[0];
             types["sign"] = new Part[0];
