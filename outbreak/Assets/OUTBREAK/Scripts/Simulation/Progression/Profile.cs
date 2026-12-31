@@ -7,7 +7,8 @@ namespace Outbreak.Simulation
     /// <summary>One player's career, as it is saved.</summary>
     public sealed class Profile
     {
-        public const int Version = 1; public string name = "SUBJECT"; public long token; public int xp, tokens; public int[] career = new int[(int)Stat.Count]; public ushort notes; public readonly HashSet<string> secrets = new HashSet<string>(); public readonly HashSet<int> owned = new HashSet<int>(); public Cosmetics.Outfit outfit; public readonly Dictionary<int, int> missions = new Dictionary<int, int>(); public readonly HashSet<int> claimed = new HashSet<int>(); public readonly HashSet<string> feats = new HashSet<string>(); public bool trained; public int best;
+        public const int Version = 2; public string name = "SUBJECT"; public long token; public int xp, tokens; public int[] career = new int[(int)Stat.Count]; public ushort notes; public readonly HashSet<string> secrets = new HashSet<string>(); public readonly HashSet<int> owned = new HashSet<int>(); public Cosmetics.Outfit outfit; public readonly Dictionary<int, int> missions = new Dictionary<int, int>(); public readonly HashSet<int> claimed = new HashSet<int>(); public readonly HashSet<string> feats = new HashSet<string>(); public bool trained; public int best; /// <summary>Hide and seek: seconds hidden in each room, over a career.</summary>
+        public readonly Dictionary<string, int> places = new Dictionary<string, int>(); public string Favourite { get { string f = ""; int most = 0; foreach (var p in places) if (p.Value > most) { most = p.Value; f = p.Key; } return f; } }
         /// <summary>People this player does not want to hear or meet. account -> name.</summary>
         public readonly Dictionary<string, string> muted = new Dictionary<string, string>(), blocked = new Dictionary<string, string>();
 
@@ -24,7 +25,7 @@ namespace Outbreak.Simulation
             var g = new Gain { levelBefore = Level }; g.lines.AddRange(t.Reward(s, me)); foreach (Tally.Line l in g.lines) g.xp += l.xp; foreach (int n in t.notes) if (n >= 1 && n <= Lore.Count) notes |= (ushort)(1 << (n - 1)); secrets.UnionWith(t.secrets);
             if (s.mode == GameMode.Training) { trained |= t[Stat.Escapes] > 0; } else
             {
-                for (int i = 0; i < career.Length; i++) career[i] += t.n[i]; int found = 0; for (int i = 0; i < Lore.Count; i++) if ((notes & 1 << i) != 0) found++; career[(int)Stat.Notes] = found; career[(int)Stat.Secrets] = secrets.Count; best = Math.Max(best, g.xp);
+                for (int i = 0; i < career.Length; i++) career[i] = i == (int)Stat.LongestHidden ? Math.Max(career[i], t.n[i]) : career[i] + t.n[i]; foreach (var p in t.places) if (p.Value >= 1) places[p.Key] = (places.TryGetValue(p.Key, out int had) ? had : 0) + (int)p.Value; int found = 0; for (int i = 0; i < Lore.Count; i++) if ((notes & 1 << i) != 0) found++; career[(int)Stat.Notes] = found; career[(int)Stat.Secrets] = secrets.Count; best = Math.Max(best, g.xp);
                 foreach (Mission m in Missions.Today(utc)) { if (claimed.Contains(m.id)) continue; missions.TryGetValue(m.id, out int have); have += t[m.stat]; missions[m.id] = have; if (have < m.goal) continue; claimed.Add(m.id); g.xp += m.xp; g.tokens += m.tokens; g.missionsDone.Add(m.text); g.lines.Add(new Tally.Line { text = m.text.ToUpperInvariant(), xp = m.xp }); }
                 foreach (var f in Feats.All) if (!feats.Contains(f.name) && career[(int)f.stat] >= f.goal) { feats.Add(f.name); g.featsDone.Add(f.name); }
             }
@@ -43,7 +44,7 @@ namespace Outbreak.Simulation
         {
             int version = Version; w.Count(ref version); if (version < 1 || version > Version) { w.Fail(); return; } w.Text(ref name, 24); w.Long(ref token); w.Int(ref xp); w.Int(ref tokens); int n = career.Length; w.Count(ref n); if (n < 0 || n > 200) { w.Fail(); return; } for (int i = 0; i < n; i++) { int v = i < career.Length ? career[i] : 0; w.Int(ref v); if (i < career.Length) career[i] = v; }
             w.UShort(ref notes); Set(w, secrets, (ref string s) => w.Text(ref s)); Set(w, owned, (ref int v) => w.Int(ref v)); uint look = outfit.Look; ushort h = outfit.LookHead, b = outfit.LookBack; w.UInt(ref look); w.UShort(ref h); w.UShort(ref b); if (!w.writing) outfit = Cosmetics.Outfit.From(look, h, b);
-            Map(w, missions, (ref int k) => w.Int(ref k), (ref int v) => w.Int(ref v)); Set(w, claimed, (ref int v) => w.Int(ref v)); Set(w, feats, (ref string s) => w.Text(ref s)); w.Bool(ref trained); w.Int(ref best); Map(w, muted, (ref string k) => w.Text(ref k), (ref string v) => w.Text(ref v)); Map(w, blocked, (ref string k) => w.Text(ref k), (ref string v) => w.Text(ref v));
+            Map(w, missions, (ref int k) => w.Int(ref k), (ref int v) => w.Int(ref v)); Set(w, claimed, (ref int v) => w.Int(ref v)); Set(w, feats, (ref string s) => w.Text(ref s)); w.Bool(ref trained); w.Int(ref best); Map(w, muted, (ref string k) => w.Text(ref k), (ref string v) => w.Text(ref v)); Map(w, blocked, (ref string k) => w.Text(ref k), (ref string v) => w.Text(ref v)); if (version >= 2) Map(w, places, (ref string k) => w.Text(ref k), (ref int v) => w.Int(ref v)); else places.Clear();
         }
         delegate void One<T>(ref T v);
         static void Set<T>(Wire w, HashSet<T> set, One<T> one) { int n = set.Count; w.Count(ref n); if (n < 0 || n > 5000) { w.Fail(); return; } if (w.writing) { foreach (T v in set) { T c = v; one(ref c); } return; } set.Clear(); for (int i = 0; i < n && !w.Bad; i++) { T c = default; one(ref c); set.Add(c); } }

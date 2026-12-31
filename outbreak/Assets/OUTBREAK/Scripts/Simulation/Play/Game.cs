@@ -132,9 +132,15 @@ namespace Outbreak.Simulation
         void Come() { if (coming == "") return; if (InMatch && wish == null || Lobby == null) { coming = ""; return; } if (Arrived < 1) return; coming = ""; if (wish != null) { SoloPlan p = wish; wish = null; if (CanDescend) Start(p); return; } if (comingAll) Begin(); else if (Mine != null && !Mine.ready) ToggleReady(); }
 
         public void ToggleReady() { Seat s = Mine; if (s == null || InMatch) return; if (Coming) { coming = ""; sound.Flat("ui_slide", 0.7f, 1, 0, Bus.Interface); return; } if (!s.ready && Holds(Lobby.rules.level, false)) { sound.Flat("ui_ok", 0.7f, 1, 0, Bus.Interface); return; } Client.SetReady(!s.ready); sound.Flat(s.ready ? "ui_slide" : "ui_ok", 0.7f, 1, 0, Bus.Interface); } public Seat Mine => Lobby != null && Seat >= 0 ? Lobby.seats[Seat] : null;
+        /// <summary>Hide and seek is being played.</summary>
+        public bool Seeks => InMatch && State != null && State.mode == GameMode.HideSeek;
+        /// <summary>Whoever runs the lobby can take everybody back to it.</summary>
+        public bool MatchHost => InMatch && IsHost; public void ToLobby() { if (MatchHost) session.Host.Back(); }
+        /// <summary>After a round of hide and seek: stay for the next.</summary>
+        public void NextRound() { Seat s = Mine; if (s == null || live == null || live.phase != MatchPhase.Results) return; Client.SetReady(!s.ready); sound.Flat(s.ready ? "ui_slide" : "ui_ok", 0.7f, 1, 0, Bus.Interface); }
         /// <summary>The host may begin at once; bots take the places that are empty.</summary>
         public void Begin() => Begin(Lobby?.rules.level); void Begin(string level) { if (IsHost && !InMatch && !Holds(level, true)) Client.StartNow(); }
-        public void Solo(GameMode mode) { if (!IsHost || InMatch || mode >= GameMode.Story) return; MatchRules r = MatchRules.For(mode); Rules(r); session.Host.Open(false); Begin(r.level); }
+        public void Solo(GameMode mode) { if (!IsHost || InMatch || MatchRules.For(mode).Solo) return; MatchRules r = mode == GameMode.HideSeek ? MatchRules.For(Lobby.rules.seek) : MatchRules.For(mode); Rules(r); session.Host.Open(false); Begin(r.level); }
         public void Rules(MatchRules r) { if (IsHost && !InMatch) { r.Clean(); Client.SetRules(r); } }
         MatchRules before; public bool CanTrain => IsHost && Alone && !InMatch;
         public void Train() { if (!CanTrain) { Tell("Training is for one. Leave this lobby first.", true); return; } before = Lobby.rules.mode == GameMode.Training ? new MatchRules() : Lobby.rules; session.Host.Open(false); MatchRules r = MatchRules.For(GameMode.Training); Rules(r); Begin(r.level); }
@@ -236,7 +242,7 @@ namespace Outbreak.Simulation
         }
         void Book()
         {
-            booked = true; if (Me == null || !Me.used) return; if (live.mode >= GameMode.Story) { Kept(0); return; } finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready && online.Keeps) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); }
+            booked = true; if (Me == null || !Me.used) return; if (Run != null) { Kept(0); return; } screens.Remember(live); finishedSeat = Seat; tally.Close(live, Seat); medals = Tally.Medals(live); gain = profile.Book(tally, live, Seat, utc()); Changed(); Save(); if (online.Ready && online.Keeps) { online.Score("escapes", profile.career[(int)Stat.Escapes]); online.Score("rescues", profile.career[(int)Stat.Rescues]); online.Score("infections", profile.career[(int)Stat.Infections]); online.Score("hidden", profile.career[(int)Stat.HiderWins]); online.Score("catches", profile.career[(int)Stat.Catches]); }
         }
 
         /// <summary>What happens in the very first moment arrives before the place has been entered.</summary>
@@ -254,7 +260,7 @@ namespace Outbreak.Simulation
             dt = Mathx.Clamp(dt, 0, 0.1f); time += dt; NoticeLeft = Math.Max(0, NoticeLeft - dt); online.Update(dt); Arrive(dt); if (!InMatch) { Seek(dt); SeekCode(dt); if (finder == null && files.network && (findIn -= dt) <= 0) { findIn = 5; try { finder = openFinder(""); } catch (SocketException) { } } finder?.Update(dt); } else if (finder != null) { finder.Dispose(); finder = null; }
             if (session.Status == SessionStatus.Ended) { Tell(session.Ended, true); bool wasMatch = InMatch; if (wasMatch && !booked) Book(); OpenOwn(new MatchRules(), false); } session.Update(dt, body.pose); Hook(); Follow(); Come(); Attend(dt); arriving = Math.Max(0, arriving - dt); pushed = body.Main == 1 ? rig.leftStick : rig.rightStick;
             if (live == null) Rest(dt); place.Follow(State); screens.Point(body, rig, dt); body.atScreen[0] = screens.Holds(0); body.atScreen[1] = screens.Holds(1); body.buzzes.Clear(); body.Update(dt, rig, State, live != null ? Seat : -1); Pose me = body.pose; if (Me != null) Me.pose = me; sight.Look(me.head, me.headRot.Forward, 1.15f);
-            sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head)); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
+            sound.company = live == null && Lobby != null ? Lobby.Count - 1 : 0; sound.Update(new Ear { head = me.head, velocity = me.velocity, turn = me.headRot, under = Under(me.head) }, live, Seat, dt); Speech(dt); if (live != null) { if (live.phase == MatchPhase.Results && !booked) Book(); if (Me != null && Me.InPlay) tally.Passed(dt, place.level.RoomAt(me.head), live.mode == GameMode.HideSeek && live.phase == MatchPhase.Hunt && Me.Survivor); cast.Match(live, Seat, me, sound.Fear, talk, settings.personalSpace, dt); } else cast.Lobby(Client, me, profile.outfit.Look, profile.outfit.LookHead, profile.outfit.LookBack, talk, settings.personalSpace, dt);
             particles.flashes = settings.reducedFlashes ? 0.25f : 1; remains.amount = settings.gore; particles.Update(me.head, live, dt); remains.Update(live, dt); unrest.Update(live, me, Seat, dt); screens.Update(dt); Ache(dt); Teach(dt); stage?.Update(dt); if (saveIn >= 0 && (saveIn -= dt) <= 0) Save(); if (Shared && IsHost && (tellIn -= dt) <= 0) { tellIn = 15; online.Describe(Lobby.Count, Lobby.rules.mode, Lobby.isPublic, InMatch); }
         }
         /// <summary>How much being hurt shows at the edge of the view, 0 to 1. The middle always stays clear, and whoever does not want it does not get it.</summary>

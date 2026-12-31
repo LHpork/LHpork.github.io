@@ -62,7 +62,7 @@ namespace Outbreak.Simulation
             }
             foreach (Actor a in state.actors)
             {
-                if (!a.InPlay || a.life == Life.Dying || a.index == it.holder) continue; Vec3 off = it.position - a.pose.head; if (off.y > 0.4f || off.y < -2) continue; off.y = 0; float room = w.radius + (a.creature == Creature.Brute || a.creature == Creature.Warden ? 0.42f : 0.20f), d = off.Length; Vec3 v = a.pose.velocity.Flat;
+                if (!a.InPlay || a.life == Life.Dying || a.index == it.holder) continue; Vec3 off = it.position - a.pose.head; if (off.y > 0.4f || off.y < -2 || it.kind == ItemKind.Basket && a.pose.head.y < it.position.y + 0.45f && off.FlatLength < 0.45f) continue; off.y = 0; float room = w.radius + (a.creature == Creature.Brute || a.creature == Creature.Warden ? 0.42f : 0.20f), d = off.Length; Vec3 v = a.pose.velocity.Flat;
                 if (d < room)
                 {
                     Vec3 way = d > 0.02f ? off / d : v.Normalized; float into = Vec3.Dot(v, way), strength = a.creature == Creature.Brute || a.creature == Creature.Warden ? 1.15f : wheels ? 0.95f : 0.5f; if (into > 0.1f) { float now = Vec3.Dot(it.velocity, way); if (now < into * strength) { it.velocity += way * Math.Min(into * strength - now, (a.act == Act.Charge ? 90 : 16) * dt * (wheels ? 1 : 0.6f) * strength); c.turn += (off.x * v.z - off.z * v.x) * -2.4f * dt; } if (it.asleep && into > 0.3f) it.asleep = false; it.rest = 0; }

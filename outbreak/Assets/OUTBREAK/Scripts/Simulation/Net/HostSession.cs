@@ -47,9 +47,9 @@ namespace Outbreak.Simulation
         bool forced;
 
         /// <summary>Everybody gets a body, bots fill up, and it begins.</summary>
-        public void StartMatch()
+        public void StartMatch(MatchRules again = null)
         {
-            forced = false; MatchRules rules = Chosen(); uint seed = rng.Next(); Match = new Match(rules, balance, seed); var ids = new List<string>(); foreach (Seat s in lobby.seats) { spectates[s.index] = false; if (s.taken && s.connected) { s.waiting = false; Match.Join(s.index, s.name, false, s.look, s.lookHead, s.lookBack); ids.Add(s.account); lobby.queue.Decline(s.account, s.declines); } }
+            forced = false; MatchRules rules = again ?? Chosen(); uint seed = rng.Next(); Match = new Match(rules, balance, seed); var ids = new List<string>(); foreach (Seat s in lobby.seats) { spectates[s.index] = false; if (s.taken && s.connected) { s.waiting = false; Match.Join(s.index, s.name, false, s.look, s.lookHead, s.lookBack); ids.Add(s.account); lobby.queue.Decline(s.account, s.declines); } }
             int bots = 0; if (rules.fillWithBots) for (int i = 0; i < MatchState.Players && ids.Count + bots < rules.fill; i++) if (!Match.Actors[i].used) { Match.Join(i, BotNames[(i + (int)(seed % 7)) % BotNames.Length], true, rng.Next()); bots++; }
             var alphas = new List<int>(); foreach (string id in lobby.queue.Pick(AlphaQueue.Line(ids, bots, rules.alphas), rules.alphas, seed)) if (id.StartsWith("bot ")) { int at = (int)(seed / 7 % MatchState.Players); for (int k = 0; k < MatchState.Players; k++) { int i = (at + k) % MatchState.Players; if (Match.Actors[i].used && Match.Actors[i].bot && !alphas.Contains(i)) { alphas.Add(i); break; } } } else foreach (Seat s in lobby.seats) if (s.taken && s.connected && s.account == id && Match.Actors[s.index].used && alphas.Count < rules.alphas) { alphas.Add(s.index); break; }
             for (int i = 0; i < MatchState.Players && alphas.Count < rules.alphas; i++) if (Match.Actors[i].used && !alphas.Contains(i)) alphas.Add(i); prepare?.Invoke(Match); Match.Begin(alphas); if (ids.Count == 0) { Match = null; return; } lobby.phase = LobbyPhase.Playing; lobby.matches++; foreach (Seat s in lobby.seats) { s.ready = false; s.vote = -1; s.waits = lobby.queue.Of(s.account).wait; } lobbyChanged = true; Fresh(); byte[] start = StartMessage(); foreach (Peer p in peers.Values) if (p.seat >= 0) { Forget(p); p.channel.Queue(start); }
@@ -60,12 +60,15 @@ namespace Outbreak.Simulation
         void Forget(Peer p) { p.sure = new ushort[records.Length]; p.sent = new ushort[records.Length]; p.sentAt = new float[records.Length]; p.anyPose = p.here = false; }
 
         /// <summary>Nobody else is reading the results: straight back.</summary>
-        public void SkipResults() { if (Match != null && Match.Over && Humans <= 1) Match.state.phaseTime = Math.Min(Match.state.phaseTime, 0.1f); }
+        public void SkipResults() { if (Match != null && !Match.rules.Seek && Match.Over && Humans <= 1) Match.state.phaseTime = Math.Min(Match.state.phaseTime, 0.1f); }
+
+        /// <summary>The host has had enough rounds: everybody back to the lobby.</summary>
+        public void Back() { if (Match == null || !Match.Over) return; foreach (Seat s in lobby.seats) s.ready = false; Match.state.phaseTime = 0; }
 
         /// <summary>In a public lobby the votes decide the mode; in a private one the host does.</summary>
         MatchRules Chosen()
         {
-            if (!lobby.isPublic) return lobby.rules; int[] votes = new int[LobbyState.Votable.Length]; int most = 0; foreach (Seat s in lobby.seats) if (s.taken && s.vote >= 0 && s.vote < votes.Length) most = Math.Max(most, ++votes[s.vote]); if (most == 0) return MatchRules.For(lobby.rules.mode); var best = new List<int>(); for (int i = 0; i < votes.Length; i++) if (votes[i] == most) best.Add(i); return MatchRules.For(LobbyState.Votable[best[rng.Range(0, best.Count)]]);
+            if (!lobby.isPublic) return lobby.rules; int[] votes = new int[LobbyState.Votable.Length]; int most = 0; foreach (Seat s in lobby.seats) if (s.taken && s.vote >= 0 && s.vote < votes.Length) most = Math.Max(most, ++votes[s.vote]); if (most == 0) return lobby.rules.Seek ? MatchRules.For(lobby.rules.seek) : MatchRules.For(lobby.rules.mode); var best = new List<int>(); for (int i = 0; i < votes.Length; i++) if (votes[i] == most) best.Add(i); GameMode won = LobbyState.Votable[best[rng.Range(0, best.Count)]]; return won == GameMode.HideSeek ? MatchRules.For(lobby.rules.seek) : MatchRules.For(won);
         }
 
         void StepMatch(float dt)
@@ -73,7 +76,14 @@ namespace Outbreak.Simulation
             owed = Math.Min(owed + dt, 0.25f); bool ran = false; while (owed >= Protocol.Tick) { owed -= Protocol.Tick; Match.Step(Protocol.Tick); ran = true; } if (!ran) return;
             if (Match.events.Count > 0) { foreach (Peer p in peers.Values) if (p.seat >= 0) Tell(p, Match.events); Match.events.Clear(); }
             Poses(); if ((stateIn -= Protocol.Tick) <= 0) { stateIn += Protocol.StateEvery; Compare(); foreach (Peer p in peers.Values) if (p.seat >= 0 && p.here) Records(p); }
-            if (Match.Over && Match.state.phaseTime <= 0) { onFinished?.Invoke(Match.report); Match = null; lobby.phase = LobbyPhase.Gathering; lobbyChanged = true; foreach (Seat s in lobby.seats) { s.waiting = false; } byte[] b = Protocol.Pack(Msg.Back); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(b); }
+            if (Match.Over && Match.rules.Seek && Again()) return; if (Match.Over && Match.state.phaseTime <= 0) { onFinished?.Invoke(Match.report); Match = null; lobby.phase = LobbyPhase.Gathering; lobbyChanged = true; foreach (Seat s in lobby.seats) { s.waiting = false; } byte[] b = Protocol.Pack(Msg.Back); foreach (Peer p in peers.Values) if (p.seat >= 0) p.channel.Queue(b); }
+        }
+
+        /// <summary>Hide and seek goes straight into the next round: at once when everybody wants to, and when the time is up if at least half of them do. The lobby is not in between.</summary>
+        bool Again()
+        {
+            int here = 0, ready = 0; foreach (Seat s in lobby.seats) if (s.taken && s.connected) { here++; if (s.ready) ready++; } bool up = Match.state.phaseTime <= 0; if (here == 0 || ready == 0 || (up ? ready * 2 < here : ready < here || Match.state.phaseTime > balance.seek.results - 2)) return false;
+            onFinished?.Invoke(Match.report); MatchRules same = Match.rules.Copy(); if (!lobby.isPublic && lobby.rules.Seek) same = lobby.rules.Copy(); StartMatch(same); return true;
         }
 
         void Tell(Peer p, List<GameEvent> events)

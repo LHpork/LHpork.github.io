@@ -63,7 +63,7 @@ namespace Outbreak.Simulation
                 else if (S.showHints || d.aimed.Any) { if (d.aimed.Any) { if (d.aimed.able) { Line("E", d.aimed.verb, Ink.White); y -= 8; Shade(u, d.aimed.name, X, y, 22, Ink.Cyan, "bold", 0.5f); y += 40; } else { Shade(u, d.aimed.name + ": " + d.aimed.verb, X, y, 26, Ink.Amber, "bold", 0.5f); y += 44; } } if (d.Climbs && S.showHints) Line("SPACE", "CLIMB", Ink.White); }
             }
             if (!plays || d.Cursor && !d.band) { if (!g.InMatch && !d.Cursor && S.showHints && d.since < 40) { Shade(u, "Look at a screen and click. W A S D to walk, H for all keys.", X, H - 70, 26, Ink.White, "body", 0.5f); } return; }
-            if (S.showHints && !d.band) { if (r != null) Way(u, r, W, H); } if (a.Survivor) Carried(u, d, s, a, r, W, H); else Claws(u, a, W, H); if (!d.band) State_(u, a, r, H);
+            if (S.showHints && !d.band) { if (r != null) Way(u, r, W, H); } if (a.Survivor || a.item0 >= 0 || a.item1 >= 0) Carried(u, d, s, a, r, W, H); else if (!g.Seeks) Claws(u, a, W, H); if (g.Seeks && !d.band) Dials(u, a, W, H); if (!d.band) State_(u, a, r, H);
         }
 
         /// <summary>What to do, and where: a mark on the place itself, or at the edge of the picture on the side where it is.</summary>
@@ -77,7 +77,7 @@ namespace Outbreak.Simulation
 
         void State_(Ui u, Actor a, Solo r, float H)
         {
-            float y = H - 60; void Row(string icon, float v, uint c, bool warn) { u.Box(28, y - 6, 236, 32, 0x7005080A, 8); u.Icon(icon, 48, y + 10, 26, warn && time % 0.6f < 0.3f ? Ink.White : c); u.Bar(72, y + 4, 180, 12, v, c); y -= 38; }
+            if (g.Seeks) { if (a.Survivor) { u.Box(28, H - 66, 236, 32, 0x7005080A, 8); u.Icon("sound", 48, H - 50, 26, Ink.Cyan); u.Bar(72, H - 56, 180, 12, a.noise, a.noise > 0.6f ? Ink.Amber : Ink.Cyan); } return; } float y = H - 60; void Row(string icon, float v, uint c, bool warn) { u.Box(28, y - 6, 236, 32, 0x7005080A, 8); u.Icon(icon, 48, y + 10, 26, warn && time % 0.6f < 0.3f ? Ink.White : c); u.Bar(72, y + 4, 180, 12, v, c); y -= 38; }
             if (a.Survivor) { Row("sound", a.noise, a.noise > 0.6f ? Ink.Amber : Ink.Cyan, false); if (a.infection > 0.01f) Row("bio", a.infection, Ink.Toxic, a.infection > 0.6f); } Row("heart", a.health / 100, a.health < 40 ? Ink.Red : Ink.Green, a.health < 40);
             if (r != null && r.save.Has(r.Chosen) && a.Survivor) { AbilityInfo i = AbilityInfo.Of(r.Chosen); bool ready = r.AbilityCool <= 0; y -= 10; Key(u, 30, y, "R", ready ? i.name : r.AbilityLeft > 0 ? "NOW" : (int)Math.Ceiling(r.AbilityCool) + " s", ready ? Ink.Toxic : Ink.Grey, 20); }
             else if (g.desk.since < 60) { y -= 10; Key(u, 30, y, "TAB", "ORDERS, MAKE", Ink.Grey, 20); y -= 38; Key(u, 30, y, "H", "ALL KEYS", Ink.Grey, 20); }
@@ -109,7 +109,7 @@ namespace Outbreak.Simulation
         static readonly (string key, string what)[] keyList =
         {
             ("W A S D", "Walk. With SHIFT you run, and that can be heard."), ("MOUSE", "Look around. Click on screens."), ("SPACE", "Jump. At an edge, a ladder or a pipe: hold on, then W to climb."), ("C", "Duck and creep. While climbing: let go."), ("E", "Take, open, pull, press, put in. Keep it down to turn wheels and to help."),
-            ("CLICK", "Strike or fire with what you hold, or use it."), ("G   X   Q", "Throw it. Put it down. The other hand."), ("F  1 to 9  Z", "To the belt, and from there. Z: the weapon at your hip."), ("R", "Reload. Otherwise your ability, when you play alone."), ("TAB", "The band: what to do, how you are, MAKE."), ("ESC", "Pause, settings. H shows and hides the keys. V to talk.")
+            ("CLICK", "Strike or fire with what you hold, or use it."), ("G   X   Q", "Throw it. Put it down. The other hand."), ("F  1 to 9  Z", "To the belt, and from there. Z: the weapon at your hip."), ("R", "Reload. Otherwise your ability, when you play alone."), ("1  2  3  4", "Hide and seek: what you can do, as hider or seeker."), ("TAB", "The band: what to do, how you are, MAKE."), ("ESC", "Pause, settings. H shows and hides the keys. V to talk.")
         };
         void KeyList(Ui u, float x, float y, float w, float step, float size) { step = Math.Min(step, 52); for (int i = 0; i < keyList.Length; i++) { u.Text(keyList[i].key, x + 170, y + i * step, size, Ink.Teal, "bold", 1); u.Text(keyList[i].what, x + 200, y + i * step, size, Ink.White, "body"); } }
         void Keys_(Ui u, float W, float H) { float w = 1060, h = 760, x = (W - w) / 2, y = (H - h) / 2; u.Box(x, y, w, h, Ink.Back, 24); u.Edge(x, y, w, h, Ink.Teal, 24, 3); u.Text("KEYS", x + 40, y + 24, 50, Ink.White, "title"); Key(u, x + w - 190, y + 34, "H", "CLOSE", Ink.Grey, 24); KeyList(u, x + 10, y + 124, w - 20, 54, 27); }

@@ -20,7 +20,7 @@ namespace Outbreak.Simulation
         // hiders: quiet hands, a leap out of the place, a noise elsewhere, a blur
         public float quietTime = 8, quietCool = 24, quietLoud = 0.25f, leapSpeed = 5.6f, leapCool = 28, lureCool = 24, lureRange = 13, lureAfter = 1.4f, veilTime = 5, veilCool = 40, veil = 0.62f;
         /// <summary>Nobody holds their breath for ever: whoever stays in one place this long lets out a cough, the last minute twice as often.</summary>
-        public float tellEvery = 85, tellClassic = 24, tellLoud = 11, tellMoved = 4;
+        public float tellEvery = 85, tellClassic = 14, tellLoud = 11, tellMoved = 4;
         public float Tell(SeekKind k) => k == SeekKind.Classic ? tellClassic : tellEvery;
         public float lightsOut = 25, lightsAgain = 75, pried = 1.3f;
         public int catches = 50, hardCatch = 20, quick = 25, tracked = 10, seekersWin = 60, hidden = 5, escape = 25, nerves = 15, fooled = 20, found = 15, hardPlace = 10, hidersWin = 100, objective = 20;
@@ -76,7 +76,14 @@ namespace Outbreak.Simulation
         {
             if (Over) return; state.finished = (byte)left; report.length = rules.length - state.clock; report.escaped = left; report.outbreak = left == 0; ushort all = (ushort)Mathx.Clamp(rules.length - state.clock, 0, 999);
             foreach (Actor a in state.actors) { if (!a.used || a.index >= MatchState.Players) continue; DropAll(a); a.doing = Knack.None; a.hidden = 0; if (a.Survivor && a.InPlay) { a.lasted = all; Merits(a, Merit.HidersWin); } else if (left == 0 && a.Infected) Merits(a, Merit.SeekersWin); report.infections += a.infections; }
-            state.phase = MatchPhase.Results; state.phaseTime = Sb.results; if (!Nightmare) state.power = 0xFF; Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase, left);
+            gather = 2.6f; state.phase = MatchPhase.Results; state.phaseTime = Sb.results; if (!Nightmare) state.power = 0xFF; Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase, left);
+        }
+        float gather;
+        /// <summary>After a round everybody meets in the great hall, hiders and seekers, to see who it was and to laugh about it.</summary>
+        void Gather(float dt)
+        {
+            if (gather <= 0 || (gather -= dt) > 0) return; int n = 0, i = 0; foreach (Actor a in state.actors) if (a.used && a.InPlay && a.index < MatchState.Players) n++; Room hall = null; foreach (Room r in level.rooms) if (r.name == "HALL") hall = r; if (hall == null) return;
+            foreach (Actor a in state.actors) { if (!a.used || !a.InPlay || a.index >= MatchState.Players) continue; if (a.life == Life.Turning) { a.life = Life.Active; a.timer = 0; } float w = Mathx.Tau * i++ / n; Vec3 c = new Vec3(0, 0.95f, -1.9f), at = c + new Vec3(Mathx.Sin(w), 0, Mathx.Cos(w)) * 1.75f; Warp(a, at, w + Mathx.Pi); }
         }
         void Merits(Actor a, Merit m) { int n = Sb.Worth(m); a.score = (ushort)Math.Min(60000, a.score + n); Say(EventKind.Scored, a.index, -1, a.pose.head, n, (int)m, a.index); }
 
@@ -109,7 +116,7 @@ namespace Outbreak.Simulation
         void UseKnack(Actor a, int slot, Vec3 dir)
         {
             bool seeker = a.Infected; if (slot < 0 || slot > (seeker ? 2 : 3) || !rules.abilities || a.act == Act.Stunned || Over || seeker && state.phase != MatchPhase.Hunt || Wait(a, slot) > 0.1f) return; dir = dir.SqrLength > 0.01f ? dir.Normalized : a.pose.headRot.Forward; if (seeker) Unmask(a);
-            Pause(a, slot) = Sb.Cool(seeker, slot) * (seeker && Nightmare ? 0.65f : seeker && rules.seek == SeekKind.Classic ? 0.75f : 1); report.Use((seeker ? SeekBalance.Seeker : SeekBalance.Hider)[slot]); Say(EventKind.KnackUsed, a.index, -1, a.pose.head, slot, seeker ? 1 : 0);
+            Pause(a, slot) = Sb.Cool(seeker, slot) * (seeker && Nightmare ? 0.65f : seeker && rules.seek == SeekKind.Classic ? 0.55f : 1); report.Use((seeker ? SeekBalance.Seeker : SeekBalance.Hider)[slot]); Say(EventKind.KnackUsed, a.index, -1, a.pose.head, slot, seeker ? 1 : 0);
             if (seeker) switch (slot)
             {
                 case 0: Do(a, Knack.Burst, Sb.burstTime); MakeNoise(a.pose.head, 16, a.index); brains[a.index]?.Launch(dir * Sb.burstSpeed); break;
@@ -170,6 +177,7 @@ namespace Outbreak.Simulation
 
         void StepSeek(float dt)
         {
+            Gather(dt); if (Over) return;
             foreach (Actor a in state.actors)
             {
                 if (!a.used || a.index >= MatchState.Players) continue; if (a.doing != Knack.None && (a.doingLeft -= dt) <= 0) { Say(EventKind.KnackOver, a.index, -1, a.pose.head, (int)a.doing, 0, a.index); a.doing = Knack.None; a.doingLeft = 0; }
@@ -191,7 +199,7 @@ namespace Outbreak.Simulation
             int i = a.index; float d = 99; bool seen = false, touched = false; foreach (Actor s in state.actors) { if (!s.Up || !s.Infected || s.Masked) continue; float x = Vec3.Distance(s.pose.head, a.pose.head); if (x < d) d = x; if (x < 3.2f && Math.Abs(s.pose.head.y - a.pose.head.y) < 2) { if (W.CanSee(s.pose.head, a.pose.head) && Vec3.Dot(s.pose.headRot.Forward, (a.pose.head - s.pose.head).Normalized) > 0.2f) seen = true; else touched = true; } }
             Nook n = NookOf(a.pose.head); if (seen) { near[i] = time; stay[i] = 0; } else if (near[i] > 0 && time - near[i] > 3.5f && d > 7) { near[i] = -99; a.escapes++; Merits(a, Merit.Escape); }
             if (touched && n != null) stay[i] += dt; else if (stay[i] > 0 && d > 5) { if (stay[i] > 2.5f) { a.hits++; Merits(a, Merit.Nerves); } stay[i] = 0; }
-            if (Vec3.Distance(anchor[i], a.pose.head) > Sb.tellMoved) { anchor[i] = a.pose.head; held[i] = 0; } else if ((held[i] += state.clock < 60 ? dt * 2 : dt) > Sb.Tell(rules.seek)) { held[i] = rng.Range(0f, 6f); Say(EventKind.Cough, i, -1, a.pose.head); MakeNoise(a.pose.head, Sb.tellLoud, i); }
+            if (Vec3.Distance(anchor[i], a.pose.head) > Sb.tellMoved) { anchor[i] = a.pose.head; held[i] = 0; } else if ((held[i] += state.clock < 60 || rules.seek == SeekKind.Classic && HidersLeft < 4 ? dt * 2 : dt) > Sb.Tell(rules.seek)) { held[i] = rng.Range(0f, 6f); Say(EventKind.Cough, i, -1, a.pose.head); MakeNoise(a.pose.head, Sb.tellLoud, i); }
             Room r = level.RoomAt(a.pose.head); if (r != null) { spent[i, r.id & 255] += dt; if (a.nest == 255 || spent[i, r.id & 255] > spent[i, a.nest]) a.nest = (byte)r.id; if (r.secret && found_[i].Add(r.id)) { a.tasks++; Merits(a, Merit.Found); Say(EventKind.Secret, a.index, -1, a.pose.head, 0, r.id, a.index); } } if (n != null && n.kind == NookKind.Secret && found_[i].Add(1000 + n.id)) { a.tasks++; Merits(a, Merit.Found); }
             if ((merit[i] += dt) >= 30) { merit[i] = 0; Merits(a, Merit.Hidden); if (n != null && n.hard > 1) Merits(a, Merit.HardPlace); }
         }

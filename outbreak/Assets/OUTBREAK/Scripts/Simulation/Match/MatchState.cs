@@ -72,7 +72,8 @@ namespace Outbreak.Simulation
         /// <summary>Hide and seek: seconds it took to be found, the room most of them were spent in, and the points of the round.</summary>
         public ushort lasted, score; public byte nest = 255;
         /// <summary>A seeker nobody is supposed to know about yet: it still looks like everybody else.</summary>
-        public bool Masked => team == Team.Infected && creature == Creature.None && life == Life.Active;
+        public bool Masked => team == Team.Infected && creature == Creature.None && life == Life.Active; /// <summary>One of the hunters, and everybody knows it.</summary>
+        public bool Known => team == Team.Infected && !Masked;
 
         [NonSerialized] public Pose pose; [NonSerialized] public float lastStrike, immune, flashed, sinceNoise, still, cling, secured, coughs, breath, away, rested; [NonSerialized] public float sinceHit = 99, blind, poise, reels, burnBeat, lastSwing = 9; [NonSerialized] public int burnBy = -1; [NonSerialized] public readonly float[] limbs = new float[4]; [NonSerialized] public int downedBy = -1, spores = -1; [NonSerialized] public bool deliberate; [NonSerialized] public readonly HashSet<int> struck = new HashSet<int>();
         [NonSerialized] public readonly PoseHistory history = new PoseHistory();

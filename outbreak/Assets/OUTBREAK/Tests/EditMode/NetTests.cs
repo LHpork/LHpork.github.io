@@ -11,7 +11,7 @@ namespace Outbreak.Tests
         const float Dt = 1 / 60f;
 
         /// <summary>A line as a browser has it: it knows no addresses, only names that somebody may have taken.</summary>
-        sealed class Turning : ITurningLine
+        internal sealed class Turning : ITurningLine
         {
             readonly ITransport t; readonly Dictionary<int, string> names; readonly string mine; int place = -1, taken = -1; public Turning(ITransport t, int port, Dictionary<int, string> names) { this.t = t; this.names = names; mine = "mem:" + port; }
             string Where => names.TryGetValue(place, out string s) ? s : null; public void Send(int peer, byte[] d, int n) { string a = peer == 1 ? Where : "mem:" + (peer - 2); if (a != null) t.Send(t.PeerAt(a), d, n); } public void Poll(Action<int, byte[], int> packet) => t.Poll((from, d, n) => packet("mem:" + from == Where ? 1 : from + 2, d, n));
@@ -19,7 +19,7 @@ namespace Outbreak.Tests
         }
 
         /// <summary>Several devices on one bad network. Everyone stands where the host has put them and sways a little.</summary>
-        sealed class Party
+        internal sealed class Party
         {
             public readonly MemoryNet net; public readonly List<GameSession> all = new List<GameSession>(); public readonly Dictionary<GameSession, int> port = new Dictionary<GameSession, int>(); public readonly List<GameEvent>[] heard; public readonly Vec3[] at; readonly bool[] stopped; int ports; public float time;
             public Party(int n, float latency = 0.05f, float jitter = 0.02f, float loss = 0.03f, MatchRules rules = null, bool isPublic = false, bool turning = false)

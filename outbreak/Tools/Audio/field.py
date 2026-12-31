@@ -40,6 +40,7 @@ def clangs(): return [snap(rec(n)) for n in ('metal12', 'bang6', 'clank', 'metal
 
 # How loud each kind is to an ear (see ear), so that the sounds of one kind match and none stands above what the game was mixed for.
 LOUD = dict(arc_loop=38, bandage=33, baton_loop=34, baton_on=33, bolt_hit=35, bolt_shot=36, bone=35, breath_near=36, breech_open=32, breech_shut=33, burn_loop=36, cart=33, crank_loop=35, crawl=32, creak=33, disperse=38, distant=38, door=37, door_motor=33, drag=32, drip=31, drop=31, dry=27, fall_heavy=34, flare_shot=36, flesh=35, glass=41, gore_drop=31,
+    hide_curtain=31, hide_sheet=30, hide_vines=31, hide_wardrobe=33, hide_cupboard=33, hide_drawer=33, hide_fridge=33, hide_oven=35, hide_drum=34, hide_machine=35, hide_panel=34, hide_hatch=36, hide_stall=33, hide_shut=34,
     hand_fabric=26, hand_glass=34, hand_plastic=28, inject=32, lift_loop=36, limb_off=39, load=30, metal_fall=39, power_down=36, power_up=35, recharge=30, room_dark=20, room_duct=25, room_facility=23, room_growth=25, room_lab=23, room_reactor=24, room_tunnel=24, scratch=36, siren_loop=37, slam=37, socket_in=35, spark=33, splash=37, steps_far=30, throw=30, water_loop=30, wet_move=33, wind_loop=35, zap=35)
 def ear(x):
     """The loudest third of a second as an ear weighs it: little of the lows, most of the middle."""
@@ -152,3 +153,24 @@ def dread(p):
     st = [snap(e) for n in ('steps1', 'steps2', 'steps3') for e in peaks(rec(n), gap=.10, under=20, tail=.10, floor=-60)]; st = sorted(st, key=lambda e: -np.abs(e).max())[:14]
     for i in range(3): y = np.zeros(round(4 * R)); [add(y, mix(.5, (shift(st[int(r.integers(len(st)))], .7), 0, .8), (hit('stairs', .8, 50, 900)[:round(.3 * R)], 0, .6)), .1 + j * (.56 - .05 * i) + r.uniform(0, .05), r.uniform(.6, 1)) for j in range(5 + i % 2)]; p(f'steps_far_{i}', level(edges(filt(reverb(y, 1.1, 2.8, 1400, tail=False)[:, 0], 60, 1800), .002, .6), -6), 'thing')
     for i, (n, f, a, b) in enumerate((('bang6', .5, 0, 1.4), ('thunder', .75, 0, 5), ('fakethunder', .9, 2, 9), ('metalslam', .4, 0, .6))): x = snap(rec(n, a, b)) if i in (0, 3) else trim(rec(n, a, b)); y = reverb(np.pad(shift(x, f), (0, 3 * R)), 1.8, 6, 1300, tail=True)[:, 0]; p(f'distant_{6 + i}', level(edges(trim(filt(y, 40, 2600), 50), .01, 1.5), -3), 'far')
+
+def hiding(p):
+    """What somebody hides behind being moved: every kind by its own recording, so that an ear learns to tell them apart."""
+    p = mixed(p); H = lambda n, a, b, f=1., lo=None, hi=None: edges(shift(filt(rec(n, a, b), lo, hi) if lo or hi else rec(n, a, b), f), .02, .10); T = lambda n, f=1., lo=None, hi=None: hit(n, f, lo, hi)
+    def out(name, i, sec, *parts): p(f'hide_{name}_{i}', level(edges(mix(sec, *parts), .004, .12), -4), 'thing')
+    for i, f in enumerate((.92, 1.0, 1.1)):
+        c = [T(n, f * 1.5, 1800) for n in ('ratchet1', 'ratchet2', 'button1')]; o = i % 3; w = 'fabric%d'
+        out('curtain', i, 1.1, (H(w % (1 + o), 0, .9, f), 0, 1), (H('swish1', 0, .6, .7 * f, 200), .12, .4), *[(c[(j + i) % 3], .05 + j * .085 + .01 * ((j * 7 + i) % 3), .20 - .015 * j) for j in range(7)])      # cloth, and the rings on their rod
+        out('sheet', i, 1.0, (H(w % (2 + o), 0, .8, 1.25 * f, 250), 0, 1), (H('swish2', 0, .5, .9 * f, 400), .2, .5))
+        out('vines', i, 1.2, (H(w % (4 - o), 0, .9, 1.5 * f, 900), 0, 1), (T('crack%d' % (1 + o), 1.4, 900), .18, .22), (T('crack%d' % (4 + o % 3), 1.6, 1200), .47, .16), (H('plastic%d' % (6 + o), 0, .5, 1.3, 1500), .1, .35))
+        out('wardrobe', i, 1.5, (T('case%d' % (1 + o), .8 * f), 0, .6), (H(('hinge3', 'hinge4', 'hinge1')[o], (.2, 1.6, .7)[o], (1.4, 2.8, 1.8)[o], .8 * f), .08, 1), (H('rolling1', 0, 1., .8 * f, hi=2500), .1, .5))
+        out('cupboard', i, 1.0, (T('case%d' % (1 + o), 1.2 * f), 0, .9), (H('drawer', 0, .7, 1.1 * f), .05, .8), (T('lid1', 1.2 * f), .5, .3))
+        out('drawer', i, 1.1, (H('drawer', 0, 1., .85 * f), 0, 1), (T('shelf%d' % (1 + i % 2), .9 * f, hi=3000), .72, .4))
+        out('fridge', i, 1.2, (T('thud%d' % (1 + i % 2), 1.3 * f), 0, .8), (H('sheet3', 0, .5, .8, 300), .03, .3), (H('fridge', 0, 1.2, 1.1 * f), .05, .35), (T('bottle', 1.1 * f), .42, .16))
+        out('oven', i, 1.3, (T('metalopen', .8 * f), 0, 1), (H('hinge2', 0, .7, .8 * f, 200), .1, .7), (T('lid%d' % (3 + i % 2), .8 * f), .62, .5))
+        out('drum', i, 1.2, (T('button%d' % (1 + i % 2), .8 * f), 0, .6), (T('lid6', .7 * f), .07, .8), (H('spin', 0, .9, .8 * f), .12, .5))
+        out('machine', i, 1.4, (T('metal%s' % ('07', '10', '12')[o], .85 * f), 0, .7), (H('scrape%d' % (2 + i % 2), 0, .9, .9 * f), .06, 1), (T('rattle%d' % (1 + i % 2), 1. * f), .3, .3))
+        out('panel', i, 1.4, (H('chairroll%d' % (1 + o), 0, .9, .7 * f, hi=3500), .04, .8), (T('creak%d' % (1 + o), .8 * f), 0, .8), (T('thunk%d' % (2 + i % 2), .8 * f), .75, .5))
+        out('hatch', i, 1.6, (T('metalslam', .75 * f), 0, .5), (H('rolling2', 0, 1.2, .8 * f), .08, 1), (H('scrape%d' % (3 - i % 2), 0, .8, .7 * f), .1, .7), (T('metal12', .6 * f), 1.05, .6))
+        out('stall', i, .9, (T('wrench%d' % (2 if i % 2 else 7), 1.2 * f), 0, .8), (H('hinge5', 0, .6, 1.1 * f), .08, .8), (T('plastic%d' % (6 + o), .8 * f), .55, .4))
+        out('shut', i, .7, (T('case%d' % (3 - o), .9 * f), 0, 1), (T('thunk%d' % (2 + i % 2), .9 * f), .015, .6), (T('drawershut', f), .01, .5))

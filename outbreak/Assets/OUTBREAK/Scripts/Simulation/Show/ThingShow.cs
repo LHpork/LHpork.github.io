@@ -26,11 +26,12 @@ namespace Outbreak.Simulation
         }
 
         /// <summary>The meshes of one machine. panel: where its solid is at the moment.</summary>
-        public static void Device(LevelDef level, MatchState s, int i, Vec3 panel, float time, List<Part> parts)
+        public static void Device(LevelDef level, MatchState s, int i, Vec3 panel, float time, List<Part> parts, float stir = 0)
         {
             DeviceDef d = level.devices[i]; DeviceNow n = s.devices[i]; Quat q = Upright(d), face = Quat.FromYaw(d.yaw); bool broken = n.Has(DeviceFlags.Broken), done = n.Has(DeviceFlags.Done), power = d.room < 0 || s.Powered(level.rooms[d.room].zone), stuck = n.Has(DeviceFlags.Locked) || n.Has(DeviceFlags.Bolted) || n.Has(DeviceFlags.Jammed); Vec3 off = Vec3.Zero, lamp;
             switch (d.kind)
             {
+                case DeviceKind.Door when d.look != "": case DeviceKind.Cabinet when d.look != "": Front(d, n, q, panel, broken, time, i, parts, stir); break;
                 case DeviceKind.Door: lamp = n.Has(DeviceFlags.Jammed) ? Red * Beat(time, 1.4f) : stuck ? Red : power ? Teal * 0.7f : off; if (broken) parts.Add(new Part(Leaf("torn", d.half), d.position, q)); else parts.Add(new Part(Leaf("door", d.half), panel, q, lamp)); break;
                 case DeviceKind.Shutter: if (broken) parts.Add(new Part(Leaf("torn", d.half), d.position, q)); else parts.Add(new Part(Leaf("shutter", d.half), panel, q)); break;
                 case DeviceKind.BlastDoor: parts.Add(new Part(Leaf("blast", d.half), panel, q, n.value > 0.98f ? Green : n.value > 0.01f ? Amber * Beat(time, 2) : Red)); break;
@@ -51,6 +52,14 @@ namespace Outbreak.Simulation
                 case DeviceKind.CardReader: parts.Add(new Part("reader", d.position, face, done ? Green : (d.accepts == ItemKind.KeycardTeal ? Teal : Amber) * (Wanted(s, level, i, out _) ? Beat(time, 1.2f) : 0.3f))); break;
                 case DeviceKind.Socket: bool want = Wanted(s, level, i, out TaskNow t); parts.Add(new Part("socket", d.position, face, done || n.holds != ItemKind.None ? Green * 0.8f : want ? Tint(t, i, d) * Beat(time, 0.9f, 0.25f) : Cyan * 0.04f)); break;
             }
+        }
+        /// <summary>What hides somebody: a curtain gathers at the end it is drawn to, and hangs swaying for a while; everything else slides as it is.</summary>
+        static void Front(DeviceDef d, DeviceNow n, Quat q, Vec3 panel, bool broken, float time, int i, List<Part> parts, float stir)
+        {
+            bool soft = d.look == "curtain" || d.look == "sheet" || d.look == "vines"; string leaf = Leaf(d.look, d.half); if (d.kind == DeviceKind.Cabinet) q = Quat.FromYaw(d.yaw);
+            if (!soft) { if (!broken) parts.Add(new Part(leaf, panel, q)); return; }
+            float v = Mathx.Clamp01(n.value), s = 1 - 0.82f * v, w = Math.Max(d.half.x, d.half.z); Vec3 way = d.travel.SqrLength > 0 ? d.travel.Normalized : Vec3.Zero; float sway = (0.006f + 0.10f * stir) * (float)Math.Sin(time * 2.6f + i);
+            parts.Add(new Part(leaf, d.position + way * (w * (1 - s)), q * Quat.AxisAngle(Vec3.Right, sway)) { scale = new Vec3(s, 1, 1 + v) });
         }
         /// <summary>A synthesizer's sockets glow in the colour of what belongs in them.</summary>
         static Vec3 Tint(TaskNow t, int i, DeviceDef d) => d.accepts switch { ItemKind.SampleA => Rgb(0xFF6A4A), ItemKind.SampleB => Rgb(0x8CFF6A), ItemKind.SampleC => Rgb(0x6AB8FF), ItemKind.FuelCell => Teal, _ => Cyan };

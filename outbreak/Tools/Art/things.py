@@ -109,6 +109,29 @@ def Crate(m):
         for y in (-.27, .27): m.box((x, y, 0), (.05, .05, .76), P['iron'], .008)
     for z in (-.36, .36): [m.box((0, y, z), (.56, .05, .05), P['iron'], .008) for y in (-.27, .27)]; [m.box((x, 0, z), (.05, .56, .05), P['iron'], .008) for x in (-.27, .27)]; s = 1 if z > 0 else -1; m.tube(smooth([(-.09, .06, z), (-.09, .06, z + s * .05), (.09, .06, z + s * .05), (.09, .06, z)], 3), .011, P['steel'], 7); m.decal((0, -.12, z + s * .0115), .40, .08, 'hazard', (0, 0, s))
     m.box((0, .286, 0), (.42, .012, .60), P['yellow'], .004); m.box((0, .295, 0), (.10, .012, .20), P['black'], .003)
+@thing
+def Basket(m):
+    """A laundry basket on wheels: a canvas bag in a frame, large enough to sit in."""
+    a, t, b = .37, .42, -.20; c = M('fabric', 0xB9B29C)
+    for s in (1, -1):
+        for sw in (0, 1):
+            f = lambda x, y, z: (z, y, x) if sw else (x, y, z); n = f(0, 0, s)
+            for i in range(6):
+                x0, x1 = -a + i * a / 3, -a + (i + 1) * a / 3; k = lambda x: .014 * math.sin(x * 31 + sw)
+                for d, g in ((0, 1), (-.012, -1)): m.quad(f(x0 * .86, b, s * (a * .86 + d + k(x0))), f(x1 * .86, b, s * (a * .86 + d + k(x1))), f(x1, t, s * (a + d)), f(x0, t, s * (a + d)), c, normal=np.array(n) * g)
+    m.quad((-.31, b, -.31), (.31, b, -.31), (.31, b, .31), (-.31, b, .31), c, normal=(0, 1, 0)); m.box((0, b - .012, 0), (.68, .02, .68), P['iron'], .004); q = [(-a, t, -a), (a, t, -a), (a, t, a), (-a, t, a), (-a, t, -a)]; [m.tube([q[i], q[i + 1]], .016, P['steel'], 8, True) for i in range(4)]
+    for x in (-1, 1):
+        for z in (-1, 1): m.tube([(x * a, t, z * a), (x * .33, b - .01, z * .33)], .012, P['steel'], 7); m.box((x * .30, b - .035, z * .30), (.03, .04, .04), P['iron'], .004); m.cyl((x * .30, -.262, z * .30), .036, .026, P['rubber'], 12, (1, 0, 0), .004)
+    m.box((0, .24, a + .004), (.30, .16, .004), P['sheet'], .001); m.box((0, .24, a + .007), (.24, .03, .003), P['blue'], .001); [m.box((x, b + .035 + .02 * i, z), (.30, .05, .26), P[k], .02, yaw=y) for i, (x, z, k, y) in enumerate(((-.12, .10, 'sheet', .3), (.12, -.08, 'clothblue', -.5), (.05, .14, 'sheet', 1.0)))]
+@thing
+def Partition(m):
+    """A folding screen on wheels, three frames with cloth in them."""
+    for i, (x, y) in enumerate(((-.56, .22), (0, -.22), (.56, .22))):
+        R = roty(y); q = Mesh(); q.tube([(-.27, -.20, 0), (-.27, 1.44, 0), (.27, 1.44, 0), (.27, -.20, 0), (-.27, -.20, 0)], .014, P['steel'], 7); n = 9
+        for j in range(n):
+            x0, x1 = -.255 + j * .51 / n, -.255 + (j + 1) * .51 / n; z0, z1 = .010 * math.cos(j * pi), .010 * math.cos((j + 1) * pi)
+            for g in (1, -1): q.quad((x0, -.12, z0 + g * .002), (x1, -.12, z1 + g * .002), (x1, 1.40, z1 + g * .002), (x0, 1.40, z0 + g * .002), M('fabric', 0x7E9A94), normal=(0, 0, g))
+        [(q.box((s * .27, -.225, 0), (.03, .05, .16), P['iron'], .006), q.cyl((s * .27, -.272, .06), .026, .02, P['rubber'], 10, (1, 0, 0)), q.cyl((s * .27, -.272, -.06), .026, .02, P['rubber'], 10, (1, 0, 0))) for s in ((-1, 1) if i != 1 else ())]; m.append(q, (x, 0, 0), R)
 # ---- things to carry
 def grip(m, c, h, r=.018, mat='rubber'): m.cyl((c[0], c[1] - h / 2, c[2]), r, h, P[mat], 10)
 @thing
@@ -283,6 +306,50 @@ T['LimbLong'] = limb(.40, .028, 0xB49A8C, 0xB9AD94, 1.15); T['LimbHeavy'] = limb
 def Gib0(m): blob(m, [((0, 0, 0), .026), ((.024, .006, .008), .018), ((-.016, .010, -.012), .017)], 12, 'growth', .010, 0x8A2A2C); m.tube([(-.02, .0, 0), (-.045, .012, .008), (-.062, .002, .02)], .0050, flesh(0x6A181C), 5)
 @thing
 def Gib1(m): blob(m, [((0, 0, 0), .019), ((.010, .022, .0), .016)], 13, 'growth', .008, 0x9A3A34); m.tube([(-.004, -.01, 0), (.004, -.04, .004), (.012, -.062, -.004)], .0070, M('plastic', 0xC8B898), 6)
+# ---- what hides somebody: fronts of cupboards, curtains, loose panels. x is the width, y the height, +z faces the room.
+def folds(m, w, h, mat, step=.085, deep=.024, low=0, hem=None):
+    """Cloth that hangs in folds, seen from both sides."""
+    n = max(6, 2 * round(w / step / 2)); X = np.linspace(-w / 2, w / 2, n + 1); Z = [deep * (1 if i % 2 else -1) * (.7 + .3 * math.sin(i * 2.3)) for i in range(n + 1)]; Y = [-h / 2 + low, -h / 2 + low + (h - low) * .5, h / 2]; K = (1.15, .95, .55)
+    for i in range(n):
+        for j in range(2):
+            mt = (hem if hem is not None and (i // 2) % 3 == 1 else mat).of(.92 + .10 * (i % 2))
+            for g in (1, -1): a, b, c, d = ((X[i], Y[j], Z[i] * K[j] + g * .0015), (X[i + 1], Y[j], Z[i + 1] * K[j] + g * .0015), (X[i + 1], Y[j + 1], Z[i + 1] * K[j + 1] + g * .0015), (X[i], Y[j + 1], Z[i] * K[j + 1] + g * .0015)); m.quad(a, b, c, d, mt, normal=(0, 0, g))
+def curtain(m, w, h): folds(m, w, h, P['clothred']); [m.lathe((x, h / 2 - .02, 0), [(.016, -.004), (.024, 0), (.016, .004)], P['brass'], 8, (1, 0, 0)) for x in np.linspace(-w / 2 + .04, w / 2 - .04, max(3, int(w / .22)))]
+def sheet_(m, w, h): folds(m, w, h, P['sheet'], .16, .014, h * .03, M('fabric', 0x8FA3AE)); [m.box((x, h / 2 - .02, 0), (.014, .07, .03), P['wood'], .003) for x in np.linspace(-w / 2 + .06, w / 2 - .06, max(2, int(w / .5)))]
+def ivy(m, w, h):
+    r = np.random.default_rng(int(w * 100 + h * 7)); n = int(w / .10)
+    for i in range(n):
+        x = -w / 2 + (i + .5) * w / n; l = h * r.uniform(.82, 1); m.tube([(x, h / 2, 0), (x + r.uniform(-.03, .03), h / 2 - l * .5, r.uniform(-.02, .02)), (x + r.uniform(-.04, .04), h / 2 - l, 0)], .006, M('growth', 0x54633A), 4)
+        for y in np.arange(h / 2 - .03, h / 2 - l, -.085):
+            a = r.uniform(0, 2 * pi); d = np.array((math.sin(a) * .9, -.55, math.cos(a) * .35)); d /= np.linalg.norm(d); u = np.cross(d, (0, 0, 1)); u /= np.linalg.norm(u); k = r.uniform(.055, .095); o = np.array((x, y, r.uniform(-.015, .015))); c = M('growth', int(r.choice([0x86B45E, 0x74A452, 0xA0BE62])))
+            for g in (1, -1): m.quad(o, o + d * k * .55 + u * k * .42, o + d * k * 1.25, o + d * k * .55 - u * k * .42, c, normal=np.array((0, .2, g)))
+def pull(m, x, y, l=.16, mat='steel'): m.tube([(x, y - l / 2, .012), (x, y - l / 2 + .012, .042), (x, y + l / 2 - .012, .042), (x, y + l / 2, .012)], .008, P[mat], 7)
+def wooden(m, w, h, mat, cols, rows, frame=.07, trim=None):
+    """Doors of a piece of furniture, with sunken fields."""
+    m.box((0, 0, -.004), (w - .006, h - .006, .026), mat, .004); W, H = w / cols, h / rows
+    for i in range(cols):
+        for j in range(rows):
+            x, y = -w / 2 + (i + .5) * W, -h / 2 + (j + .5) * H; [m.box((x + s * (W / 2 - frame / 2 - .004), y, .014), (frame, H - .010, .014), mat, .005) for s in (1, -1)]; [m.box((x, y + s * (H / 2 - frame / 2 - .005), .014), (W - frame * 2 - .008, frame, .014), mat, .005) for s in (1, -1)]
+            if trim is not None: m.box((x, y, .0105), (W - frame * 2 - .05, H - frame * 2 - .05, .006), trim, .003)
+def wardrobe(m, w, h): wooden(m, w, h, P['wood'], 2, 2, .08, P['wood'].of(.8)); [pull(m, s * .05, -.02, .20, 'brass') for s in (-1, 1)]
+def cupboard(m, w, h): wooden(m, w, h, P['wood'].of(.85), 2, 1, .075, P['wood'].of(1.1)); [m.cyl((s * .055, h * .12, .034), .016, .026, P['brass'], 12, (0, 0, 1), .004) for s in (-1, 1)]
+def drawer(m, w, h): wooden(m, w, h, P['wooddark'].of(1.25), 1, 3, .05, P['wood']); [m.box((s * w * .24, -h / 2 + (j + .5) * h / 3, .036), (.16, .020, .022), P['brass'], .006) for j in range(3) for s in (-1, 1)]
+def fridge_(m, w, h):
+    m.box((0, 0, 0), (w - .008, h - .008, .040), P['plasticwhite'], .014); m.box((0, h * .22, .0205), (w - .02, .012, .004), P['dark'], .001); m.box((w * .40, h * .02, .036), (.03, h * .34, .03), P['steel'], .008); m.box((-w * .3, h * .36, .022), (.18, .035, .006), P['steel'], .002)
+    for x, y, c, a in ((-.18, .12, 'paper', .08), (.06, -.05, 'sheet', -.12), (-.24, -.18, 'paper', -.05)): m.box((x, y, .0225), (.15, .20, .002), P[c], .0006, rot=rotz(a)); m.cyl((x, y + .085, .026), .012, .008, P['red' if a > 0 else 'teal'], 10, (0, 0, 1))
+def oven(m, w, h):
+    m.box((0, 0, 0), (w - .008, h - .008, .036), P['steel'], .008); m.box((0, -.05, .019), (w * .66, h * .46, .008), P['iron'], .004); m.box((0, -.05, .0235), (w * .60, h * .40, .004), M('plastic', 0x1A1512), .001); m.tube([(-w * .36, h * .27, .02), (-w * .36, h * .27, .055), (w * .36, h * .27, .055), (w * .36, h * .27, .02)], .011, P['light'], 8); [m.cyl((-w * .34 + i * w * .17, h * .40, .026), .022, .022, P['black'], 14, (0, 0, 1), .004) for i in range(5)]; m.box((0, -h * .43, .02), (w * .8, .03, .006), P['dark'], .002)
+def drum(m, w, h):
+    m.box((0, 0, -.002), (w - .008, h - .008, .032), P['white'], .010); r = min(w, h) * .36; m.lathe((0, -.03, .014), [(r * .80, 0), (r * .98, .004), (r, .022), (r * .86, .032), (r * .76, .024)], P['steel'], 28, (0, 0, 1)); m.lathe((0, -.03, .016), [(r * .78, .020), (r * .55, .004), (1e-3, -.004)], M('plastic', 0x1C2A2E), 24, (0, 0, 1)); m.box((r * .93, -.03, .042), (.04, .13, .022), P['dark'], .008); m.box((0, h / 2 - .07, .016), (w - .05, .09, .006), P['light'], .003); [m.cyl((w * .22 + i * .07, h / 2 - .07, .028), .020, .02, P['dark'], 12, (0, 0, 1), .003) for i in range(3)]
+def machine(m, w, h):
+    m.box((0, 0, 0), (w - .008, h - .008, .034), P['teal'], .008); [m.box((0, -h * .22 + i * .055, .019), (w * .62, .022, .010), P['dark'], .003) for i in range(6)]; m.box((0, h * .28, .019), (w * .5, h * .18, .008), P['charcoal'], .004); m.decal((0, h * .28, .0235), min(.30, w * .4), min(.12, h * .14), 'hazard', (0, 0, 1)); pull(m, w * .40, 0, .2); [m.cyl((x, y, .019), .012, .010, P['steel'], 6, (0, 0, 1)) for x in (-w * .45, w * .45) for y in (-h * .45, h * .45)]
+def panel_(m, w, h):
+    n = max(3, round(w / .16)); [m.box((-w / 2 + (i + .5) * w / n, 0, 0), (w / n - .004, h - .008, .026 + .004 * (i % 2)), P['wood'].of(.86 + .10 * ((i * 7) % 3)), .004) for i in range(n)]; [m.box((0, s * (h / 2 - .09), -.016), (w - .06, .07, .012), P['wooddark'], .003) for s in (-1, 1)]; [m.cyl((x, y, .016), .009, .006, P['iron'], 6, (0, 0, 1)) for x in (-w / 2 + .05, w / 2 - .05) for y in (-h / 2 + .06, h / 2 - .06)]; m.decal((w * .28, -.05, .0165), .22, .3, 'handprints', (0, 0, 1))
+def hatch(m, w, h):
+    m.box((0, 0, 0), (w - .012, h - .012, .07), P['tread'], .010); [m.box((s * (w / 2 - .05), 0, .036), (.07, h - .03, .012), P['yellow'], .004) for s in (1, -1)]; [m.box((0, s * (h / 2 - .05), .036), (w - .16, .07, .012), P['yellow'], .004) for s in (1, -1)]
+    for s in (1, -1): m.tube([(-.10, h * .26, s * .035), (-.10, h * .26, s * .075), (.10, h * .26, s * .075), (.10, h * .26, s * .035)], .012, P['steel'], 8); m.decal((0, -.05, s * .0365), w * .5, w * .12, 'hazard', (0, 0, s))
+def stall(m, w, h): m.box((0, 0, 0), (w - .01, h - .01, .032), M('plastic', 0x4E8583), .006); m.box((w / 2 - .09, 0, .022), (.05, .11, .014), P['steel'], .004); m.cyl((w / 2 - .09, .015, .034), .016, .014, P['red'], 10, (0, 0, 1)); m.box((0, h / 2 - .14, .0175), (w * .5, .05, .003), P['light'], .001); pull(m, w / 2 - .09, -.18, .14)
+LOOK = dict(curtain=curtain, sheet=sheet_, vines=ivy, wardrobe=wardrobe, cupboard=cupboard, drawer=drawer, fridge=fridge_, oven=oven, drum=drum, machine=machine, panel=panel_, hatch=hatch, stall=stall)
 def main(*a):
     plans, tex, out = a[:-2], a[-2], a[-1]; kit.sheet(os.path.join(tex, 'decals.json')); made = {}
     def put(name, f, *q):
@@ -292,8 +359,10 @@ def main(*a):
     os.makedirs(out, exist_ok=True); [put(k, f) for k, f in T.items()]; put('cabinet', cabinet); put('ventcover', ventcover)
     for p in plans:
         for d in json.load(open(p))['devices']:
-            if d['kind'] not in LEAF: continue
-            n, f = LEAF[d['kind']]; h = d['half']; flat = h[1] < .2; w = max(h[0], h[2]) * 2; k = f'{int(round(w * 100))}x{int(round((h[0] + h[2] - w / 2) * 200 if flat and n != "raft" else h[1] * 200))}'; tall = (min(h[0], h[2]) if flat and n != 'raft' else h[1]) * 2
+            look = d.get('look')
+            if look: LEAF[look] = (look, LOOK[look])
+            if d['kind'] not in LEAF and not look: continue
+            n, f = LEAF[look or d['kind']]; h = d['half']; flat = h[1] < .2; w = max(h[0], h[2]) * 2; k = f'{int(round(w * 100))}x{int(round((h[0] + h[2] - w / 2) * 200 if flat and n != "raft" else h[1] * 200))}'; tall = (min(h[0], h[2]) if flat and n != 'raft' else h[1]) * 2
             if flat and n != 'raft': k = f'{int(round(w * 100))}x{int(round(tall * 100))}'
             put(f'{n}_{k}', f, w, tall)
             if n in ('door', 'shutter'): put(f'torn_{k}', torn, w, tall)

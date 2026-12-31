@@ -78,7 +78,7 @@ namespace Outbreak.Simulation
             arms.assist = settings.assist; arms.armScale = settings.armScale; arms.boost = Pace(a); if (charge > 0) Charge(dt);
             if (Spectating) Watch(rig, dt); else arms.Update(dt, t);
             for (int h = 0; h < 2; h++) { Grasp g = grasps[h]; g.touched = arms.hands[h].touching ? 0.15f : g.touched - dt; g.k = (g.k + 1) % g.trail.Length; g.trail[g.k] = arms.hands[h].target; g.steps[g.k] = dt; }
-            Listen(a, dt); if (a != null && a.Up && s.phase != MatchPhase.Results && s.phase != MatchPhase.Lobby) { for (int h = 0; h < 2; h++) Hand(h, a, rig, dt); if (a.Infected) Hunt(a, rig, dt); else { Help(a, dt); Alone(rig); } } else { for (int h = 0; h < 2; h++) { Let(h); focus[h] = Focus.None; } if (Winding >= 0) Stop(); if (state == null || s.phase == MatchPhase.Lobby) for (int h = 0; h < 2; h++) Idle(h, rig); }
+            Listen(a, dt); if (a != null && a.Up && s.phase != MatchPhase.Results && s.phase != MatchPhase.Lobby) { for (int h = 0; h < 2; h++) Hand(h, a, rig, dt); if (s.mode == GameMode.HideSeek) Plays(a, rig, dt); else if (a.Infected) Hunt(a, rig, dt); else { Help(a, dt); Alone(rig); } } else { for (int h = 0; h < 2; h++) { Let(h); focus[h] = Focus.None; } if (Winding >= 0) Stop(); if (state == null || s.phase == MatchPhase.Lobby) for (int h = 0; h < 2; h++) Idle(h, rig); }
             for (int h = 0; h < 2; h++) { grasps[h].gripWas = rig.body.Grip(h); grasps[h].triggerWas = rig.Trigger(h); } Compose(); Comfort(rig, dt); last = rig;
         }
         void Still(in RigInput rig, float dt)
@@ -157,10 +157,10 @@ namespace Outbreak.Simulation
         Focus Look(int h, Actor a)
         {
             Focus f = Focus.None; Vec3 p = HandAt(h); float reach = 0.17f + settings.assist * 0.08f + settings.reach * 0.25f;
-            if (a.Survivor) foreach (Item it in state.items) { if (it.kind == ItemKind.None || it.where != ItemWhere.World && it.where != ItemWhere.Socket) continue; if (it.where == ItemWhere.Socket && InDone(it)) continue; float d = Vec3.Distance(it.position + Vec3.Up * 0.04f, p) - 0.05f; if (d < reach + 0.04f && d < f.distance) { f.distance = d; f.item = it.index; } }
+            bool seeks = state.mode == GameMode.HideSeek; if (a.Survivor || seeks) foreach (Item it in state.items) { if (!a.Survivor && !Heft.Rolls(it.kind)) continue; if (it.kind == ItemKind.None || it.where != ItemWhere.World && it.where != ItemWhere.Socket) continue; if (it.where == ItemWhere.Socket && InDone(it)) continue; float d = Vec3.Distance(it.position + Vec3.Up * 0.04f, p) - 0.05f; if (d < reach + 0.04f && d < f.distance) { f.distance = d; f.item = it.index; } }
             for (int i = 0; i < state.devices.Length; i++)
             {
-                DeviceKind k = place.level.devices[i].kind; if (!(Slid(k) || a.Survivor && (Turned(k) || k == DeviceKind.Button || k == DeviceKind.HoldPad)) || Vec3.SqrDistance(place.level.devices[i].position, p) > 9) continue; DeviceNow n = state.devices[i]; if (n.Has(DeviceFlags.Broken) || Turned(k) && n.Has(DeviceFlags.Done)) continue; float d = To(i, p); if (Slid(k)) d += 0.03f; else if (d < 0.3f) d = Math.Min(d, To(i, Real(h)));       // a machine may stand in the way of the last few centimetres
+                DeviceKind k = place.level.devices[i].kind; if (!(Slid(k) && !(seeks && a.Known && state.phase == MatchPhase.HeadStart) || a.Survivor && (Turned(k) || k == DeviceKind.Button || k == DeviceKind.HoldPad)) || Vec3.SqrDistance(place.level.devices[i].position, p) > 9) continue; DeviceNow n = state.devices[i]; if (n.Has(DeviceFlags.Broken) || Turned(k) && n.Has(DeviceFlags.Done)) continue; float d = To(i, p); if (Slid(k)) d += 0.03f; else if (d < 0.3f) d = Math.Min(d, To(i, Real(h)));       // a machine may stand in the way of the last few centimetres
                 if (d < reach && d < f.distance) { f.distance = d; f.item = -1; f.device = i; }
             }
             return f;
@@ -274,6 +274,29 @@ namespace Outbreak.Simulation
         }
         public bool Charging => charge > 0;
 
+        // ---- hide and seek
+
+        readonly bool[] asks = new bool[4]; Vec3 knackWay; float knackQuiet;
+        /// <summary>A seeker's hand has only to touch. What each side can do lies on the triggers of empty hands and the two buttons of the hand that aims.</summary>
+        void Plays(Actor a, in RigInput rig, float dt)
+        {
+            SeekBalance b = balance.seek; knackQuiet -= dt; int main = Main; bool Free(int h) => a.Item(h) < 0 && !atScreen[h] && grasps[h].device < 0; if (a.Infected)
+            {
+                bool free = a.act != Act.Stunned && state.phase == MatchPhase.Hunt; for (int h = 0; h < 2; h++) { Grasp g = grasps[h]; g.strikeIn -= dt; if (!free || g.strikeIn > 0 || a.Masked && Swing(h).Length < 1) continue; foreach (Actor v in state.actors) if (v.Up && v.Survivor && Match.ToBody(HandAt(h), v.pose) < b.tagReach + 0.04f) { grasps[0].strikeIn = grasps[1].strikeIn = b.tagEvery * 1.05f; send(new Command { kind = CommandKind.Strike, hand = h, target = v.index, position = HandAt(h) }); Shake(h, 0.5f, 0.04f); break; } }
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                int h = a.Infected ? i == 1 ? 1 - main : main : i == 2 ? 1 - main : main; bool now = a.Masked ? false : a.Infected ? i == 2 ? rig.High(main) : i < 2 && rig.Trigger(h) : i == 0 ? rig.High(main) : i == 3 ? rig.Low(main) : rig.Trigger(h); bool button = a.Infected ? i == 2 : i == 0 || i == 3, was = asks[i]; asks[i] = now; if (now && !was && (button || Free(h))) Knack(i, h);
+            }
+        }
+        /// <summary>Sets one of them off, where this hand points or along a way that is given. The host decides whether it happens.</summary>
+        public void Knack(int slot, int hand, Vec3? along = null)
+        {
+            Actor a = Me; if (a == null || !a.Up || state.mode != GameMode.HideSeek || knackQuiet > 0 || slot > (a.Infected ? 2 : 3)) return; knackQuiet = 0.25f; bool rests = Match.Wait(a, slot) > 0.05f || a.Infected && state.phase != MatchPhase.Hunt; if (rests) { Shake(hand, 0.2f, 0.1f); return; }
+            Vec3 way = along ?? pose.HandRot(hand).Forward; bool leaps = a.Infected ? slot == 0 : slot == 1; if (leaps) { way = (way + Vec3.Up * 0.1f).Normalized; if (arms.Grounded && way.y > -0.5f && way.y < 0.25f) way = way.Flat.Normalized * 0.968f + Vec3.Up * 0.25f; } knackWay = way; send(new Command { kind = CommandKind.Ability, target = slot, direction = way, position = HandAt(hand) }); Shake(hand, 0.6f, 0.06f);
+        }
+        void Leaps(in GameEvent e) { bool seeker = e.extra == 1; int slot = (int)(e.value + 0.5f); if (slot != (seeker ? 0 : 1) || knackWay == Vec3.Zero) return; arms.LetGo(0); arms.LetGo(1); arms.Launch(knackWay * (seeker ? balance.seek.burstSpeed : balance.seek.leapSpeed), 0.25f); launched = 0.4f; Shake(-1, 0.8f, 0.12f); }
+
         // ---- what others do to this body
 
         public void Event(in GameEvent e)
@@ -281,7 +304,7 @@ namespace Outbreak.Simulation
             if (e.kind == EventKind.Slam || e.kind == EventKind.FlashBang) { float d = Vec3.Distance(e.position, arms.head); if (d < 9) Shake(-1, 1 - d / 10, 0.18f); } if (e.actor != me || me < 0) return; ArmEvent(e);
             switch (e.kind)
             {
-                case EventKind.Knocked: arms.Launch(e.position, 0.18f); Shake(-1, 1, 0.16f); break; case EventKind.Hurt: Shake(-1, 1, 0.14f); break; case EventKind.Downed: Shake(-1, 1, 0.5f); break; case EventKind.Screamed: arms.LetGo(0); arms.LetGo(1); Shake(-1, 1, 0.6f); break; case EventKind.Rescued: Shake(-1, 0.6f, 0.25f); break; case EventKind.Infected: Shake(-1, 1, 0.9f); break; case EventKind.Transformed: Shake(-1, 1, 0.4f); break; case EventKind.ChargeCrash: charge = 0; break; case EventKind.Stunned: charge = 0; Stop(); Shake(-1, 0.8f, 0.3f); break;
+                case EventKind.Knocked: arms.Launch(e.position, 0.18f); Shake(-1, 1, 0.16f); break; case EventKind.Hurt: Shake(-1, 1, 0.14f); break; case EventKind.Downed: Shake(-1, 1, 0.5f); break; case EventKind.Screamed: arms.LetGo(0); arms.LetGo(1); Shake(-1, 1, 0.6f); break; case EventKind.Rescued: Shake(-1, 0.6f, 0.25f); break; case EventKind.Infected: Shake(-1, 1, 0.9f); break; case EventKind.Transformed: Shake(-1, 1, 0.4f); break; case EventKind.ChargeCrash: charge = 0; break; case EventKind.KnackUsed: Leaps(e); break; case EventKind.Tagged: Shake(-1, 1, 0.18f); break; case EventKind.Stunned: charge = 0; Stop(); Shake(-1, 0.8f, 0.3f); break;
             }
         }
 

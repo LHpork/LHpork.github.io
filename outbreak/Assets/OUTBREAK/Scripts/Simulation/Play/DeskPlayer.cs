@@ -83,12 +83,12 @@ namespace Outbreak.Simulation
             }
             else
             {
-                if (!Free(active) || Free(1 - active)) { } else active = 1 - active; if (k.swap && !was.swap && a.Survivor) active = 1 - active;
+                if (!Free(active) || Free(1 - active)) { } else active = 1 - active; if (k.swap && !was.swap && (a.Survivor || g.Seeks)) active = 1 - active;
                 bool reads = run != null && run.Reading != null && run.ReadFor > 0; if (reads && (press || fires)) { run.ReadFor = 0; press = fires = fire = false; k.use = false; }
                 Find(from, Look, a); if (pointed) aimed = default; if (press && aimed.Any && act == DeskAct.None && !pointed) Begin();
                 if (act != DeskAct.None) Work(dt, a); else Progress = -1; if (B.ProgressHand >= 0) Progress = B.Progress;
                 Climb(dt, ref d, ahead);
-                if (pointed) main = k.fire || k.use && !Cursor; else if (a.Survivor) Handle(a, run, fires, fire, ref main, ref other, dt); else Hunt(a, fires, ref main, ref other, ref r, dt);
+                if (pointed) main = k.fire || k.use && !Cursor; else if (g.Seeks && Knacks()) { } else if (a.Survivor) Handle(a, run, fires, fire, ref main, ref other, dt); else if (a.Masked || !Free(active) && g.Seeks) Masked(a, fires, dt); else Hunt(a, fires, ref main, ref other, ref r, dt);
                 // Without anything in particular in front, the key simply reaches out.
                 if (k.use && act == DeskAct.None && !pointed && !aimed.Any && hold < 0) { int h = Free(Main) ? Main : Free(1 - Main) ? 1 - Main : -1; if (h >= 0) { if (h == 0) d.leftHand = true; else d.rightHand = true; } }
                 // What is in a hand stays there until it is let go on purpose.
@@ -254,6 +254,10 @@ namespace Outbreak.Simulation
             if (!g.place.world.SphereCast(e, e + Look * 1.5f, 0.05f, out Hit w, ColliderFlags.Minor)) return; if (w.solid.device >= 0 && w.solid.device < g.State.devices.Length) Hit(w.solid.device, w.position, a); else if (a.Survivor && knocked <= 0) { knocked = 0.7f; Send(CommandKind.Knock, h, -1); }
         }
 
+        /// <summary>Hide and seek: what one can do lies on the numbers.</summary>
+        bool Knacks() { if (k.slot < 1 || k.slot > 4 || was.slot == k.slot) return false; B.Knack(k.slot - 1, Main, Look); return true; }
+        /// <summary>A seeker with a basket in the hand, or one nobody knows of: only touching, letting go and pushing away.</summary>
+        void Masked(Actor a, bool fires, float dt) { int i = Holding(active); if (i >= 0) { if (k.drop && !was.drop) Send(CommandKind.Drop, active, -1); else if (k.hurl && !was.hurl) Throw(active); else Swing(a, fires, 1 - active, 1.2f, dt); return; } Swing(a, fires && act == DeskAct.None, Main, 1.2f, dt); }
         /// <summary>A creature: the left button strikes, the right one winds up what it does best.</summary>
         void Hunt(Actor a, bool fires, ref bool main, ref bool other, ref RigInput r, float dt) { main = k.second; other = k.swap; r.rightHigh = k.power; Swing(a, fires && act == DeskAct.None, Main, 1.2f, dt); }
 

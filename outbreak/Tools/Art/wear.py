@@ -50,6 +50,29 @@ def back4(m): m.box((0, -.02, .045), (.21, .14, .075), M('paint', 0x2F8A9A), .01
 def back5(m): m.box((0, -.01, .045), (.17, .21, .08), M('paint', 0x4A5640), .012); m.box((0, .045, .088), (.13, .055, .008), P['black'], .003); m.box((-.03, .045, .0935), (.055, .030, .004), glow(0xFFB040, 4), .001); [m.cyl((x, -.02, .085), .012, .014, P['light'], 10, (0, 0, 1)) for x in (-.05, -.015, .02, .055)]; [m.box((0, -.055 - i * .014, .0865), (.11, .006, .004), P['black'], .001) for i in range(4)]; m.tube([(.065, .095, .045), (.075, .28, .035), (.085, .42, .025)], .004, P['steel'], 6); m.cyl((.065, .09, .045), .010, .025, P['black'], 8); m.box((-.05, .10, .045), (.03, .012, .03), P['red'], .003)
 @wear
 def back6(m): m.cyl((0, -.115, .065), .070, .025, P['charcoal'], 18); m.cyl((0, -.09, .065), .062, .165, glow(0x86FFC0, 1.6), 18, caps=''); m.cyl((0, .075, .065), .070, .030, P['charcoal'], 18); [m.box((math.sin(a) * .066, -.008, .065 + math.cos(a) * .066), (.010, .17, .008), P['steel'], .002, yaw=a) for a in (.8, 2.4, 3.9, 5.5)]; m.lathe((0, -.055, .065), [(1e-3, 0), (.030, .006), (.0632, .022), (.0632, .030), (1e-3, .030)], M('growth', 0x9A5A5E), 14, smooth=True); m.box((0, -.02, .1285), (.05, .032, .002), P['white'], .001)
+@wear
+def head9(m):      # a lampshade
+    m.lathe((0, .075, -.01), [(.205, 0), (.120, .165)], M('fabric', 0xC9A86A), 26); m.lathe((0, .075, -.01), [(.202, .001), (.117, .164)], M('fabric', 0xE0CFA0), 26, mats=None); [m.lathe((0, y, -.01), [(r, -.005), (r + .005, 0), (r, .005)], P['brass'], 26) for y, r in ((.076, .204), (.239, .120))]; m.cyl((0, .245, -.01), .014, .03, P['brass'], 10); [m.tube([(0, .238, -.01), (math.sin(a) * .118, .238, math.cos(a) * .118 - .01)], .003, P['brass'], 5) for a in (0, 2.1, 4.2)]; [m.tube([(math.sin(a) * .204, .073, math.cos(a) * .204 - .01), (math.sin(a) * .206, .048, math.cos(a) * .206 - .01)], .004, P['clothred'], 4) for a in np.linspace(0, 2 * pi, 22, endpoint=False)]
+@wear
+def head10(m):     # a shower cap
+    m.lathe((0, .045, -.014), [(.166, 0), (.176, .02), (.180, .06), (.160, .115), (.105, .150), (1e-3, .162)], M('plastic', 0xD48FA6), 24, smooth=True); r = np.random.default_rng(4)
+    for i in range(24): a, b = i * pi / 12, (i + .5) * pi / 12; m.tube([(math.sin(a) * .168, .045, math.cos(a) * .168 - .014), (math.sin(b) * .186, .036, math.cos(b) * .186 - .014)], .007, M('plastic', 0xE4B4C4), 5)
+    for _ in range(14): a, t = r.uniform(0, 2 * pi), r.uniform(.35, 1.1); n = np.array((math.sin(a) * math.sin(t), math.cos(t), math.cos(a) * math.sin(t))); m.disc(np.array((0, .055, -.014)) + n * (.178, .152, .178), n, .014, P['sheet'], 10)
+@wear
+def head11(m):     # a mask from the children's theatre, pushed up
+    q = Mesh(); q.lathe((0, 0, 0), [(.098, 0), (.092, .022), (.066, .040), (1e-3, .048)], P['plasticwhite'], 24, (0, 0, 1), smooth=True); [q.disc((s * .036, .022, .0415), (s * .25, .1, 1), .017, P['black'], 14) for s in (-1, 1)]; q.tube(smooth([(-.045, -.028, .038), (-.02, -.050, .040), (.02, -.050, .040), (.045, -.028, .038)], 5), .006, P['red'], 6); [q.disc((s * .055, -.012, .037), (s * .45, 0, 1), .012, P['red'], 12) for s in (-1, 1)]; m.append(q, (0, .150, .100), rotx(-.95)); m.lathe((0, .080, -.012), [(.160, 0), (.163, .004), (.160, .008)], P['black'], 24)
+@wear
+def head12(m):     # a sleep mask on the forehead
+    c = M('fabric', 0x4A4478); [m.lathe((s * .052, .098, .142 - .012), [(.050, 0), (.048, .012), (1e-3, .020)], c, 18, (s * .28, .42, 1), smooth=True) for s in (-1, 1)]; m.box((0, .102, .148), (.06, .040, .014), c, .006, rot=rotx(-.4)); m.lathe((0, .083, -.012), [(.159, 0), (.164, .004), (.164, .014), (.159, .018)], P['black'], 24); [m.tube([(s * .030, .096, .160), (s * .052, .088, .160), (s * .074, .096, .150)], .0032, P['sheet'], 5) for s in (-1, 1)]
+@wear
+def back7(m):      # a pillow, tied on
+    for i, k in enumerate((1, .93, .72)): m.box((0, -.01, .045 + i * .014), (.34 * k, .24 * k, .06), P['sheet'], .028)
+    m.box((0, -.01, .045), (.352, .05, .088), M('fabric', 0x6E88A0), .012); [m.tube([(s * .06, .10, .07), (s * .08, .13, .0)], .007, P['clothblue'], 6) for s in (-1, 1)]
+@wear
+def back8(m):      # a teddy bear that holds on
+    c, l = M('fabric', 0x9A6E44), M('fabric', 0xC9A06C); S = lambda p, r, t=c, n=16: m.lathe((p[0], p[1] - r, p[2]), [(1e-3, 0), (r * .7, r * .29), (r, r), (r * .7, r * 1.71), (1e-3, r * 2)], t, n, smooth=True); S((0, -.05, .075), .070); S((0, .062, .085), .054); [S((s * .042, .108, .080), .020, c, 10) for s in (-1, 1)]; S((0, .052, .130), .022, l, 12); m.disc((0, .058, .1525), (0, .2, 1), .008, P['black'], 8); [m.disc((s * .020, .078, .1335), (s * .3, .3, 1), .006, P['black'], 8) for s in (-1, 1)]
+    for s in (-1, 1): m.tube(smooth([(s * .05, .0, .09), (s * .10, .03, .06), (s * .11, .06, .01)], 3), .022, c, 8, True); m.tube(smooth([(s * .04, -.10, .09), (s * .09, -.13, .07), (s * .11, -.12, .02)], 3), .024, c, 8, True)
+    m.box((0, .012, .118), (.055, .022, .012), P['red'], .005)
 if __name__ == '__main__':
     kit.sheet(os.path.join(sys.argv[1], 'decals.json')); n = 0; os.makedirs(sys.argv[2], exist_ok=True)
     for k, f in T.items():

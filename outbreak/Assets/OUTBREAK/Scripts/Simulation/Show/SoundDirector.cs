@@ -182,7 +182,7 @@ namespace Outbreak.Simulation
                     switch ((MatchPhase)(int)e.value)
                     {
                         case MatchPhase.HeadStart: Sting("start"); Say("breach", true); break; case MatchPhase.Hunt: Sting("outbreak"); Say("chamber"); break;
-                        case MatchPhase.Results: bool out_ = self != null && self.life == Life.Escaped, any = false; if (state != null) foreach (Actor o in state.actors) if (o.used && o.life == Life.Escaped) any = true; Sting(self != null && self.team == Team.Infected ? (any ? "defeat" : "hive") : out_ || any ? "victory" : "defeat"); Say(any ? "won" : "lost", true); break;
+                        case MatchPhase.Results: bool out_ = self != null && self.life == Life.Escaped, any = false; if (state != null) foreach (Actor o in state.actors) if (o.used && (o.life == Life.Escaped || state.mode == GameMode.HideSeek && o.Survivor && o.InPlay)) any = true; Sting(self != null && self.team == Team.Infected ? (any ? "defeat" : "hive") : out_ || any ? "victory" : "defeat"); if (state == null || state.mode != GameMode.HideSeek) Say(any ? "won" : "lost", true); break;
                     }
                     break;
                 case EventKind.RoleReveal: Flat(e.value > 0.5f ? "downed" : "ui_open", 0.7f); break;
@@ -217,6 +217,13 @@ namespace Outbreak.Simulation
                 case EventKind.PowerOut: Flat("power_down", 0.8f); Say("dark"); break; case EventKind.PowerBack: Flat("power_up", 0.6f); Say("power"); break; case EventKind.Lockdown: if (mine || a != null) Play("door", at, 0.9f, 30, 0.8f); else Say("lockdown"); Play("lockdown_loop", at, 0.5f, 26); break; case EventKind.LockdownOver: if (time - lockSaid > 20) { lockSaid = time; Play("device_ok", at, 0.6f, 20); } break;
                 case EventKind.GasLeak: Play("gas_burst", at, 1, 40); Say("gas"); break; case EventKind.GasOver: Say("gas_over"); break; case EventKind.Flood: Flat("groan", 0.6f, 0.8f); Say("flood"); break; case EventKind.FloodOver: Say("flood_over"); break; case EventKind.ElectricFault: Play("arc", at, 1, 36); Say("fault"); break; case EventKind.ArcFired: Play("arc", at, 1.1f, 40, 0.9f); Note("[a spark jumps]", at, 1); break; case EventKind.Alarm: Say("alarm"); break; case EventKind.Breach: Play("doorbreak", at, 1.1f, 80, 0.75f); Play(Roar(c), at, 0.9f, 60, 0.9f, 1.4f); Say("wall"); break;
                 case EventKind.NoteFound: Flat("note_found", 0.8f); break; case EventKind.Noise: if (e.value > 1.5f) Play("hand_metal", at, 1, 34, 1.1f); break; case EventKind.Cough: if (mine) Flat("cough", 0.8f); else { Play("cough", at, 1, 30); Note("[cough]", at, 1.4f); } break;
+                // ---- hide and seek
+                case EventKind.Tagged: Play("strike", at, 1, 34, 1.1f); if (e.target == me) { Flat("sting_seen", 0.7f, 1.1f, 0, Bus.Music); Flat("grunt", 0.6f, 1.1f); } else { Play("grunt", at, 1, 40, 1.15f); Note("[somebody is caught]", at, 3); } break;
+                case EventKind.Unmasked: Play(Roar((Creature)Mathx.Clamp(e.value, 1, 4)), at, 1, 60); Sting("outbreak"); break;
+                case EventKind.KnackUsed: int slot = (int)(e.value + 0.5f); if (e.extra == 1) { if (slot == 0) { Play("stalker_leap", at, 0.9f, 32, 0.9f); Note("[a rush of steps]", at, 1.4f); } else if (slot == 2 && mine) Flat("howler_inhale", 0.35f, 1.4f); } else if (slot == 1) { Play("throw", at, 0.8f, 16, 0.8f); if (mine) Flat("grunt", 0.35f, 1.2f); } else if (mine) Flat(slot == 0 ? "mask_breath" : slot == 2 ? "ui_ok" : "distant", slot == 2 ? 0.4f : 0.5f, slot == 3 ? 1.5f : 1); break;
+                case EventKind.KnackOver: if (mine) Flat("ui_slide", 0.35f, 0.8f, 0, Bus.Interface); break; case EventKind.Swept: Play("pulse", at, 0.95f, 26); Note("[a pulse goes out]", at, 1.4f); break; case EventKind.Mark: if (e.actor == me) Flat(e.extra == 3 ? "ui_count" : "detector_blip", 0.4f, e.extra == 0 ? 1.25f : 1); break;
+                case EventKind.Lured: Play(rng.Chance(0.5f) ? "hand_metal" : rng.Chance(0.5f) ? "scratch" : "creak", at, 0.95f, 30); Note("[something moves]", at, 1.2f); break;
+                case EventKind.Scored: if (mine && e.value >= 10) Flat(e.value >= 50 ? "award" : "ui_ok", 0.5f, 1.1f, 0, Bus.Interface); break; case EventKind.Secret: if (e.target >= 0) { Play("door", at, 1, 44, 0.6f); Note("[stone and metal grind]", at, 3); } else Sting("task"); break;
                 // ---- a fight
                 case EventKind.Shot: ItemKind gun = e.target >= 0 && state != null && e.target < state.items.Length ? state.items[e.target].kind : ItemKind.None; if (gun == ItemKind.FlareGun) { Play("flare_shot", at, 1.05f, 70); Note("[a shot]", at, 1.2f); } else if (gun == ItemKind.BoltGun) { Play("bolt_shot", at, 1.05f, 55); Note("[a heavy clank]", at, 1.2f); } else if (gun == ItemKind.Disperser) Play("disperse", at, 0.8f, 24); break;
                 case EventKind.ShotHit: if ((Ammo)e.extra == Ammo.Shell) Play("flare_start", at, 0.8f, 34, 1.15f); if (e.target < 0) Play("bolt_hit", at, (Ammo)e.extra == Ammo.Bolt ? 1 : 0.45f, 46); else Play("bone", at, 0.9f, 30, 0.9f); break;
@@ -233,6 +240,7 @@ namespace Outbreak.Simulation
                 case EventKind.LastSurvivor: Sting("last"); Say("last"); break; case EventKind.TimeWarning: Say(e.value > 100 ? "three_minutes" : e.value > 45 ? "sixty" : e.value > 20 ? "thirty" : "ten"); break;
             }
         }
+        static float Pitch(string look) => look switch { "drum" => 0.7f, "fridge" => 0.85f, "oven" => 1.05f, "drawer" => 1.2f, "panel" => 0.8f, "hatch" => 0.75f, "machine" => 0.95f, "cupboard" => 1.15f, _ => 1 };
         float lockSaid = -99;
         float cried = -9; static float Deep(Actor a) => a == null ? 1 : a.creature == Creature.Origin ? 0.6f : a.creature == Creature.Warden ? 0.85f * Breed.Of(a.variant).voice : a.Infected ? Breed.Of(a.variant).voice : 1;
         static string Roar(Creature c) => c switch { Creature.Howler => "howler_scream", Creature.Brute => "brute_roar", Creature.Warden => "brute_roar", Creature.Origin => "howler_scream", Creature.Spore => "spore_burst", _ => "stalker_leap" };
@@ -241,7 +249,7 @@ namespace Outbreak.Simulation
         void Carry(in GameEvent e, Actor a) { if (state == null || e.target < 0 || e.target >= state.items.Length) return; Item it = state.items[e.target]; Vec3 at = it.where == ItemWhere.Held && it.holder >= 0 ? state.actors[it.holder].pose.Hand(it.hand) : it.position; Play(e.value > 0.5f ? "detector_blip" : "detector_tick", at, 0.8f, 9, e.value > 0.5f ? 1.3f - 0.05f * Math.Min(10, Vec3.Distance(e.position, at)) : 1); }
         void Used(in GameEvent e)
         {
-            switch (Kind(e.target)) { case DeviceKind.Valve: Play("valve", e.position, 0.9f, 24); break; case DeviceKind.Crank: break; case DeviceKind.Breaker: Play("switch", e.position, 0.7f, 20, 1.2f); break; case DeviceKind.Button: Play("ui_press", e.position, 1, 10); Play("device_ok", e.position, 0.4f, 12); break; case DeviceKind.HoldPad: Play("detector_blip", e.position, 0.7f, 12, 0.8f); break; case DeviceKind.Cabinet: Play("pickup", e.position, 0.8f, 14, 0.7f); break; }
+            switch (Kind(e.target)) { case DeviceKind.Valve: Play("valve", e.position, 0.9f, 24); break; case DeviceKind.Crank: break; case DeviceKind.Breaker: Play("switch", e.position, 0.7f, 20, 1.2f); break; case DeviceKind.Button: Play("ui_press", e.position, 1, 10); Play("device_ok", e.position, 0.4f, 12); break; case DeviceKind.HoldPad: Play("detector_blip", e.position, 0.7f, 12, 0.8f); break; case DeviceKind.Cabinet: if (place.level.devices[e.target].look == "") Play("pickup", e.position, 0.8f, 14, 0.7f); break; }
         }
 
         // ---- every frame
@@ -276,6 +284,9 @@ namespace Outbreak.Simulation
                 switch (d.kind)
                 {
                     case DeviceKind.Door: case DeviceKind.Shutter: if (doorQuiet[i] <= 0) { doorQuiet[i] = 1.1f; Play("door", d.position, 0.8f, 30, d.kind == DeviceKind.Shutter ? 0.78f : 1); } break;
+                    case DeviceKind.Cabinet:
+                        if (d.look == "") break; float quick = Math.Abs(v - was) / Math.Max(dt, 0.004f); if (doorQuiet[i] <= 0 && quick > 0.05f) { bool cloth = d.look == "curtain" || d.look == "sheet" || d.look == "vines"; doorQuiet[i] = cloth ? 0.75f : 1; Play("hide_" + d.look, d.position, Mathx.Clamp(0.25f + quick * 0.22f, 0.25f, 0.95f), cloth ? 10 : 20, v < was ? 0.94f : 1.03f); if (quick > 1.2f) Note(cloth ? "[cloth is pulled]" : "[something is opened]", d.position, 1.2f); }
+                        if (v <= 0.01f && was > 0.01f) Play("hide_shut", d.position, d.look == "curtain" || d.look == "sheet" || d.look == "vines" ? 0 : Mathx.Clamp(0.3f + quick * 0.15f, 0.3f, 0.9f), 18, Pitch(d.look)); break;
                     case DeviceKind.BlastDoor: Keep("blast" + i, "door_motor", d.position, 0.9f, 38, 0.8f); if (doorQuiet[i] <= 0) { doorQuiet[i] = 6; Play("door", d.position, 1, 44, 0.6f); } break; case DeviceKind.Platform: if (Math.Abs(v - was) > dt * 0.05f) Keep("raft" + i, "water_loop", d.position, 0.5f, 14, 0.8f); break;
                     case DeviceKind.Crank: if (v > was + 1e-4f && !s.Has(DeviceFlags.Done)) doorQuiet[i] = 0.25f; if (doorQuiet[i] > 0) Keep("crank" + i, "crank_loop", d.position, 0.9f, 28, 0.9f + v * 0.35f); if (s.Has(DeviceFlags.Done)) Keep("gen" + i, "generator_loop", d.position, 0.5f, 20); break;
                     case DeviceKind.HoldPad: if (v > was && v < 1) Keep("pad" + i, "door_motor", d.position, 0.15f + v * 0.2f, 10, 1.4f + v); break;
@@ -339,7 +350,7 @@ namespace Outbreak.Simulation
             if (a != null && a.InPlay && place != null && (state.phase == MatchPhase.Hunt || state.phase == MatchPhase.Extraction || state.phase == MatchPhase.HeadStart))
                 foreach (Actor o in state.actors)
                 {
-                    if (!o.Up || o == a || o.team == a.team || o.team == Team.None) continue; float d = Vec3.Distance(o.pose.head, ear.head); if (d > 26) continue; if (d > 3) d = place.acoustics.Distance(o.pose.head, ear.head, 30); if (o.hidden > 0.6f && a.Survivor) d += 8; close = Math.Max(close, Mathx.Clamp01(1 - (d - 3) / 19)); if (d > 15) continue; if (!place.world.CanSee(o.pose.head, ear.head)) continue;
+                    if (!o.Up || o == a || o.team == a.team || o.team == Team.None || o.Masked || a.Masked) continue; float d = Vec3.Distance(o.pose.head, ear.head); if (d > 26) continue; if (d > 3) d = place.acoustics.Distance(o.pose.head, ear.head, 30); if (o.hidden > 0.6f && a.Survivor) d += 8; close = Math.Max(close, Mathx.Clamp01(1 - (d - 3) / 19)); if (d > 15) continue; if (!place.world.CanSee(o.pose.head, ear.head)) continue;
                     Actor hunter = a.Survivor ? o : a; Vec3 to = a.Survivor ? ear.head - o.pose.head : o.pose.head - ear.head; if (Vec3.Dot(hunter.pose.velocity, to.Normalized) > 1.6f || hunter.act != Act.None && hunter.act != Act.Stunned) hunted = true;
                 }
             if (solo != null && a != null)
@@ -352,7 +363,7 @@ namespace Outbreak.Simulation
         {
             scoreTime += dt; Actor a = state != null && me >= 0 ? state.actors[me] : null; MatchPhase phase = state?.phase ?? MatchPhase.Lobby; float Rise(float lo, float hi) => Mathx.Smooth(Mathx.Clamp01((Tension - lo) / (hi - lo))); float W(string n)
             {
-                if (phase == MatchPhase.Lobby) return n == "menu" ? (company == 0 ? 0.8f : 0) : n == "lobby" ? (company > 0 ? 0.75f : 0) : 0; if (phase == MatchPhase.Results) return n == "calm" ? 0.35f : 0; if (state.mode == GameMode.Training) return n == "calm" ? 0.5f : n == "near" ? Rise(0.3f, 0.8f) * 0.5f : n == "hunter" && a != null && a.Infected ? 0.6f : 0; bool prey = a == null || a.Survivor, out_ = state.doorsOpen || state.called && state.callTimer < 14; bool last = solo == null && prey && a != null && a.Up && state.Count(o => o.Survivor && o.InPlay) == 1 && state.Count(o => o.Infected) > 1;
+                if (phase == MatchPhase.Lobby) return n == "menu" ? (company == 0 ? 0.8f : 0) : n == "lobby" ? (company > 0 ? 0.75f : 0) : 0; if (phase == MatchPhase.Results) return n == "calm" ? 0.35f : 0; if (state.mode == GameMode.Training) return n == "calm" ? 0.5f : n == "near" ? Rise(0.3f, 0.8f) * 0.5f : n == "hunter" && a != null && a.Infected ? 0.6f : 0; bool prey = a == null || a.Survivor, out_ = state.doorsOpen || state.called && state.callTimer < 14; bool last = solo == null && prey && a != null && a.Up && state.Count(o => o.Survivor && o.InPlay) == 1 && (state.mode == GameMode.HideSeek ? state.Count(o => o.used) > 2 : state.Count(o => o.Infected) > 1);
                 if (a != null && !a.InPlay) return n == "calm" ? 0.6f : n == "last" ? 0.35f : 0;
                 switch (n)
                 {

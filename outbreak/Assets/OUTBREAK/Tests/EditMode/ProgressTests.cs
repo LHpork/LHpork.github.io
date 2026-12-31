@@ -33,7 +33,7 @@ namespace Outbreak.Tests
 
         [Test] public void Missions_change_with_the_day_and_pay_once()
         {
-            var a = Missions.Today(Day); Assert.AreEqual(5, a.Count); CollectionAssert.AreEqual(a.Select(m => m.id), Missions.Today(Day.AddHours(9)).Select(m => m.id)); CollectionAssert.AreNotEqual(a.Take(3).Select(m => m.text), Missions.Today(Day.AddDays(1)).Take(3).Select(m => m.text)); var p = new Profile(); int done = 0; for (int i = 0; i < 12; i++) { (Match m, Tally t) = Finished(x => { x.life = Life.Escaped; x.rescues = 3; x.tasks = 6; x.hits = 9; x.breaks = 5; x.infections = 3; }); done += p.Book(t, m.state, 0, Day).missionsDone.Count; } Assert.That(done, Is.InRange(3, 5)); p.Book(Finished(x => { }).t, Finished(x => { }).m.state, 0, Day.AddDays(20)); Assert.IsFalse(a.Any(m => p.missions.ContainsKey(m.id)), "Old ones are cleared away");
+            var a = Missions.Today(Day); Assert.AreEqual(5, a.Count); CollectionAssert.AreEqual(a.Select(m => m.id), Missions.Today(Day.AddHours(9)).Select(m => m.id)); CollectionAssert.AreNotEqual(a.Take(3).Select(m => m.text), Missions.Today(Day.AddDays(1)).Take(3).Select(m => m.text)); var p = new Profile(); int done = 0; for (int i = 0; i < 12; i++) { (Match m, Tally t) = Finished(x => { x.life = Life.Escaped; x.rescues = 3; x.tasks = 6; x.hits = 9; x.breaks = 5; x.infections = 3; }); done += p.Book(t, m.state, 0, Day).missionsDone.Count; } int can = a.Count(x => x.stat < Stat.Rounds); Assert.That(done, Is.InRange(Math.Max(1, can - 2), can)); p.Book(Finished(x => { }).t, Finished(x => { }).m.state, 0, Day.AddDays(20)); Assert.IsFalse(a.Any(m => p.missions.ContainsKey(m.id)), "Old ones are cleared away");
         }
 
         [Test] public void A_save_survives_damage_and_a_crash_in_the_middle()
@@ -49,7 +49,7 @@ namespace Outbreak.Tests
         [Test] public void Every_feat_that_clothes_ask_for_exists()
         {
             foreach (Cosmetic c in Cosmetics.All) if (c.feat != null) Assert.IsTrue(Deeds.Line(c.feat) != null || System.Array.Exists(Feats.All, f => f.name == c.feat), c.name + " asks for " + c.feat); foreach (var d in Deeds.All) { Assert.IsTrue(Cosmetics.All.Exists(c => c.feat == d.name), d.name); Assert.IsFalse(d.done(new SoloSave()), d.name); }
-            for (int i = 0; i < 8; i++) Assert.LessOrEqual(Cosmetics.Of((LookSlot)i).Count, i < 5 ? 16 : 32);
+            int[] most = { 16, 16, 16, 16, 16, 32, 32, 32, 16, 8, 16, 32 }; for (int i = 0; i < Cosmetics.Slots; i++) Assert.LessOrEqual(Cosmetics.Of((LookSlot)i).Count, most[i], ((LookSlot)i).ToString());
         }
         /// <summary>A file from before there were these two settings: the version, then everything but the last five bytes.</summary>
         [Test] public void Settings_from_before_are_still_read()

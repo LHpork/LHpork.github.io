@@ -96,10 +96,12 @@ namespace Outbreak.Simulation
 
         /// <summary>For one player, without anybody else and without a network.</summary>
         public bool Solo => mode >= GameMode.Story && mode <= GameMode.Refuge; public bool Seek => mode == GameMode.HideSeek;
+        /// <summary>The same rules for one more round.</summary>
+        public MatchRules Copy() { Wire w = Wire.Writer(64); Io(w); var r = new MatchRules(); r.Io(Wire.Reader(w.ToArray())); return r; }
         /// <summary>Which way hide and seek is played.</summary>
         public SeekKind seek;
 
-        public static MatchRules For(SeekKind k) => new MatchRules { mode = GameMode.HideSeek, seek = k, level = "sector12", length = k == SeekKind.Double ? 270 : k == SeekKind.Classic ? 360 : 330, tasks = 0, alphas = k == SeekKind.Double ? 2 : 1, events = false, rescues = false };
+        public static MatchRules For(SeekKind k) => new MatchRules { mode = GameMode.HideSeek, seek = k, level = "sector12", length = k == SeekKind.Double ? 270 : k == SeekKind.Classic ? 420 : 330, tasks = 0, alphas = k == SeekKind.Double ? 2 : 1, events = false, rescues = false };
         public static MatchRules For(GameMode m) => m switch
         {
             GameMode.HideSeek => For(SeekKind.Infection),

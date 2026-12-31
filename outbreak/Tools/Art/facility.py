@@ -35,6 +35,23 @@ STYLE = dict(
     Garden=Style([B(.9, 'wet'), B(3.2, M('tile', 0x6E8A78)), B(99, M('paint', 0x3C4E46), 1.6, 1.6, .016)], 'wet', 'corrdark', 0, 0, skirt=None, stripe='rust', stripe_at=3.2, rib=3.2, rib_mat='iron', conduit=1),
     Quarters=Style([B(1.0, M('wood', 0x6E5440), .8, 0, .010), B(99, M('plaster', 0xB9A98C))], M('fabric', 0x4E5348), 'ceiling', 0, 1.2, skirt='wooddark', stripe='wooddark', stripe_at=1.02, cornice='light'),
     Core=Style([B(6.0, 'slab', 3.0, 1.5, .03), B(12.0, 'dark', 3.0, 3.0, .024), B(18.0, 'slab', 3.0, 3.0, .03), B(99, 'charcoal', 3.0, 3.0, .024)], 'wet', 'corrdark', 0, 0, skirt=None, stripe=None, rib=6.0, rib_mat='slab', conduit=0))
+# ---- Sector 12: every part of it has its own colours
+SECTOR = dict(
+    HALL=Style([B(1.0, M('wood', 0x7A5A3C), .9, 0, .012), B(4.4, M('plaster', 0xC2AE88), 2.4, 0, .008), B(99, M('plaster', 0x8E9A94), 2.4, 2.2, .012)], M('tile', 0x8F8876), 'ceiling', 1.2, 1.4, skirt='wooddark', stripe='brass', stripe_at=1.02, cornice='wooddark', rib=4.5, rib_mat='wooddark'),
+    CAFE=Style([B(1.2, M('tile', 0xB4503C)), B(99, M('plaster', 0xD2BE94))], M('tile', 0xA89E88), 'ceiling', .6, 1.2, skirt='dark', stripe='wood', stripe_at=1.22, cornice='wood'),
+    KITCHEN=Style([B(2.0, M('tile', 0xC8CEC8)), B(99, 'white', 1.6, 0, .010)], M('tile', 0x6E7674), 'ceiling', .8, 1.2, skirt='steel', stripe='steel', stripe_at=2.02, cornice='steel'),
+    REC=Style([B(1.5, M('wood', 0x8A6642), 1.6, 0, .014), B(5.4, M('plaster', 0xA8B4A6), 3.0, 0, .010), B(99, 'corrdark')], 'wood', 'corrdark', 0, 0, skirt='wooddark', stripe='orange', stripe_at=1.54, rib=4.4, rib_mat='iron', conduit=1),
+    LAUNDRY=Style([B(1.6, M('tile', 0x7FB0B4)), B(99, M('plaster', 0xBCC8C4))], M('tile', 0x5A7478), 'ceiling', .8, 1.2, skirt='dark', stripe='white', stripe_at=1.62, cornice='light', conduit=2),
+    LINEN=Style([B(99, M('wood', 0x8C7458), .7, 0, .010)], M('wood', 0x5E4836), 'plaster', 0, 0, skirt='wooddark', stripe=None, cornice='wooddark'),
+    MEDICAL=Style([B(1.3, M('plastic', 0x5E9C8E), 1.2, 0, .008), B(99, M('plaster', 0xC6CCC0))], M('plastic', 0x7C8E8A), 'ceiling', 1.2, 1.2, skirt='dark', stripe='red', stripe_at=1.32, cornice='light'),
+    ARCHIVE=Style([B(2.6, M('wood', 0x54402E), 1.0, 0, .014), B(99, M('plaster', 0x6C7A66), 2.0, 0, .008)], M('fabric', 0x4A3230), M('wood', 0x3E3026), 0, 1.6, skirt='wooddark', stripe='brass', stripe_at=2.62, cornice='wooddark'),
+    SEC=Style([B(99, M('wood', 0x3E2E22), .9, 0, .014)], M('fabric', 0x5A2A28), M('wood', 0x35281E), 0, 1.2, skirt='wooddark', stripe='brass', stripe_at=1.3, cornice='wooddark'),
+    DCOR=Style([B(1.0, M('wood', 0x7A5E46), .8, 0, .010), B(99, M('plaster', 0xB8A98E))], M('fabric', 0x6E3C34), 'ceiling', 0, 1.2, skirt='wooddark', stripe='wooddark', stripe_at=1.02, cornice='light'),
+    DORM1=Style([B(1.0, M('wood', 0x6E5440), .8, 0, .010), B(99, M('plaster', 0x8FA3AC))], M('fabric', 0x44545E), 'ceiling', 0, 1.2, skirt='wooddark', stripe='wooddark', stripe_at=1.02, cornice='light'),
+    DORM2=Style([B(1.0, M('wood', 0x6E5440), .8, 0, .010), B(99, M('plaster', 0xB0927E))], M('fabric', 0x5E4A3E), 'ceiling', 0, 1.2, skirt='wooddark', stripe='wooddark', stripe_at=1.02, cornice='light'),
+    DORMB=Style([B(1.1, M('paint', 0xC79A3A), 1.0, 0, .008), B(99, M('plaster', 0x86B0B6))], M('fabric', 0x4E7A56), 'ceiling', 0, 1.2, skirt='light', stripe='red', stripe_at=1.12, cornice='light'),
+    BATH=Style([B(2.0, M('tile', 0x9CC0B4)), B(99, M('plaster', 0xC4C8BC))], M('tile', 0x4E6862), 'ceiling', .6, 1.2, skirt='dark', stripe='teal', stripe_at=2.02, cornice='light'),
+    CLUB=Style([B(1.1, M('wood', 0x5A3E2C), .8, 0, .012), B(99, M('plaster', 0x6A8076))], M('fabric', 0x6A2E30), M('wood', 0x4A382A), 0, 1.4, skirt='wooddark', stripe='brass', stripe_at=1.12, cornice='wooddark'))
 SIDES = {'West': (0, -1), 'East': (0, 1), 'South': (2, -1), 'North': (2, 1)}
 def cut(rect, holes):
     """The parts of a rectangle that no hole covers."""
@@ -74,7 +91,7 @@ class Level:
         s.dirt(); return s
     # ---- the shell
     def room(s, r):
-        m = s.mesh[r['id']]; lo, hi = np.array(r['min'], float), np.array(r['max'], float); st = STYLE[r['style']]; H = hi[1] - lo[1]; m.fine = 1.0
+        m = s.mesh[r['id']]; lo, hi = np.array(r['min'], float), np.array(r['max'], float); st = (SECTOR.get(r['name']) if s.d['id'] == 'sector12' else None) or STYLE[r['style']]; H = hi[1] - lo[1]; m.fine = 1.0
         for side, (ax, sg) in SIDES.items():
             z = 2 - ax; L = hi[z] - lo[z]; o = lo.copy(); o[ax] = hi[ax] if sg > 0 else lo[ax]; n = np.zeros(3); n[ax] = -sg; u = np.zeros(3); u[z] = 1; f = Face(m, o, u, (0, 1, 0), n, L, H); hs = [(h['min'][z] - lo[z], h['min'][1] - lo[1], h['max'][z] - lo[z], h['max'][1] - lo[1]) for h in r['holes'] if h['side'] == side]; s.wall(r, f, st, hs); s.trims(r, f, st, hs, side)
             for h, q in zip([h for h in r['holes'] if h['side'] == side], hs): s.frame(r, f, q, h, st)
@@ -154,7 +171,7 @@ class Level:
             mat = P[['steel', 'rust', 'teal', 'iron'][int(abs(c[0]) * 7 + abs(c[2]) * 3) % 4]]; q.tube([(0, -H, 0), (0, H, 0)], rad, mat, 14 if rad > .12 else 10); n = max(1, round(H * 2 / 2.0)); [q.lathe((0, -H + (i + .5) * 2 * H / n - .035, 0), [(rad, 0), (rad + .03, 0), (rad + .03, .03), (rad + .03, .07), (rad, .07)], P['iron'], 14 if rad > .12 else 10) for i in range(n)]; m.append(q, c, R); return
         if k in ('catwalk', 'platform') and t < .3:
             q.box((0, h[1] - .015, 0), (w - .06, .03, l - .06), P['grate'] if k == 'catwalk' else P['tread'], .004); [q.box((x, 0, 0), (.06, t, l), P['yellow' if k == 'catwalk' and w > 1.2 else 'dark'], .006) for x in (-h[0] + .03, h[0] - .03)]; [q.box((0, 0, z), (w - .12, t, .06), P['yellow' if k == 'catwalk' and l > 1.2 else 'dark'], .006) for z in (-h[2] + .03, h[2] - .03)]; n = int(L / 1.5); [q.box(at(-L / 2 + (i + 1) * L / (n + 1), -h[1] + .03), sz(.06, .06, T - .12), P['iron'], .004) for i in range(n)]
-        elif k == 'platform': q.box((0, 0, 0), size, P['rubber' if o['surface'] == 'Rubber' else 'concrete'], .03, skip='y', top=P['rubber']); [q.decal((sx * h[0], h[1] - .12, 0), l - .1, .12, 'hazard', (sx, 0, 0)) for sx in (-1, 1) if h[0] > .3]; [q.decal((0, h[1] - .12, sx * h[2]), w - .1, .12, 'hazard', (0, 0, sx)) for sx in (-1, 1) if h[2] > .3]
+        elif k == 'platform': q.box((0, 0, 0), size, P['wooddark' if o['surface'] == 'Wood' else 'rubber' if o['surface'] == 'Rubber' else 'concrete'], .03, skip='y', top=P['wood' if o['surface'] == 'Wood' else 'rubber']); [q.decal((sx * h[0], h[1] - .12, 0), l - .1, .12, 'hazard', (sx, 0, 0)) for sx in (-1, 1) if h[0] > .3]; [q.decal((0, h[1] - .12, sx * h[2]), w - .1, .12, 'hazard', (0, 0, sx)) for sx in (-1, 1) if h[2] > .3]
         elif k == 'ramp':
             q.box((0, h[1] - .012, 0), (w - .1, .024, l), P['grate'], .003); [q.box((x, 0, 0), (.06, t + .1, l), P['yellow'], .008) for x in (-h[0] + .03, h[0] - .03)]; n = int(l / .28); [q.box((0, h[1] + .012, -h[2] + (i + .5) * l / n), (w - .14, .016, .05), P['tread'], .003) for i in range(n)]
         elif k == 'rail':
@@ -179,6 +196,33 @@ class Level:
             if k == 'core': s.core(q, h[1])
             else: q.lathe((0, -h[1], 0), [(2.7, 0), (3.02, .06), (3.1, .2), (3.1, .5), (3.02, .64), (2.7, .7)], P['charcoal'], 32); [q.box(roty(a) @ (0, 0, 3.05) + (0, 0, 0), (.5, .3, .12), P['iron'], .02, yaw=a) for a in np.linspace(0, 2 * pi, 12, endpoint=False)]; q.lathe((0, -.05, 0), [(3.105, 0), (3.12, .02), (3.12, .08), (3.105, .1)], Mat('plastic', 0x5FFFE0, 6, MAINS), 32)
             R = np.eye(3)
+        elif k == 'c:climb':
+            q.box((0, 0, 0), size, P['wood'].of(1.05), .008); [q.box((0, y, 0), (w + .012, .012, l), P['wooddark'], .002) for y in np.arange(-h[1] + 1.2, h[1], 1.2)]
+            for sg in (-1, 1):
+                for y in np.arange(-h[1] + .3, h[1] - .1, .34):
+                    for z in np.arange(-h[2] + .22, h[2] - .1, .42): z2, y2 = z + r.uniform(-.13, .13), y + r.uniform(-.10, .10); a = r.uniform(.04, .075); q.lathe((sg * (h[0] - .004), y2, z2), [(a, 0), (a * .95, a * .35), (a * .6, a * .7), (1e-3, a * .8)], P[['red', 'teal', 'yellow', 'orange', 'blue'][int(r.integers(5))]], 7, (sg, 0, 0), smooth=True)
+        elif k.startswith('c:'):
+            mat = P[k[2:]]; soft = mat.layer == P['cloth'].layer; q.box((0, 0, 0), size, mat.of(r.uniform(.93, 1.06)), .018 if soft and min(size) > .05 else .007)
+            if k == 'c:wood' and T > .5 and L > .9 and t < .08: [q.box(at(0, 0, sg * (T / 2 + .001)), sz(L - .02, t * .5, .004), P['wooddark'], .001) for sg in (-1, 1)]
+        elif k in ('rack', 'rackcloth', 'files'):
+            files = k == 'files'; fr = P['wooddark'] if files else P['iron']; n = max(1, round(t / (.42 if files else .52))); b = t / n; cols = max(1, round(L / 1.3)); [q.box(at(-L / 2 + .02 + i * (L - .04) / cols, 0), sz(.04, t, T), fr, .005) for i in range(cols + 1)]; [q.box(at(0, -h[1] + .015 + i * (t - .03) / n), sz(L - .01, .03, T - .01), P['wooddark'] if files else P['steel'], .003) for i in range(n + 1)]; q.box((0, 0, 0), sz(L - .06, t - .04, .02), P['dark'], .001)
+            hues = ([0x6A3A30, 0x3E5648, 0x44566A, 0x8A744A, 0x54484E, 0x9A8E74] if files else [0x9C9888, 0x7E909A, 0xA87E72, 0xB4AE9A] if k == 'rackcloth' else [0x8A6E4C, 0x7A6040, 0x96805C, 0x566870, 0x8A4A38])
+            for sg in (-1, 1):
+                for i in range(n):
+                    for c_ in range(cols):
+                        x, e = -L / 2 + .05 + c_ * (L - .04) / cols, -L / 2 - .01 + (c_ + 1) * (L - .04) / cols
+                        while x < e - .06:
+                            wd = min(e - x, r.uniform(.12, .42) if files else r.uniform(.26, .55)); hh = b * (r.uniform(.62, .84) if files else r.uniform(.40, .84)); dp = (T / 2 - .03) * r.uniform(.78, .97); y0 = -h[1] + .03 + i * (t - .03) / n
+                            if r.random() < (.10 if files else .16): x += wd * .6; continue
+                            mt = M('fabric' if k == 'rackcloth' or files and r.random() < .3 else 'plastic' if files else 'wood' if r.random() < .3 else 'paint', int(r.choice(hues))).of(r.uniform(.85, 1.1)); q.box(at(x + wd / 2, y0 + hh / 2, sg * (.012 + dp / 2)), sz(wd - .012, hh, dp), mt, .012 if k == 'rackcloth' else .0015, skip='y')
+                            if files and wd > .16: q.box(at(x + wd / 2, y0 + hh * .62, sg * (.0125 + dp)), sz(wd * .7, .045, .003), P['paper'], .001)
+                            x += wd
+        elif k == 'hedge':
+            leaf = [M('growth', x) for x in (0x86B45E, 0x74A452, 0x5E9450, 0xA6C466)]; q.box((0, 0, 0), size - .08, M('growth', 0x55763F), .06, skip='y'); q.fine = .12
+            for ax, sg in ((0, 1), (0, -1), (2, 1), (2, -1), (1, 1)):
+                U, V = [(2, 1), (0, 2), (0, 1)][ax if ax != 1 else 1]; area = size[U] * size[V]
+                for _ in range(int(area * 50)):
+                    p = np.zeros(3); p[ax] = sg * (h[ax] - r.uniform(0, .05)); p[U] = r.uniform(-h[U], h[U]) * .98; p[V] = r.uniform(-h[V], h[V]) * .98; nn = np.zeros(3); nn[ax] = sg; nn += r.normal(0, .42, 3); nn /= np.linalg.norm(nn); d = np.cross(nn, r.normal(0, 1, 3)); d /= np.linalg.norm(d); u = np.cross(nn, d); g = r.uniform(.10, .17); q.quad(p - d * g * .5, p + u * g * .33, p + d * g * .6, p - u * g * .33, leaf[int(r.integers(4))], normal=nn)
         else: q.box((0, 0, 0), size, P['concrete'], .02)
         m.append(q, c, R, shift=(float(r.uniform(0, 1)), float(r.uniform(0, 1))) if k in ('column', 'ledge') else (0, 0))
     def core(s, q, H):
@@ -219,7 +263,12 @@ class Level:
         m.decal(d['position'], d['width'], d['height'], key, n, up, rough=.25 if 'blood' in t else .12 if t in ('chemspill', 'oil') else .7)
     def device(s, d):
         """The part of a machine that does not move."""
-        m = s.mesh[max(0, d['room'])]; k = d['kind']; c = np.array(d['position'], float); R = roty(d['yaw']); q = Mesh(); q.fine = .7; f = lambda *p: np.array(p, float)
+        m = s.mesh[max(0, d['room'])]; k = d['kind']; c = np.array(d['position'], float); R = roty(d['yaw']); look = d.get('look')
+        if look in ('curtain', 'sheet', 'vines'):      # what it hangs from
+            hf = np.array(d['half'], float); ax = 0 if hf[0] > hf[2] else 2; e = np.eye(3)[ax]; tr = np.array(d['travel'], float) @ e; w = hf[ax]; lo, hi = -w - .04 + min(0, tr), w + .04 + max(0, tr); lim = s.R[max(0, d['room'])]; lo, hi = max(lo, lim['min'][ax] - c[ax] + .01), min(hi, lim['max'][ax] - c[ax] - .01); y = np.array((0, hf[1] + .012, 0)); m.tube([c + e * lo + y, c + e * hi + y], .014 if look == 'curtain' else .006, P['brass' if look == 'curtain' else 'steel'], 8 if look == 'curtain' else 5, True)
+            if look == 'vines': m.box(c + y + e * (lo + hi) / 2, np.abs(e) * (hi - lo) + (np.array((.05, .05, .05)) * (1 - np.abs(e))), P['wooddark'], .006)
+            return
+        k = d['kind']; q = Mesh(); q.fine = .7; f = lambda *p: np.array(p, float)
         if k in ('Lever', 'Breaker'): q.box((0, 0, -.04), (.34, .5, .08), P['charcoal'], .015); q.box((0, 0, .002), (.10, .40, .012), P['black'], .004); [q.box((x, 0, .01), (.03, .42, .03), P['iron'], .005) for x in (-.07, .07)]; q.decal((0, .31, -.06), .3, .08, 'hazard')
         elif k == 'Valve': q.cyl((0, 0, -.22), .09, .2, P['iron'], 12, (0, 0, 1)); q.cyl((0, 0, -.10), .05, .08, P['steel'], 10, (0, 0, 1))
         elif k == 'Crank': q.box((0, 0, -.12), (.42, .46, .12), P['charcoal'], .02); q.cyl((0, 0, -.07), .10, .05, P['iron'], 14, (0, 0, 1)); q.decal((0, -.17, -.06), .34, .06, 'hazard')

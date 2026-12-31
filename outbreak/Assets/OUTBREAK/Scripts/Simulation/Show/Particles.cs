@@ -112,9 +112,24 @@ namespace Outbreak.Simulation
                 case EventKind.Ignited: Flash(at, 0.8f, new Vec3(4, 1.6f, 0.6f), 0.2f); Sparks(at, Vec3.Up, 18, 3, new Vec3(3.6f, 1.3f, 0.4f)); break; case EventKind.Interrupted: Wave(at, 0.7f, 0.22f, new Vec3(1, 1, 1), 0.25f); break;
                 case EventKind.Enraged: for (int i = 0; i < 5; i++) Puff(at, Any(0.9f) + Vec3.Up * 0.3f, 0.12f, 0.8f, Steam, 0.3f); break;
                 case EventKind.Died: Actor dead = e.actor >= 0 && e.actor < s.actors.Length ? s.actors[e.actor] : null; if (dead != null && dead.creature == Creature.Spore) { for (int i = 0; i < 12; i++) Puff(at + Any(0.4f), Any(1.6f), 0.4f, 2.4f, new Vec3(0.3f, 0.5f, 0.36f), 0.4f, 1.6f); Spores(at, 0.7f, 44, new Vec3(0.4f, 1.1f, 0.6f), 4.5f, 0.8f); } break;
+                case EventKind.Tagged: Flash(at, 0.5f, new Vec3(1.2f, 3, 1.4f), 0.14f); Wave(at, 1.1f, 0.35f, new Vec3(0.4f, 1.2f, 0.6f), 0.45f); Spores(at, 0.25f, 26, Toxic, 2, 0.8f); if (e.actor >= 0 && e.actor < s.actors.Length) Trail(at, s.actors[e.actor].lookHead >> 12 & 15); break; case EventKind.Phase: if (s.mode == GameMode.HideSeek && s.phase == MatchPhase.Results) cheers = 9; break; case EventKind.Swept: Wave(at, e.value * 0.5f, 0.45f, new Vec3(0.5f, 1.1f, 0.8f), 0.4f); Wave(at, e.value, 0.8f, new Vec3(0.35f, 0.9f, 0.7f), 0.3f); break;
+                case EventKind.KnackUsed: if (e.extra == 1 ? e.value < 0.5f : e.value > 0.5f && e.value < 1.5f) { Actor who = e.actor >= 0 && e.actor < s.actors.Length ? s.actors[e.actor] : null; if (who != null) Trail(at + Vec3.Down * 0.4f, who.lookHead >> 12 & 15); } if (e.extra == 1 ? e.value < 0.5f : e.value > 0.5f && e.value < 1.5f) for (int i = 0; i < 5; i++) Puff(at + Vec3.Down * 0.5f, Any(0.9f), 0.14f, 0.7f, Dust, 0.35f); break; case EventKind.Lured: Puff(at, Vec3.Up * 0.2f, 0.1f, 0.5f, Dust, 0.25f); break; case EventKind.Unmasked: Spores(at, 0.4f, 34, Toxic, 2.4f, 0.8f); for (int i = 0; i < 6; i++) Puff(at, Any(0.8f), 0.3f, 1.2f, Violet * 0.6f, 0.5f); break; case EventKind.Secret: if (e.target >= 0) for (int i = 0; i < 9; i++) Puff(at + Any(0.7f), Any(0.5f), 0.35f, 2, Dust, 0.4f); break;
                 case EventKind.Cough: Spores(at, 0.06f, 4, Toxic, 0.8f, 0.4f); break; case EventKind.Breach: for (int i = 0; i < 6; i++) Puff(at + Any(0.4f), Any(0.6f), 0.4f, 1.8f, Dust, 0.45f); Shards(at, Vec3.Up * 0.3f, 12, 2, Dust); break;
             }
         }
+
+        /// <summary>What somebody has chosen to leave behind on a leap or a catch. All of them last as long and can be seen as far.</summary>
+        public void Trail(Vec3 at, int kind)
+        {
+            Vec3 c = ThingShow.Linear(Cosmetics.Get(LookSlot.Trail, kind).color); switch (kind)
+            {
+                case 1: Sparks(at, Vec3.Up * 0.5f, 18, 2.6f, c * 3); break; case 2: Spores(at, 0.2f, 18, c, 1.3f, 1.6f); break; case 3: Spores(at, 0.25f, 14, c, 1.3f, 1); for (int i = 0; i < 3; i++) Puff(at, Any(0.5f), 0.12f, 1, Steam, 0.3f); break;
+                case 4: for (int i = 0; i < 6; i++) Shards(at, Vec3.Up * 0.8f, 3, 2.2f, confetti[i], 0.02f); break; case 5: Spores(at, 0.4f, 12, c, 1.6f, 2.2f); break; case 6: for (int i = 0; i < 5; i++) Puff(at, Any(0.6f), 0.13f, 1.3f, c * 0.7f, 0.35f); Spores(at, 0.2f, 8, c, 1.3f, 1); break; case 7: Drops(at, Vec3.Up * 0.8f, 14, 1.4f, c); Puff(at, Any(0.3f), 0.1f, 1, c, 0.25f); break;
+            }
+        }
+        static readonly Vec3[] confetti = { new Vec3(1.4f, 0.3f, 0.3f), new Vec3(1.4f, 1.1f, 0.2f), new Vec3(0.2f, 1.2f, 0.6f), new Vec3(0.3f, 0.7f, 1.5f), new Vec3(1.1f, 0.4f, 1.3f), new Vec3(1.3f, 1.3f, 1.3f) }; float cheers, cheer;
+        /// <summary>The winners stand in what they have chosen.</summary>
+        void Cheer(MatchState s, float dt) { if (cheers <= 0) return; cheers -= dt; if (s == null || s.phase != MatchPhase.Results) { cheers = 0; return; } if ((cheer -= dt) > 0) return; cheer = 0.45f; Actor a = s.actors[rng.Range(0, MatchState.Players)]; if (a.used && a.Up && (s.finished > 0 ? a.Survivor : a.Infected)) { int k = a.lookHead >> 12 & 15; Trail(a.pose.head + Vec3.Up * 0.35f, k == 0 ? 4 : k); } }
 
         /// <summary>A body has come down.</summary>
         public void Fell(Vec3 at, Creature c) { bool big = c == Creature.Brute || c == Creature.Warden; int n = big ? 14 : 5; for (int i = 0; i < n; i++) { Vec3 w = Vec3.FromYaw(i * Mathx.Tau / n); Puff(at + w * 0.35f + Vec3.Down * 0.1f, w * (big ? 2.4f : 1) + Vec3.Up * 0.35f, big ? 0.24f : 0.12f, big ? 1.5f : 0.8f, Dust, big ? 0.45f : 0.25f, 1.8f); } if (big) Shards(at, Vec3.Up * 1.1f, 9, 2, Dust, 0.025f); }
@@ -160,7 +175,7 @@ namespace Outbreak.Simulation
 
         public void Update(Vec3 eye, MatchState s, float dt)
         {
-            time += dt; this.eye = eye; Around(s, dt);
+            time += dt; this.eye = eye; Around(s, dt); Cheer(s, dt);
             for (int i = 0; i < count; i++)
             {
                 ref P p = ref all[i]; p.age += dt; if (p.age >= p.life) { all[i--] = all[--count]; continue; } p.v += Vec3.Down * p.fall * dt + Vec3.Up * p.rise * dt; p.v *= Math.Max(0, 1 - p.drag * dt); Vec3 to = p.at + p.v * dt; if (p.floor == 1 || p.floor == 2) { if (p.ground == 0 && p.v.y < 0) { p.ground = place != null && place.world.Raycast(p.at, p.at + Vec3.Down * 6, out Hit h, ColliderFlags.Minor) ? h.position.y : -999; } if (p.ground != 0 && to.y < p.ground + 0.01f && p.v.y < 0) { if (p.floor == 2) { p.age = p.life; continue; } to.y = p.ground + 0.01f; p.v = new Vec3(p.v.x * 0.5f, -p.v.y * 0.3f, p.v.z * 0.5f); p.spin *= 0.4f; } }
