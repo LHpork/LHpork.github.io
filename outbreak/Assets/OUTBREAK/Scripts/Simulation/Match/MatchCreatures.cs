@@ -163,7 +163,7 @@ namespace Outbreak.Simulation
         void StepCreature(Actor a, float dt)
         {
             a.flashed = Math.Max(0, a.flashed - dt); StepWounds(a, dt); if (!a.Up) return;
-            if (a.creature != Creature.Stalker || a.act != Act.None) { a.hidden = Mathx.MoveTowards(a.hidden, 0, dt * 2); return; }
+            if (rules.Seek) { a.hidden = 0; return; } if (a.creature != Creature.Stalker || a.act != Act.None) { a.hidden = Mathx.MoveTowards(a.hidden, 0, dt * 2); return; }
             bool clings = a.still > 1.1f; float most = place.Light(a.pose.head) > 0.85f ? 0.35f : 1; a.hidden = Mathx.MoveTowards(a.hidden, clings ? most : 0, dt * (clings ? 0.8f : 2.4f));
         }
     }

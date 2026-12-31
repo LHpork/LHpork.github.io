@@ -31,7 +31,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w) { foreach (Seat s in seats) s.Io(w); byte p = (byte)phase; w.Byte(ref p); phase = (LobbyPhase)p; w.Time(ref countdown); rules.Io(w); w.Bool(ref isPublic); w.Text(ref code, 16); queue.Io(w); w.Byte(ref matches); }
         /// <summary>Who takes over if the host disappears: all others who are there, in the order of their seats. Everybody works out the same list.</summary>
         public List<int> Heirs() { var l = new List<int>(); foreach (Seat s in seats) if (s.taken && s.connected && !s.host) l.Add(s.index); return l; }
-        public static readonly GameMode[] Votable = { GameMode.Outbreak, GameMode.Hunt, GameMode.Blackout };
+        public static readonly GameMode[] Votable = { GameMode.Outbreak, GameMode.Hunt, GameMode.Blackout, GameMode.HideSeek };
     }
 
     /// <summary>Who somebody is, as told to others.</summary>
@@ -42,7 +42,7 @@ namespace Outbreak.Simulation
 
     public static class Protocol
     {
-        public const int Version = 8; public const float Tick = 1 / 30f, StateEvery = 1 / 15f, SeatHeld = 60, Silence = 6, Earshot = 28;
+        public const int Version = 9; public const float Tick = 1 / 30f, StateEvery = 1 / 15f, SeatHeld = 60, Silence = 6, Earshot = 28;
         public static byte[] Pack(Msg m, Action<Wire> body = null) { Wire w = Wire.Writer(64); byte k = (byte)m; w.Byte(ref k); body?.Invoke(w); return w.ToArray(); }
         public static byte[] Hello(string code, Identity me) => Pack(Msg.Hello, w => { ushort v = Version; string c = code ?? ""; w.UShort(ref v); w.Text(ref c, 16); me.Io(w); });
         public static string Explain(Refusal r) => r switch { Refusal.Full => "This lobby is full.", Refusal.Version => "This lobby runs a different version of OUTBREAK. Update the game and try again.", Refusal.Kicked => "The host removed you from this lobby.", Refusal.WrongRoom => "There is no lobby with that code here.", Refusal.Closing => "The host has closed the lobby.", _ => "The lobby refused the connection." };

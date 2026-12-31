@@ -21,7 +21,7 @@ namespace Outbreak.Simulation
             if (!InReach(a, i)) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i];
             switch (d.kind)
             {
-                case DeviceKind.HoldPad: if (a.Survivor && !n.Has(DeviceFlags.Done)) { n.holder = a.index; n.held = time; Say(EventKind.DeviceUsed, a.index, i, d.position); } break;
+                case DeviceKind.HoldPad: if (a.Survivor && !rules.Seek && !n.Has(DeviceFlags.Done)) { n.holder = a.index; n.held = time; Say(EventKind.DeviceUsed, a.index, i, d.position); } break;
                 case DeviceKind.Button: Press(a, i); break;
                 default: n.holder = a.index; if (Fixed(n)) Say(EventKind.DeviceDenied, a.index, i, d.position); break;
             }
@@ -34,12 +34,12 @@ namespace Outbreak.Simulation
         /// <summary>A hand moves something to where it wants it. How fast it may go depends on what it is.</summary>
         void TurnDevice(Actor a, int i, float value)
         {
-            if (!InReach(a, i, 1.1f)) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i]; if (n.Has(DeviceFlags.Broken) || Fixed(n)) return; value = Mathx.Clamp01(value); float passed = Mathx.Clamp(time - n.held, 0.016f, 0.25f) * (solo != null && a == solo.me ? solo.Handy : 1); n.held = time; n.holder = a.index;
+            if (!InReach(a, i, 1.1f)) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i]; if (n.Has(DeviceFlags.Broken) || Fixed(n)) return; value = Mathx.Clamp01(value); float passed = Mathx.Clamp(time - n.held, 0.016f, 0.25f) * (solo != null && a == solo.me ? solo.Handy : 1); n.held = time; n.holder = a.index; if (rules.Seek && !MayTurn(a, i, ref value)) return;
             switch (d.kind)
             {
                 case DeviceKind.Door: case DeviceKind.Shutter: case DeviceKind.Cabinet:
                     if (d.kind == DeviceKind.Shutter && d.name == "shutter_alpha" && state.phase == MatchPhase.HeadStart) return; float before = n.value; if (value < n.value) foreach (Actor o in state.actors) if (o.InPlay && o != a && InDoorway(i, o.pose) && d.kind != DeviceKind.Cabinet) return;
-                    n.value = Mathx.MoveTowards(n.value, value, passed * (d.kind == DeviceKind.Shutter ? 1.5f : 3) * (a.creature == Creature.Brute || a.creature == Creature.Warden ? 1.5f : 1)); n.goal = -1; if (passed > 1e-4f) n.swing += ((n.value - before) / passed - n.swing) * 0.6f; if (Math.Abs(n.value - before) > 0.02f && time - n.timer > 0.5f) { n.timer = time; MakeNoise(DevicePlace(i), balance.noiseDevice * 0.5f, a.index); Say(EventKind.DeviceUsed, a.index, i, DevicePlace(i), n.value); } break;
+                    n.value = Mathx.MoveTowards(n.value, value, passed * (d.kind == DeviceKind.Shutter ? 1.5f : 3) * (a.creature == Creature.Brute || a.creature == Creature.Warden ? 1.5f : 1)); n.goal = -1; if (passed > 1e-4f) n.swing += ((n.value - before) / passed - n.swing) * 0.6f; if (Math.Abs(n.value - before) > 0.02f && time - n.timer > 0.5f) { n.timer = time; if (rules.Seek) Stirred(a, i); else MakeNoise(DevicePlace(i), balance.noiseDevice * 0.5f, a.index); Say(EventKind.DeviceUsed, a.index, i, DevicePlace(i), n.value); } break;
                 case DeviceKind.Lever: if (!a.Survivor || n.Has(DeviceFlags.Done)) return; n.value = Mathx.MoveTowards(n.value, value, passed * 4); if (n.value > 0.95f && !n.Has(DeviceFlags.Used)) { n.Set(DeviceFlags.Used, true); Say(EventKind.LeverPulled, a.index, i, d.position); MakeNoise(d.position, balance.noiseDevice, a.index); Pulled(a, i); } break;
                 case DeviceKind.Breaker: if (!a.Survivor || n.Has(DeviceFlags.Done)) return; bool was = n.value > 0.5f; n.value = Mathx.MoveTowards(n.value, value, passed * 5); if (n.value > 0.5f != was) { Say(EventKind.DeviceUsed, a.index, i, d.position, n.value); MakeNoise(d.position, balance.noiseDevice * 0.7f, a.index); } break;
                 case DeviceKind.Valve: if (!a.Survivor || n.Has(DeviceFlags.Done)) return; n.value = Mathx.MoveTowards(n.value, Math.Max(n.value, value), passed * 0.22f); Squeak(a, i, n, 0.8f); break;
@@ -50,7 +50,7 @@ namespace Outbreak.Simulation
 
         void HitDevice(Actor a, int hand, int i, float speed, Vec3 at)
         {
-            if (!InReach(a, i, 0.55f) || a.Infected && state.phase == MatchPhase.HeadStart) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i]; if (n.Has(DeviceFlags.Broken)) return; speed = Mathx.Clamp(speed, 0, 12); if (a.Survivor && Shorted(a, hand, i, at)) return;
+            if (!InReach(a, i, 0.55f) || a.Infected && state.phase == MatchPhase.HeadStart) return; DeviceNow n = state.devices[i]; DeviceDef d = level.devices[i]; if (n.Has(DeviceFlags.Broken)) return; speed = Mathx.Clamp(speed, 0, 12); if (rules.Seek && Flung(a, i, speed, at)) return; if (a.Survivor && Shorted(a, hand, i, at)) return;
             switch (d.kind)
             {
                 case DeviceKind.Button: if (speed > 0.3f) Press(a, i); break;
@@ -119,7 +119,7 @@ namespace Outbreak.Simulation
 
         void TakeItem(Actor a, int i, int hand)
         {
-            if (!a.Survivor || i < 0 || i >= state.items.Length || a.Item(hand) >= 0) return; Item it = state.items[i]; Vec3 h = a.pose.Hand(hand); if (Heft.Rolls(it.kind)) { if (it.where == ItemWhere.World) Grasped(a, it, hand); return; } if (it.where == ItemWhere.Gone || it.kind == ItemKind.None || Vec3.Distance(it.position, h) > (a.connected ? 0.85f : 0.6f)) return;
+            if (i < 0 || i >= state.items.Length || a.Item(hand) >= 0 || !a.Survivor && !(rules.Seek && Heft.Rolls(state.items[i].kind))) return; Item it = state.items[i]; Vec3 h = a.pose.Hand(hand); if (Heft.Rolls(it.kind)) { if (it.where == ItemWhere.World) Grasped(a, it, hand); return; } if (it.where == ItemWhere.Gone || it.kind == ItemKind.None || Vec3.Distance(it.position, h) > (a.connected ? 0.85f : 0.6f)) return;
             if (it.where == ItemWhere.Held) { if (it.holder != a.index || a.Item(1 - hand) != i) return; a.Hold(1 - hand, -1); it.hand = hand; a.Hold(hand, i); Say(EventKind.ItemTaken, a.index, i, it.position); return; } if (it.where == ItemWhere.Socket) { if (it.socket < 0 || state.devices[it.socket].Has(DeviceFlags.Done)) return; state.devices[it.socket].holds = ItemKind.None; state.devices[it.socket].item = -1; it.socket = -1; }
             if (Weapon.IsAmmo(it.kind) && it.where == ItemWhere.World) { solo?.Gathered(it); Pouch(a, it); return; } if (solo != null && solo.Pick(a, it)) return;
             if (it.kind == ItemKind.Note) { Say(EventKind.NoteFound, a.index, i, it.position, it.charge, 0, a.index); return; }

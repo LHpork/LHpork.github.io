@@ -35,7 +35,7 @@ namespace Outbreak.Simulation
         // to fight with, and what goes with it
         Baton, FlareGun, BoltGun, Disperser, Pulser, Pipe, Axe, Shells, Bolts, CartDaze, CartSlow, CartClean, CartBlind, Cell,
         // what stands about and is pushed, never picked up
-        Trolley, Crate
+        Trolley, Crate, Basket, Partition
     }
 
     [Serializable]
@@ -77,7 +77,8 @@ namespace Outbreak.Simulation
         public int group = -1;
         public ItemKind accepts;
         public bool lockable, startsOpen, breakable, seeThrough;
-        public string label;
+        public string label; /// <summary>What it looks and sounds like, if its kind does not say it all: a curtain, a cupboard, the lid of a drum.</summary>
+        public string look = "";
         public Vec3 Facing => Vec3.FromYaw(yaw);
     }
 
@@ -87,6 +88,13 @@ namespace Outbreak.Simulation
 
     public enum SpotKind : byte { Survivor, Alpha, Item, Equipment, Hide, Note, Patrol, Vantage, Spectate }
     public sealed class Spot { public SpotKind kind; public Vec3 position; public float yaw; public int room; public string tag; }
+
+    /// <summary>What one does with a hiding place: climb in and shut it, crawl under, stand behind, lie on top, or find it first.</summary>
+    public enum NookKind : byte { Inside, Under, Behind, Above, Secret }
+    /// <summary>Somewhere to hide. position: where the head is; from: where one stands before one goes in; device: what shuts it, or -1.</summary>
+    public sealed class Nook { public int id, room, device = -1; public NookKind kind; public string name; public Vec3 position, from; public float yaw; /// <summary>0 = the first place anybody looks, 2 = hardly anybody does.</summary>
+        public int hard; /// <summary>How far from the middle one is still in it.</summary>
+        public float size = 0.75f; }
 
     /// <summary>A place where the survivors can leave.</summary>
     public sealed class ExtractionDef { public string name; public int lever, door; public Box inside; public Vec3 call; public int room; }
@@ -102,7 +110,7 @@ namespace Outbreak.Simulation
         public readonly List<LightDef> lights = new List<LightDef>();
         public readonly List<DecalDef> decals = new List<DecalDef>();
         public readonly List<Spot> spots = new List<Spot>();
-        public readonly List<ExtractionDef> extractions = new List<ExtractionDef>();
+        public readonly List<ExtractionDef> extractions = new List<ExtractionDef>(); public readonly List<Nook> nooks = new List<Nook>();
         public readonly List<WaterVolume> water = new List<WaterVolume>(); /// <summary>How far the water, and what floats on it, rises in a flood.</summary>
         public float rise = 1.75f;
         /// <summary>The shapes that make up the level, before any device moves. A fresh CollisionWorld is filled from here.</summary>

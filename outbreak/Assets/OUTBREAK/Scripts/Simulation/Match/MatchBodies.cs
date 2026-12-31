@@ -9,7 +9,8 @@ namespace Outbreak.Simulation
         public readonly float mass, radius, bounce, slide; public readonly bool flat, floats;
         Heft(float mass, float radius, float bounce, float slide, bool flat = false, bool floats = false) { this.mass = mass; this.radius = radius; this.bounce = bounce; this.slide = slide; this.flat = flat; this.floats = floats; }
         /// <summary>Stands on wheels or on its own bottom: it is pushed and pulled and never picked up.</summary>
-        public static bool Rolls(ItemKind k) => k == ItemKind.Trolley || k == ItemKind.Crate;
+        public static bool Rolls(ItemKind k) => k == ItemKind.Trolley || k == ItemKind.Crate || k == ItemKind.Basket || k == ItemKind.Partition; /// <summary>On wheels: it runs on.</summary>
+        public static bool Wheels(ItemKind k) => k == ItemKind.Trolley || k == ItemKind.Basket || k == ItemKind.Partition;
         /// <summary>How far a hand can throw it, against something light.</summary>
         public float Throw => Mathx.Clamp(1.12f - mass * 0.045f, 0.68f, 1);
         /// <summary>How far it lags behind the hand that holds it, 0..1.</summary>
@@ -19,7 +20,7 @@ namespace Outbreak.Simulation
             ItemKind.FuelCell => new Heft(7, 0.10f, 0.14f, 0.45f), ItemKind.Pump => new Heft(6, 0.09f, 0.12f, 0.4f), ItemKind.Gear => new Heft(4.5f, 0.07f, 0.24f, 0.4f, true), ItemKind.Charge => new Heft(4, 0.08f, 0.1f, 0.35f), ItemKind.Module => new Heft(3, 0.08f, 0.12f, 0.4f),
             ItemKind.Axe => new Heft(2.8f, 0.06f, 0.2f, 0.4f, true), ItemKind.Pipe => new Heft(1.8f, 0.05f, 0.34f, 0.65f, true), ItemKind.Baton => new Heft(1, 0.05f, 0.25f, 0.5f, true), ItemKind.Wrench => new Heft(1.3f, 0.05f, 0.28f, 0.5f, true), ItemKind.FlareGun => new Heft(1.2f, 0.07f, 0.16f, 0.4f, true), ItemKind.BoltGun => new Heft(2.6f, 0.08f, 0.14f, 0.4f, true), ItemKind.Disperser => new Heft(2.2f, 0.08f, 0.14f, 0.4f, true), ItemKind.Pulser => new Heft(3.2f, 0.08f, 0.12f, 0.4f, true),
             ItemKind.Can => new Heft(0.3f, 0.05f, 0.42f, 0.8f, true, true), ItemKind.Mug => new Heft(0.35f, 0.06f, 0.3f, 0.5f), ItemKind.Bottle => new Heft(0.4f, 0.05f, 0.3f, 0.7f, true, true), ItemKind.Box => new Heft(0.8f, 0.10f, 0.12f, 0.3f, false, true), ItemKind.Medkit => new Heft(1.2f, 0.09f, 0.15f, 0.35f, false, true),
-            ItemKind.Note => new Heft(0.05f, 0.03f, 0, 0.1f, false, true), ItemKind.KeycardAmber => new Heft(0.05f, 0.03f, 0.2f, 0.6f, false, true), ItemKind.KeycardTeal => new Heft(0.05f, 0.03f, 0.2f, 0.6f, false, true), ItemKind.Trolley => new Heft(24, 0.30f, 0.12f, 1), ItemKind.Crate => new Heft(48, 0.32f, 0.04f, 0), _ => new Heft(0.8f, 0.07f, 0.28f, 0.45f)
+            ItemKind.Note => new Heft(0.05f, 0.03f, 0, 0.1f, false, true), ItemKind.KeycardAmber => new Heft(0.05f, 0.03f, 0.2f, 0.6f, false, true), ItemKind.KeycardTeal => new Heft(0.05f, 0.03f, 0.2f, 0.6f, false, true), ItemKind.Trolley => new Heft(24, 0.30f, 0.12f, 1), ItemKind.Crate => new Heft(48, 0.32f, 0.04f, 0), ItemKind.Basket => new Heft(20, 0.42f, 0.1f, 1), ItemKind.Partition => new Heft(16, 0.34f, 0.05f, 1), _ => new Heft(0.8f, 0.07f, 0.28f, 0.45f)
         };
     }
 
@@ -53,10 +54,10 @@ namespace Outbreak.Simulation
 
         void StepCart(Item it, float dt)
         {
-            Heft w = Heft.Of(it.kind); Cart c = CartOf(it); bool wheels = it.kind == ItemKind.Trolley; Vec3 push = Vec3.Zero; float level_ = it.position.y;
+            Heft w = Heft.Of(it.kind); Cart c = CartOf(it); bool wheels = Heft.Wheels(it.kind); Vec3 push = Vec3.Zero; float level_ = it.position.y;
             if (it.holder >= 0)
             {   // it follows the hand as fast as its weight lets it, and turns until it trails behind
-                Actor a = state.actors[it.holder]; Vec3 arm = it.rotation * c.grip, h = a.pose.Hand(it.hand), pull = (h - it.position - arm).Flat; if (!a.Up || a.Infected || pull.Length > CartReach || Math.Abs(h.y - it.position.y) > 1.3f) { LeftAlone(a, it, it.hand, Vec3.Zero); }
+                Actor a = state.actors[it.holder]; Vec3 arm = it.rotation * c.grip, h = a.pose.Hand(it.hand), pull = (h - it.position - arm).Flat; if (!a.Up || a.Infected && !rules.Seek || pull.Length > CartReach || Math.Abs(h.y - it.position.y) > 1.3f) { LeftAlone(a, it, it.hand, Vec3.Zero); }
                 else { bool both = Vec3.Distance(a.pose.Hand(1 - it.hand), it.position + Vec3.Up * 0.25f) < 0.7f; float strong = (wheels ? 9 : 5) * (both ? 1.6f : 1), most = (wheels ? 3.2f : 1.5f) * (both ? 1.25f : 1); push += ((pull * 7).ClampLength(most) - it.velocity.Flat) * strong; c.turn += (arm.z * pull.x - arm.x * pull.z) * 26 * dt; }
             }
             foreach (Actor a in state.actors)

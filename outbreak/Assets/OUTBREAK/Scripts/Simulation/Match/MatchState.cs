@@ -8,8 +8,8 @@ namespace Outbreak.Simulation
     public enum Life : byte { Out, Active, Downed, Turning, Escaped, Dying }
     /// <summary>The Warden and the Origin are met only when one plays alone.</summary>
     public enum Creature : byte { None, Stalker, Howler, Brute, Spore, Warden, Origin }
-    /// <summary>From Story on: for one player, with nobody else and without a network.</summary>
-    public enum GameMode : byte { Outbreak, Hunt, Blackout, Training, Story, Expedition, LastStand, Refuge }
+    /// <summary>From Story to Refuge: for one player, with nobody else and without a network.</summary>
+    public enum GameMode : byte { Outbreak, Hunt, Blackout, Training, Story, Expedition, LastStand, Refuge, HideSeek }
     /// <summary>What a creature is in the middle of. Everybody sees it: it is the warning before the blow.</summary>
     public enum Act : byte { None, Coil, Pounce, Inhale, Scream, Pulse, RaiseFists, Slam, Brace, Charge, Exhale, Grow, Stunned, Feeding, Jam }
 
@@ -67,6 +67,13 @@ namespace Outbreak.Simulation
         public byte warp; public Vec3 warpTo; public float warpYaw;
 
         // the host's own notes, never sent
+        /// <summary>Hide and seek: what lasts for a while (moving quietly, blurred, ears open, a burst), how long still, and the fourth of the pauses.</summary>
+        public Knack doing; public float doingLeft, cool3;
+        /// <summary>Hide and seek: seconds it took to be found, the room most of them were spent in, and the points of the round.</summary>
+        public ushort lasted, score; public byte nest = 255;
+        /// <summary>A seeker nobody is supposed to know about yet: it still looks like everybody else.</summary>
+        public bool Masked => team == Team.Infected && creature == Creature.None && life == Life.Active;
+
         [NonSerialized] public Pose pose; [NonSerialized] public float lastStrike, immune, flashed, sinceNoise, still, cling, secured, coughs, breath, away, rested; [NonSerialized] public float sinceHit = 99, blind, poise, reels, burnBeat, lastSwing = 9; [NonSerialized] public int burnBy = -1; [NonSerialized] public readonly float[] limbs = new float[4]; [NonSerialized] public int downedBy = -1, spores = -1; [NonSerialized] public bool deliberate; [NonSerialized] public readonly HashSet<int> struck = new HashSet<int>();
         [NonSerialized] public readonly PoseHistory history = new PoseHistory();
 
@@ -89,7 +96,7 @@ namespace Outbreak.Simulation
             byte a = (byte)act; w.Byte(ref a); act = (Act)a; if (act != Act.None) { w.Unit(ref actLength, 0, 8); w.Direction(ref actAim); }
             w.Unit(ref cool0, 0, 60); w.Unit(ref cool1, 0, 60); w.Unit(ref cool2, 0, 60); w.Unit(ref slow, 0, 8); w.Unit(ref marked, 0, 20); w.Unit(ref hidden); w.Unit(ref deaf, 0, 10);
             w.UShort(ref points); w.Byte(ref upgrades); w.Byte(ref picks); w.Short(ref Shorten(ref item0, w, 0)); Lengthen(ref item0, 0); w.Short(ref Shorten(ref item1, w, 1)); Lengthen(ref item1, 1);
-            w.UShort(ref infections); w.UShort(ref downsMade); w.UShort(ref rescues); w.UShort(ref tasks); w.UShort(ref hits); w.UShort(ref breaks); w.UShort(ref escapes); w.UShort(ref kills); w.Byte(ref ping); w.Byte(ref warp); w.Place(ref warpTo); w.Unit(ref warpYaw, -Mathx.Pi, Mathx.Pi);
+            byte k = (byte)doing; w.Byte(ref k); doing = (Knack)k; w.Unit(ref doingLeft, 0, 16); w.Unit(ref cool3, 0, 60); w.UShort(ref lasted); w.UShort(ref score); w.Byte(ref nest); w.UShort(ref infections); w.UShort(ref downsMade); w.UShort(ref rescues); w.UShort(ref tasks); w.UShort(ref hits); w.UShort(ref breaks); w.UShort(ref escapes); w.UShort(ref kills); w.Byte(ref ping); w.Byte(ref warp); w.Place(ref warpTo); w.Unit(ref warpYaw, -Mathx.Pi, Mathx.Pi);
         }
         readonly short[] tmp = new short[2];
         ref short Shorten(ref int v, Wire w, int k) { if (w.writing) tmp[k] = (short)v; return ref tmp[k]; }
@@ -195,7 +202,9 @@ namespace Outbreak.Simulation
         ItemTaken, ItemDropped, ItemThrown, ItemLanded, ItemUsed, ItemSpent, DecoyBeep, FlareLit, FlashBang, DetectorBlip, Injected, Bandaged,
         DeviceUsed, DeviceDenied, DoorHit, DoorBroken, GlassBroken, SocketFilled, SocketWrong, GeneratorOn, TaskDone, TasksDone, TaskOpened, LeverPulled,
         ExtractionCalled, ExtractionOpen, ExtractionClosed, PowerOut, PowerBack, Lockdown, LockdownOver, GasLeak, GasOver, Flood, FloodOver, ElectricFault, ArcFired, Alarm, AlarmOver, Breach, Radio, NoteFound, Noise, Cough, LastSurvivor, TimeWarning, Knocked, Awarded, Found, Awakened,
-        Wounded, Interrupted, Crippled, LimbLost, Enraged, Fled, Died, Ignited, Shot, ShotHit, Dry, Loaded, Opened, Swung, Zap, Vapor, PulseWave, Stowed, Recharged
+        Wounded, Interrupted, Crippled, LimbLost, Enraged, Fled, Died, Ignited, Shot, ShotHit, Dry, Loaded, Opened, Swung, Zap, Vapor, PulseWave, Stowed, Recharged,
+        // hide and seek
+        Tagged, Unmasked, KnackUsed, KnackOver, Mark, Lured, Scored, Secret, Stirred, Swept
     }
 
     public struct GameEvent

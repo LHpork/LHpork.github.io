@@ -48,6 +48,8 @@ namespace Outbreak.Simulation
         public int pointsInfect = 100, pointsDown = 40, pointsHit = 12, pointsBreak = 6, pointsReveal = 4;
         // events
         public float firstEvent = 70, eventEvery = 62, eventSpread = 22, powerOutTime = 38, lockdownEvent = 24, gasTime = 30, gasDamage = 5, floodTime = 45, faultTime = 26, arcDamage = 25, alarmTime = 20, breachTime = 55;
+        /// <summary>Hide and seek has numbers of its own.</summary>
+        public SeekBalance seek = new SeekBalance();
         // finding things
         public CreatureSpec[] creatures = Creatures();
 
@@ -93,10 +95,14 @@ namespace Outbreak.Simulation
         public bool Allows(Creature c) => (creatures & 1 << (int)c) != 0;
 
         /// <summary>For one player, without anybody else and without a network.</summary>
-        public bool Solo => mode >= GameMode.Story;
+        public bool Solo => mode >= GameMode.Story && mode <= GameMode.Refuge; public bool Seek => mode == GameMode.HideSeek;
+        /// <summary>Which way hide and seek is played.</summary>
+        public SeekKind seek;
 
+        public static MatchRules For(SeekKind k) => new MatchRules { mode = GameMode.HideSeek, seek = k, level = "sector12", length = k == SeekKind.Double ? 300 : 360, tasks = 0, alphas = k == SeekKind.Double ? 2 : 1, events = false, rescues = false };
         public static MatchRules For(GameMode m) => m switch
         {
+            GameMode.HideSeek => For(SeekKind.Infection),
             GameMode.Hunt => new MatchRules { mode = m, length = 360, tasks = 0, alphas = 2 },
             GameMode.Blackout => new MatchRules { mode = m, length = 540, tasks = 2 },
             GameMode.Training => new MatchRules { mode = m, level = "training", length = 3600, tasks = 0, alphas = 0, events = false, fillWithBots = false },
@@ -108,12 +114,12 @@ namespace Outbreak.Simulation
         {
             byte m = (byte)mode; w.Byte(ref m); mode = (GameMode)m; w.Text(ref level, 24); w.Time(ref length); w.Small(ref tasks); w.Small(ref alphas); w.Small(ref rounds); w.Fine(ref infectionSpeed, 0, 4);
             byte f = (byte)((abilities ? 1 : 0) | (events ? 2 : 0) | (rescues ? 4 : 0) | (voiceNoise ? 8 : 0) | (fillWithBots ? 16 : 0)); w.Byte(ref f); if (!w.writing) { abilities = (f & 1) != 0; events = (f & 2) != 0; rescues = (f & 4) != 0; voiceNoise = (f & 8) != 0; fillWithBots = (f & 16) != 0; }
-            w.Small(ref botSkill); w.Byte(ref creatures); w.Small(ref fill); Clean();
+            w.Small(ref botSkill); w.Byte(ref creatures); w.Small(ref fill); byte k = (byte)seek; w.Byte(ref k); seek = (SeekKind)k; Clean();
         }
         /// <summary>Whatever a lobby sends, a match must be able to run on it.</summary>
         public void Clean()
         {
-            bool alone = mode >= GameMode.Training; if (mode > GameMode.Refuge) mode = GameMode.Outbreak; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone) tasks = 1;
+            if (mode > GameMode.HideSeek) mode = GameMode.Outbreak; if (seek > SeekKind.Secret) seek = 0; if (Seek) { level = "sector12"; tasks = 0; events = rescues = false; alphas = seek == SeekKind.Double ? 2 : 1; } else if (level == "sector12") level = "site09"; bool alone = Solo || mode == GameMode.Training; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone && !Seek) tasks = 1;
             alphas = Mathx.Clamp(alphas, alone ? 0 : 1, 3); rounds = Mathx.Clamp(rounds, 1, 5); infectionSpeed = Mathx.Clamp(infectionSpeed, 0.25f, 3); botSkill = Mathx.Clamp(botSkill, 0, 2); fill = Mathx.Clamp(fill, 2, MatchState.Players); if ((creatures & 0b11110) == 0) creatures = 0b11110;
         }
     }
