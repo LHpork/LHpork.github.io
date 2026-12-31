@@ -137,7 +137,7 @@ namespace Outbreak.Web
         /// <summary>One step of the game. Gives back how many bytes of packets are waiting to be carried.</summary>
         [JSExport] internal static int Frame()
         {
-            float dt = i[DtAt]; byte* m = mailIn, end = mailIn + (int)i[MailAt]; while (m < end) { int* h = (int*)m; online.Deliver(h[0], h[1], m + 12, h[2]); m += 12 + (h[2] + 3 & ~3); }
+            float dt = i[DtAt]; if (!(dt >= 0)) dt = 0; byte* m = mailIn, end = mailIn + (int)i[MailAt]; while (m < end) { int* h = (int*)m; online.Deliver(h[0], h[1], m + 12, h[2]); m += 12 + (h[2] + 3 & ~3); }
             int mic = Math.Min((int)i[MicAt], pcm.Length); game.hasMicrophone = i[MicRate] > 0; if (mic > 0) { new Span<float>(i + MicData, mic).CopyTo(pcm); game.Microphone(pcm, mic, (int)i[MicRate]); }
             try { float last = dt; RigInput rig = Rig(ref last); was = rig; if (!still) game.Update(last, rig); } catch (Exception e) { failed = e.ToString(); }
             Write(dt); return Sent();

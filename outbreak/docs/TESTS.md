@@ -22,6 +22,7 @@ As of 31 December 2026.
 | Hide and seek between two browsers over the internet's PeerJS server: a round from the draw over the hunt to the results, back to the lobby and into the next round | Chromium |
 | Hide and seek and the staff in the emulated Quest 3: a round starts; taking the staff from the hip, the next spell, casting | Meta's emulation runtime, no errors |
 | Spells: what each does, what it costs, not through walls, bots cast them, desk and headset | `SpellTests`; two browsers over the internet see the same spells |
+| Browser: the first picture comes late, as on a slow device; the game still starts (it did not before 31 December) | Chromium with the pictures held back |
 | Every draw of tasks can be finished | tested over many seeds |
 | Eight players over real sockets, a killed host replaced by the next player, a lost connection picked up again, bad networks (delay, loss, doubled packets) | `Tools/Sim/net-test.sh` and the tests in `NetTests` |
 | All scripts against the real Unity 6000.3.28f1 and package assemblies, for the headset and for the editor | `Tools/Unity/check.py`: everything compiles |
