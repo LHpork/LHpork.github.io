@@ -1,12 +1,12 @@
 # Tested, and not tested
 
-As of 28 December 2026.
+As of 31 December 2026.
 
 ## Works, and was checked
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 320 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 370 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
 | Weapons: each swung, fired and loaded with the hands of a headset and with keys; not through walls; hung at the hip, handed over; every weakness; limbs; death; the large ones through all three lives; matches with weapons for everybody | `CombatTests`, `HandTests`, `KindTests`, `BossTests`, `GoreTests` |
 | Memory: only what was seen, heard or told is known; it fades, turns into facts, survives saving; old careers are taken over; creatures come back and adapt; people choose differently and do not repeat themselves; the building stays as it was left | `MindTests`, `BeastTests`, `PeopleTests`, `PlaceTests` |
 | Weight: trolleys and heavy cases follow a hand, are pushed by bodies, stop at walls and come to rest; light and heavy throws; doors that go on by themselves; long things stay out of walls; bodies fall on this side of a wall; eyes wander | `BodiesTests` |
@@ -14,14 +14,18 @@ As of 28 December 2026.
 | A guest shoots over a line that loses packets: the same wounds, ammunition and death for everybody, and nobody sees a creature fall before it has | `NetTests` |
 | Load in a full arena: 1.7 ms of game for each picture (2.2 ms at 95 of 100), about 60 draw calls and 134,000 triangles | Chromium on a server, not on a headset |
 | Mouse and keyboard | `DeskPlayTests` press the keys: starting a mission with clicks, taking and throwing, every machine with one key, climbing, reading the first paper, walking at 10 to 60 pictures a second. In Chromium with real key and mouse events: the menu, the band, the first paper, the start page and back. Not yet played by a person at a desk. |
-| Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all five arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
+| Single player: every mission from beginning to end, every saved place, all three endings, expeditions of all three routes, all six arenas | a scripted player with real hands does it in the tests. On Hard it wins most tries, on Nightmare it is often caught, as it never hides |
 | Every line of the story has a voice, every document and recording can be found, everything the growth tree and the clothes ask for exists | tests |
-| Browser: all ten missions and all five arenas are entered and left again without an error; the first mission also in the emulated Quest 3 | Chromium |
+| Browser: all ten missions and all six arenas are entered and left again without an error; the first mission also in the emulated Quest 3 | Chromium |
 | Browser without internet: the page starts again and a mission is played | Chromium with the line cut |
+| Hide and seek: rules, tagging by hand and not through walls, all five kinds, bots on both sides, every hiding place can be reached and searched | `SectorTests` |
+| Hide and seek between two browsers over the internet's PeerJS server: a round from the draw over the hunt to the results, back to the lobby and into the next round | Chromium |
+| Hide and seek and the staff in the emulated Quest 3: a round starts; taking the staff from the hip, the next spell, casting | Meta's emulation runtime, no errors |
+| Spells: what each does, what it costs, not through walls, bots cast them, desk and headset | `SpellTests`; two browsers over the internet see the same spells |
 | Every draw of tasks can be finished | tested over many seeds |
 | Eight players over real sockets, a killed host replaced by the next player, a lost connection picked up again, bad networks (delay, loss, doubled packets) | `Tools/Sim/net-test.sh` and the tests in `NetTests` |
 | All scripts against the real Unity 6000.3.28f1 and package assemblies, for the headset and for the editor | `Tools/Unity/check.py`: everything compiles |
-| All 64 shader variants for Vulkan | `Tools/Unity/shaders.py`: everything compiles |
+| All 68 shader variants for Vulkan | `Tools/Unity/shaders.py`: everything compiles |
 | Browser: start page, lobby, training, a whole match to the results and back | Chromium. No errors; memory stayed at 95 MB for the game and 37 MB for the page |
 | Browser, over the internet's PeerJS server: joining by code, quick play into a public lobby, friend request, acceptance, online state, invitation, voice in both directions, a broken connection, **the host crashing in the middle of a match and the next player taking over**, coming in late at the new host | two to four separate browsers on one computer, with a synthetic microphone |
 | Browser: name, friend code, friends and career are still there after reloading | Chromium |
@@ -46,6 +50,6 @@ As of 28 December 2026.
 - Over Unity Relay the match ends when the host leaves. On the same network and in the browser somebody takes over.
 - In the browser there is no cloud save, no leaderboards and nobody to receive reports; muting and blocking work. Some strict networks do not let browsers connect to each other ([ONLINE.md](ONLINE.md)).
 - Bots are good company, not good players. Among bots alone about half of the OUTBREAK matches end with somebody escaping, after five minutes on average; people should take longer. The numbers to change that are in `Balance.asset`.
-- One facility for matches with others. Tasks, items, routes, events and exits change from match to match; the building does not.
+- One facility for matches with others, and a second one for hide and seek. Tasks, items, routes, events and exits change from match to match; the building does not.
 - Interface and speech are in English.
 - Hand tracking without controllers is not supported.

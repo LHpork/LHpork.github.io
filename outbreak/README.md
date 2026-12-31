@@ -33,6 +33,7 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 - **Three more modes with others**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
 - **Four creatures**, each a different way of hunting, with upgrades that always cost something: Stalker (silent, climbs), Howler (hears everything), Brute (breaks doors), Spore (gas and growths).
 - **Fighting back**, with things that have weight: shock baton, flare pistol, bolt launcher, chemical disperser, pipe, fire axe, and one device nobody explains. Swung, fired and loaded by hand; little ammunition; nothing hits through a wall. A creature that is hurt staggers, breaks off, limps, loses a limb or gets furious. Each kind has a weakness of its own, and running or hiding stays as good an answer.
+- **Five spells**, cast with an arcane staff: missiles that find their way, a vortex of fire and ice that pulls and bursts, spectral hands that hold, crimson lightning that jumps from one to the next, a golden barrier nothing strikes through. Alone in the arena THE WIZARD'S TRIAL and deep in expeditions; with others if the lobby's own rules say *Everyone has a staff and five spells*.
 - **More of them, alone**: Mimic, Lurker, Splitter and Crawling One in later missions, expeditions and arenas, and three large ones that change as they are fought.
 - **Creatures and people that remember**, alone: some creatures come back, know how you fight and hide, and keep their scars. People remember what you did for them or did not, tell each other, and talk accordingly in the Refuge between missions. All of it is worked out on the device.
 - **A building that keeps its marks**: broken doors and glass, growth in four stages, water that carries current, scratches, cables that come down, dust and wet footprints. Trolleys and heavy cases to drag in front of a door, things that fall as heavy as they are.
@@ -51,6 +52,7 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 | Grip | hold, climb, pick up, pull up a friend |
 | Trigger | use what you hold, press screens; fire, or switch the baton on |
 | Weapons | let go of one at your hip and it hangs there; empty hand to the waist: a round, then bring it to the weapon; B or Y opens it; close hands: it changes hands |
+| Arcane staff | grip it at your hip; trigger casts where it points; B or Y: the next spell |
 | A / X, B | first and second power, or change item |
 | Y or menu | menu |
 | A / X, or the wrist | alone: the ability you carry |
@@ -67,6 +69,7 @@ At a desk you look at a thing and press one key, and the hands do what is needed
 | G, X, Q | throw, put down, the other hand |
 | F, 1 to 9 | hang on the belt, take from it (alone) |
 | R; Z | load the weapon; take it from the hip or hang it there |
+| Left button; R | with the staff: cast; the next spell |
 | R; Tab; V | with no weapon to load: ability (alone); the band with orders and MAKE; push to talk |
 | Esc; H | pause and settings (speed of the mouse, field of view); all keys |
 | 1 to 4 | hide and seek: what your side can do |

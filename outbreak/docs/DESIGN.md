@@ -48,6 +48,13 @@ The browser version keeps all its files on the device (`play/sw.js`) once they h
 - **`Solo/Boss.cs`**: three lives each, each with something in the room that hurts more than a weapon does. They can be outlasted as well. **`Solo/Encounters.cs`**: a creature behind glass, two at once from both ends.
 - **`Play/PlayerWeapons.cs`** is a weapon in a hand of a headset, `DeskPlayer` moves the same hands with keys.
 
+## Spells
+
+- **Rules**: `Match/Spells.cs` has the numbers of each spell, `Match/MatchSpells.cs` what it does. The staff is a weapon like the others (`ItemKind.Staff`); its charge is its power, its mode the spell. The host decides who is hit. Vortex, hands and barrier are hazards, so they travel with everything else that is dangerous; casting, hits and endings are events.
+- **Light**: `Show/Magic.cs` builds one mesh of at most 2,400 faces for all spells of all players, drawn with one call. The seals, runes and domes are arithmetic in the program `magic` (`play/src/look.js`, `Resources/Shaders/Magic.shader`), no pictures. With fewer flashes set, the lights pulse less.
+- **Sounds**: made in `Tools/Audio/spell.py`.
+- **Where**: `Arena.wizard`, expeditions from depth 3, `MatchRules.spells` in private rules. Not in hide and seek.
+
 ## Heads, memories and the building
 
 Nobody in here asks a service or a language model anything. All of it is rules and lists that run on the device, and the same life always leaves the same memories.

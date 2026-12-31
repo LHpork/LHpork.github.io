@@ -71,7 +71,7 @@ namespace Outbreak.Web
         /// <summary>For pictures, and only for somebody who plays alone: a creature that stands still, and what is done to it.</summary>
         static void Stage_(string[] w)
         {
-            Match m = game.Alone ? game.Hosted : null; if (m == null) return; Actor me = m.state.actors[game.Seat], v = m.state.actors[7]; float N(int k, float or) => w.Length > k ? float.Parse(w[k], System.Globalization.CultureInfo.InvariantCulture) : or; T E<T>(int k) => (T)Enum.Parse(typeof(T), w[k], true);
+            Match m = game.Alone || w[0] == "end" ? game.Hosted : null; if (m == null) return; Actor me = m.state.actors[game.Seat], v = m.state.actors[7]; float N(int k, float or) => w.Length > k ? float.Parse(w[k], System.Globalization.CultureInfo.InvariantCulture) : or; T E<T>(int k) => (T)Enum.Parse(typeof(T), w[k], true);
             switch (w[0])
             {
                 case "to": m.Warp(me, new Vec3(N(1, 0), N(2, 1.5f), N(3, 0)), N(4, 0) * Mathx.Pi / 180); desk?.Straight(); break; case "end": m.state.clock = N(1, 1); break;
