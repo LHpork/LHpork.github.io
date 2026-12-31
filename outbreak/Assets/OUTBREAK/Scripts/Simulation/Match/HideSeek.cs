@@ -19,6 +19,9 @@ namespace Outbreak.Simulation
         public float burstSpeed = 7.2f, burstTime = 0.7f, burstCool = 13, pulseRange = 9, pulseCool = 16, pulseShows = 3, stirredFor = 7, hearTime = 8, hearCool = 26, hearRange = 22;
         // hiders: quiet hands, a leap out of the place, a noise elsewhere, a blur
         public float quietTime = 8, quietCool = 24, quietLoud = 0.25f, leapSpeed = 5.6f, leapCool = 28, lureCool = 24, lureRange = 13, lureAfter = 1.4f, veilTime = 5, veilCool = 40, veil = 0.62f;
+        /// <summary>Nobody holds their breath for ever: whoever stays in one place this long lets out a cough, the last minute twice as often.</summary>
+        public float tellEvery = 85, tellClassic = 24, tellLoud = 11, tellMoved = 4;
+        public float Tell(SeekKind k) => k == SeekKind.Classic ? tellClassic : tellEvery;
         public float lightsOut = 25, lightsAgain = 75, pried = 1.3f;
         public int catches = 50, hardCatch = 20, quick = 25, tracked = 10, seekersWin = 60, hidden = 5, escape = 25, nerves = 15, fooled = 20, found = 15, hardPlace = 10, hidersWin = 100, objective = 20;
         public float Hiding(SeekKind k) => k == SeekKind.Double || k == SeekKind.Nightmare ? hidingShort : hiding;
@@ -39,7 +42,7 @@ namespace Outbreak.Simulation
     public sealed partial class Match
     {
         SeekBalance Sb => balance.seek; public bool Nightmare => rules.Seek && rules.seek == SeekKind.Nightmare;
-        float[] stirred = new float[0], pried = new float[0]; readonly float[] near = new float[MatchState.Players], calm = new float[MatchState.Players], lastCatch = new float[MatchState.Players], stay = new float[MatchState.Players], pulsed = new float[MatchState.Players]; readonly float[] merit = new float[MatchState.Players];
+        float[] stirred = new float[0], pried = new float[0]; readonly float[] near = new float[MatchState.Players], calm = new float[MatchState.Players], lastCatch = new float[MatchState.Players], stay = new float[MatchState.Players], pulsed = new float[MatchState.Players]; readonly float[] merit = new float[MatchState.Players], held = new float[MatchState.Players]; readonly Vec3[] anchor = new Vec3[MatchState.Players];
         readonly HashSet<int>[] found_ = new HashSet<int>[MatchState.Players]; readonly float[,] spent = new float[MatchState.Players, 256]; float darkFor, darkAgain; public int hidersAtFirst;
         struct LureNow { public Vec3 at; public float when, until; public int by, beats; } readonly List<LureNow> lures = new List<LureNow>();
         /// <summary>When somebody last opened, shut or pushed this. For whoever looks for traces.</summary>
@@ -67,7 +70,7 @@ namespace Outbreak.Simulation
         void StepSeekClock(float dt)
         {
             float before = state.clock; state.clock = Math.Max(0, state.clock - dt); foreach (int mark in new[] { 180, 60, 30, 10 }) if (before > mark && state.clock <= mark) Say(EventKind.TimeWarning, -1, -1, Vec3.Zero, mark);
-            int left = HidersLeft; if (left == 0 || state.clock <= 0) { FinishSeek(left); return; } if (left == 1 && !lastSaid && hidersAtFirst > 1) { lastSaid = true; Actor last = Array.Find(state.actors, a => a.used && a.Survivor && a.InPlay); Say(EventKind.LastSurvivor, last.index, -1, last.pose.head); }
+            if (hidersAtFirst == 0) hidersAtFirst = report.survivors = state.Count(a => !a.alpha); int left = HidersLeft; if (left == 0 || state.clock <= 0) { FinishSeek(left); return; } if (left == 1 && !lastSaid && hidersAtFirst > 1) { lastSaid = true; Actor last = Array.Find(state.actors, a => a.used && a.Survivor && a.InPlay); Say(EventKind.LastSurvivor, last.index, -1, last.pose.head); }
         }
         void FinishSeek(int left)
         {
@@ -188,6 +191,7 @@ namespace Outbreak.Simulation
             int i = a.index; float d = 99; bool seen = false, touched = false; foreach (Actor s in state.actors) { if (!s.Up || !s.Infected || s.Masked) continue; float x = Vec3.Distance(s.pose.head, a.pose.head); if (x < d) d = x; if (x < 3.2f && Math.Abs(s.pose.head.y - a.pose.head.y) < 2) { if (W.CanSee(s.pose.head, a.pose.head) && Vec3.Dot(s.pose.headRot.Forward, (a.pose.head - s.pose.head).Normalized) > 0.2f) seen = true; else touched = true; } }
             Nook n = NookOf(a.pose.head); if (seen) { near[i] = time; stay[i] = 0; } else if (near[i] > 0 && time - near[i] > 3.5f && d > 7) { near[i] = -99; a.escapes++; Merits(a, Merit.Escape); }
             if (touched && n != null) stay[i] += dt; else if (stay[i] > 0 && d > 5) { if (stay[i] > 2.5f) { a.hits++; Merits(a, Merit.Nerves); } stay[i] = 0; }
+            if (Vec3.Distance(anchor[i], a.pose.head) > Sb.tellMoved) { anchor[i] = a.pose.head; held[i] = 0; } else if ((held[i] += state.clock < 60 ? dt * 2 : dt) > Sb.Tell(rules.seek)) { held[i] = rng.Range(0f, 6f); Say(EventKind.Cough, i, -1, a.pose.head); MakeNoise(a.pose.head, Sb.tellLoud, i); }
             Room r = level.RoomAt(a.pose.head); if (r != null) { spent[i, r.id & 255] += dt; if (a.nest == 255 || spent[i, r.id & 255] > spent[i, a.nest]) a.nest = (byte)r.id; if (r.secret && found_[i].Add(r.id)) { a.tasks++; Merits(a, Merit.Found); Say(EventKind.Secret, a.index, -1, a.pose.head, 0, r.id, a.index); } } if (n != null && n.kind == NookKind.Secret && found_[i].Add(1000 + n.id)) { a.tasks++; Merits(a, Merit.Found); }
             if ((merit[i] += dt) >= 30) { merit[i] = 0; Merits(a, Merit.Hidden); if (n != null && n.hard > 1) Merits(a, Merit.HardPlace); }
         }

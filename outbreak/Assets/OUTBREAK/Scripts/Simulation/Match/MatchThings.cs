@@ -11,6 +11,7 @@ namespace Outbreak.Simulation
         bool InReach(Actor a, int i, float reach = 0.75f)
         {
             if (i < 0 || i >= level.devices.Count) return false; DeviceDef d = level.devices[i]; float slack = reach + (a.connected ? 0.35f : 0.2f);
+            if (a.bot && d.look == "hatch" && Vec3.FlatDistance(d.position, a.pose.head) < 1.7f && Math.Abs(d.position.y - a.pose.head.y) < 3.2f) return true; // a bot waits at the foot of the ladder until it is open
             for (int h = 0; h < 2; h++) { Vec3 p = a.pose.Hand(h); if (place.panels[i] != null ? place.panels[i].Distance(p, out _) < slack : Vec3.Distance(p, d.position) < slack + d.half.Length) return true; } return false;
         }
         static bool Fixed(DeviceNow n) => n.Has(DeviceFlags.Locked) || n.Has(DeviceFlags.Bolted) || n.Has(DeviceFlags.Jammed);

@@ -19,6 +19,7 @@ static class Program
             case "bake": foreach (string id in Levels.Ids.Where(l => l != "lobby" && (args.Length < 3 || args.Skip(2).Contains(l)))) { using var f = File.Create(Path.Combine(args[1], id + ".bytes")); NavGraph g = NavGraph.Build(Levels.Get(id)); g.Save(f); Console.WriteLine($"{id}: {g.Count} nodes, {g.edges.Length} edges, {f.Length / 1024} KB"); } return 0;
             case "net": Net.Run(args); return 0;
             case "play": Play.Run(args); return 0;
+            case "seek": Play.Seek(args); return 0;
             case "film": Film.Run(args); return 0;
             case "story": Alone.Run(args); return 0;
             case "run": Alone.Expeditions(args); return 0;

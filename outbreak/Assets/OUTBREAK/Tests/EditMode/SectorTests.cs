@@ -104,7 +104,7 @@ namespace Outbreak.Tests
             Assert.AreEqual(0, outside.Count, string.Join("\n", outside.Take(5))); Assert.Less(inside, frames / 2000 + 1); Assert.Less(wedged, frames / 300 + 1);
         }
 
-        [Test] public void Everybody_is_kept_in() { Assert.Greater(L.nooks.Count, 0); foreach (string g in new[] { "secret_gate", "secret_gate2", "shutter_alpha", "hs_lights", "hs_route" }) Assert.IsNotNull(L.Device(g), g); Assert.GreaterOrEqual(L.Spots(SpotKind.Survivor).Count, 9); Assert.GreaterOrEqual(L.Spots(SpotKind.Alpha).Count, 2); }
+        [Test] public void The_things_the_rules_ask_for_are_there() { Assert.Greater(L.nooks.Count, 0); foreach (string g in new[] { "secret_gate", "secret_gate2", "shutter_alpha", "hs_lights", "hs_route" }) Assert.IsNotNull(L.Device(g), g); Assert.GreaterOrEqual(L.Spots(SpotKind.Survivor).Count, 9); Assert.GreaterOrEqual(L.Spots(SpotKind.Alpha).Count, 2); }
 
         [Test] public void The_baked_graph_is_up_to_date() { string file = Baked.File("sector12"); Assert.IsTrue(File.Exists(file), "Run Tools/Sim/bake.sh"); var s = new MemoryStream(); G.Save(s); Assert.IsTrue(s.ToArray().AsSpan().SequenceEqual(File.ReadAllBytes(file)), "The level has changed. Run Tools/Sim/bake.sh"); }
     }

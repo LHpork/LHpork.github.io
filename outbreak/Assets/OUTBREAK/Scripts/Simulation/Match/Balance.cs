@@ -99,7 +99,7 @@ namespace Outbreak.Simulation
         /// <summary>Which way hide and seek is played.</summary>
         public SeekKind seek;
 
-        public static MatchRules For(SeekKind k) => new MatchRules { mode = GameMode.HideSeek, seek = k, level = "sector12", length = k == SeekKind.Double ? 300 : 360, tasks = 0, alphas = k == SeekKind.Double ? 2 : 1, events = false, rescues = false };
+        public static MatchRules For(SeekKind k) => new MatchRules { mode = GameMode.HideSeek, seek = k, level = "sector12", length = k == SeekKind.Double ? 270 : k == SeekKind.Classic ? 360 : 330, tasks = 0, alphas = k == SeekKind.Double ? 2 : 1, events = false, rescues = false };
         public static MatchRules For(GameMode m) => m switch
         {
             GameMode.HideSeek => For(SeekKind.Infection),
