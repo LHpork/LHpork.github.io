@@ -43,12 +43,12 @@ public class ShowTests
         Assert.That(missing, Is.Empty); foreach (string n in names) ModelFile.Read(Load("Things", n));
     }
 
-    [Test] public void Rooms_One_Can_See_Into_Are_Drawn()
+    [TestCase("site09"), TestCase("sector12")] public void Rooms_One_Can_See_Into_Are_Drawn(string id)
     {
-        LevelDef l = Levels.Get("site09"); CollisionWorld w = l.BuildWorld(out _); var sight = new Sight(l, _ => 0); var r = new Rng(5); int rays = 0, sum = 0, looks = 0, most = 0;
-        foreach (Room room in l.rooms) for (int k = 0; k < 6; k++)
+        LevelDef l = Levels.Get(id); CollisionWorld w = l.BuildWorld(out _); var sight = new Sight(l, _ => 0); var r = new Rng(5); int rays = 0, sum = 0, looks = 0, most = 0;
+        foreach (Room room in l.rooms) for (int k = 0; k < 9; k++)
         {
-            Vec3 e = room.box.min + (room.box.max - room.box.min).Mul(new Vec3(r.Range(0.2f, 0.8f), 0, r.Range(0.2f, 0.8f))) + Vec3.Up * 1.1f; if (l.RoomAt(e) != room || !w.Free(e, 0.1f)) continue; Vec3 f = Quat.FromYaw(r.Range(0, 6.28f)) * Vec3.Forward; int n = sight.Look(e, f, 0.95f); sum += n; looks++; most = Math.Max(most, n);
+            Vec3 e = room.box.min + (room.box.max - room.box.min).Mul(new Vec3(r.Range(0.2f, 0.8f), 0, r.Range(0.2f, 0.8f))) + Vec3.Up * 1.1f; if (l.RoomAt(e) != room || !w.Free(e, 0.1f)) continue; Vec3 f = (Quat.FromYaw(r.Range(0, 6.28f)) * Vec3.Forward + Vec3.Up * (k % 3 - 1) * 0.7f).Normalized; int n = sight.Look(e, f, 0.95f); sum += n; looks++; most = Math.Max(most, n);
             for (int i = 0; i < 60; i++) { Vec3 d = (f + r.InsideUnitSphere() * 0.9f).Normalized; if ((float)Math.Acos(Vec3.Dot(d, f)) > 0.8f) continue; Vec3 to = e + d * 40; if (w.Raycast(e, to, out Hit h, ColliderFlags.SeeThrough)) to = h.position - d * 0.05f; Room s = l.RoomAt(to); if (s == null) continue; rays++; Assert.IsTrue(sight.seen[s.id], $"from {room.name} {e} one sees {s.name} at {to}, but it is not drawn"); }
         }
         Assert.That(rays, Is.GreaterThan(5000)); TestContext.WriteLine($"{looks} looks: {sum / (float)looks:0.0} rooms on average, {most} at most, {rays} rays"); Assert.That(sum / (float)looks, Is.LessThan(16));

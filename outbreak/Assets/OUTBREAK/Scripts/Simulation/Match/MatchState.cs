@@ -111,7 +111,9 @@ namespace Outbreak.Simulation
         public int index; public ItemKind kind; public ItemWhere where; public int holder = -1, hand; public Vec3 position; public Quat rotation = Quat.Identity;
         /// <summary>Uses left; which note it is; how full a cell is.</summary>
         public byte charge; /// <summary>1 = switched on, 2 = open to be loaded.</summary>
-        public byte mode; public bool active; public float timer;
+        public byte mode; /// <summary>A weapon that is broken open to be loaded. A staff counts its spells in the same number.</summary>
+        public bool Open => (mode & Match.ModeOpen) != 0 && kind != ItemKind.Staff;
+        public bool active; public float timer;
         [NonSerialized] public Vec3 velocity, home; [NonSerialized] public bool asleep = true; [NonSerialized] public float rest, beat, lost; [NonSerialized] public int thrower = -1, socket = -1; [NonSerialized] public float thrown;
         public void Io(Wire w)
         {
@@ -144,7 +146,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w) { byte k = (byte)((int)kind | (done ? 128 : 0) | (open ? 64 : 0)); w.Byte(ref k); if (!w.writing) { kind = (TaskKind)(k & 63); done = (k & 128) != 0; open = (k & 64) != 0; } w.Unit(ref progress); w.UShort(ref d0); w.UShort(ref d1); w.UShort(ref d2); w.Byte(ref code); w.Text(ref hint, 40); }
     }
 
-    public enum HazardKind : byte { None, SporeCloud, SporePatch, Gas, Arc, Alarm, Rubble, Fire, Vapor }
+    public enum HazardKind : byte { None, SporeCloud, SporePatch, Gas, Arc, Alarm, Rubble, Fire, Vapor, Vortex, Grasp, Ward }
 
     public sealed class Hazard
     {
@@ -205,7 +207,9 @@ namespace Outbreak.Simulation
         ExtractionCalled, ExtractionOpen, ExtractionClosed, PowerOut, PowerBack, Lockdown, LockdownOver, GasLeak, GasOver, Flood, FloodOver, ElectricFault, ArcFired, Alarm, AlarmOver, Breach, Radio, NoteFound, Noise, Cough, LastSurvivor, TimeWarning, Knocked, Awarded, Found, Awakened,
         Wounded, Interrupted, Crippled, LimbLost, Enraged, Fled, Died, Ignited, Shot, ShotHit, Dry, Loaded, Opened, Swung, Zap, Vapor, PulseWave, Stowed, Recharged,
         // hide and seek
-        Tagged, Unmasked, KnackUsed, KnackOver, Mark, Lured, Scored, Secret, Stirred, Swept
+        Tagged, Unmasked, KnackUsed, KnackOver, Mark, Lured, Scored, Secret, Stirred, Swept,
+        // spells
+        SpellCast, SpellHit, SpellOver, SpellTurned
     }
 
     public struct GameEvent

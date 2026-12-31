@@ -70,6 +70,17 @@ cd outbreak/Tools/Sim/Cli && dotnet run -c Release -- mind 3 240 60
 cd outbreak/Tools/Sim/Cli && dotnet run -c Release -- stress 60
 ```
 
+## Hide and seek
+
+`Match/HideSeek.cs` holds the rules, `Level/Sector12.cs` the map, `Level/Hiding.cs` what one hides in, `AI/HiderBrain.cs` and `AI/SeekerBrain.cs` the bots, `Play/ScreensSeek.cs` the screens. It runs on the same match, net code, bodies and movement as every other mode. The host decides everything: who is caught, what opens, which ability works.
+
+- **A round**: lobby, the draw for the seeker (the same queue as everywhere: whoever has waited longest), 40 seconds to hide while the seeker is locked in, the hunt, results. Then the next round starts as soon as all are ready, or with half of them when the time is up, without going back to the lobby.
+- **Five kinds**: INFECTION (whoever is caught seeks too), CLASSIC (caught is out; those who hide have to give a sign now and then), DOUBLE TROUBLE (two seekers, shorter), NIGHTMARE (hardly any light), SECRET SEEKER (nobody is told who it is until the first catch).
+- **Catching** is a touch of the hand. The host checks the distance between hand and body and that nothing solid stands between them.
+- **Hiding places** are ordinary parts of the building. A `Nook` says where the head goes, where one stands before going in, and what shuts it; a front is a device with a `look` (curtain, wardrobe, oven, hatch...), which decides its picture and its sound. Whatever was moved stays moved for all to see.
+- **`SectorTests` walks the map**: every place can be entered, left, seen into or touched by a seeker, nobody sticks in a wall, and no room is out of reach.
+- **Nothing gives an advantage for playing long.** Rewards are looks: suits, masks, creature skins, gestures, trails, titles.
+
 ## Changing the balance
 
 All numbers are in `Assets/OUTBREAK/Resources/Config/Balance.asset` and can be edited in Unity's inspector. To see the effect, let bots play:
@@ -106,3 +117,5 @@ Where the game departs from the brief, on purpose:
 ## Look and sound
 
 Teal and sodium light, emergency red, black where nothing shines. What matters for play is always readable by shape and sound as well as colour. The music listens to how close danger is and grows by layers; silence is used as often as noise.
+
+Materials are physically based, light is baked with bounces, and the colours end in an ACES curve. Lamps that move light up the haze around them, and skin lets a little light through. On a computer with a fast enough card, smooth floors mirror what stands on them and things that move by themselves leave a smear (`?fine=0` in the address turns both off; they switch themselves off when pictures come too slowly). A headset never gets these two: they would cost the 72 pictures a second that VR needs.

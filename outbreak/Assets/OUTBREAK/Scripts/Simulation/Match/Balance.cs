@@ -87,7 +87,8 @@ namespace Outbreak.Simulation
         public float length = 570; public int tasks = 3; public int alphas = 1; public int rounds = 1;
         /// <summary>Multiplies how quickly infection takes hold.</summary>
         public float infectionSpeed = 1;
-        public bool abilities = true, events = true, rescues = true, voiceNoise = false; public bool fillWithBots = true; public int botSkill = 1;
+        public bool abilities = true, events = true, rescues = true, voiceNoise = false; /// <summary>Everybody who has to get out has a staff at the hip.</summary>
+        public bool spells; public bool fillWithBots = true; public int botSkill = 1;
         /// <summary>1 bit per creature: which may be chosen.</summary>
         public byte creatures = 0b11110;
         public int fill = MatchState.Players;
@@ -115,13 +116,13 @@ namespace Outbreak.Simulation
         public void Io(Wire w)
         {
             byte m = (byte)mode; w.Byte(ref m); mode = (GameMode)m; w.Text(ref level, 24); w.Time(ref length); w.Small(ref tasks); w.Small(ref alphas); w.Small(ref rounds); w.Fine(ref infectionSpeed, 0, 4);
-            byte f = (byte)((abilities ? 1 : 0) | (events ? 2 : 0) | (rescues ? 4 : 0) | (voiceNoise ? 8 : 0) | (fillWithBots ? 16 : 0)); w.Byte(ref f); if (!w.writing) { abilities = (f & 1) != 0; events = (f & 2) != 0; rescues = (f & 4) != 0; voiceNoise = (f & 8) != 0; fillWithBots = (f & 16) != 0; }
+            byte f = (byte)((abilities ? 1 : 0) | (events ? 2 : 0) | (rescues ? 4 : 0) | (voiceNoise ? 8 : 0) | (fillWithBots ? 16 : 0) | (spells ? 32 : 0)); w.Byte(ref f); if (!w.writing) { abilities = (f & 1) != 0; events = (f & 2) != 0; rescues = (f & 4) != 0; voiceNoise = (f & 8) != 0; fillWithBots = (f & 16) != 0; spells = (f & 32) != 0; }
             w.Small(ref botSkill); w.Byte(ref creatures); w.Small(ref fill); byte k = (byte)seek; w.Byte(ref k); seek = (SeekKind)k; Clean();
         }
         /// <summary>Whatever a lobby sends, a match must be able to run on it.</summary>
         public void Clean()
         {
-            if (mode > GameMode.HideSeek) mode = GameMode.Outbreak; if (seek > SeekKind.Secret) seek = 0; if (Seek) { level = "sector12"; tasks = 0; events = rescues = false; alphas = seek == SeekKind.Double ? 2 : 1; } else if (level == "sector12") level = "site09"; bool alone = Solo || mode == GameMode.Training; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone && !Seek) tasks = 1;
+            if (mode > GameMode.HideSeek) mode = GameMode.Outbreak; if (seek > SeekKind.Secret) seek = 0; if (mode > GameMode.Blackout) spells = false; if (Seek) { level = "sector12"; tasks = 0; events = rescues = false; alphas = seek == SeekKind.Double ? 2 : 1; } else if (level == "sector12") level = "site09"; bool alone = Solo || mode == GameMode.Training; length = mode == GameMode.Training ? 3600 : Mathx.Clamp(length, 180, 900); tasks = Mathx.Clamp(tasks, 0, MatchState.MaxTasks - 1); if (tasks == 0 && mode != GameMode.Hunt && !alone && !Seek) tasks = 1;
             alphas = Mathx.Clamp(alphas, alone ? 0 : 1, 3); rounds = Mathx.Clamp(rounds, 1, 5); infectionSpeed = Mathx.Clamp(infectionSpeed, 0.25f, 3); botSkill = Mathx.Clamp(botSkill, 0, 2); fill = Mathx.Clamp(fill, 2, MatchState.Players); if ((creatures & 0b11110) == 0) creatures = 0b11110;
         }
     }

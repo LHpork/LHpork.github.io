@@ -23,13 +23,14 @@ namespace Outbreak.Simulation
             new Weapon { kind = ItemKind.Pulser, name = "PULSE DEVICE", use = "NOTHING HERE EXPLAINS WHAT IT IS", power = 8, impact = 10, length = 0.2f, weight = 1.6f, ammo = (int)Ammo.Cell, holds = 3, every = 14, kick = 0.6f },
             new Weapon { kind = ItemKind.Pipe, name = "PIPE", use = "SWING IT", power = 21, impact = 21, length = 0.62f, weight = 1.7f, lasts = 26 },
             new Weapon { kind = ItemKind.Axe, name = "FIRE AXE", use = "SWING IT. IT CUTS", harm = Harm.Edge, power = 33, impact = 24, length = 0.6f, weight = 2.8f, lasts = 34 },
+            new Weapon { kind = ItemKind.Staff, name = "ARCANE STAFF", use = "TRIGGER: CAST. SECOND BUTTON: ANOTHER SPELL", power = 9, impact = 16, length = 0.62f, weight = 1.3f, holds = 100, every = 0.2f, kick = 0.25f },
             new Weapon { kind = ItemKind.Wrench, name = "WRENCH", use = "SWING IT, OR THROW IT", power = 13, impact = 14, length = 0.26f, weight = 1, hip = false },
             new Weapon { kind = ItemKind.Bottle, name = "BOTTLE", use = "SWING IT, OR THROW IT", harm = Harm.Edge, power = 10, impact = 10, length = 0.24f, hip = false }, new Weapon { kind = ItemKind.Mug, name = "MUG", use = "THROW IT", power = 6, impact = 8, length = 0.1f, hip = false },
             new Weapon { kind = ItemKind.Pump, name = "PUMP", use = "", power = 16, impact = 18, length = 0.2f, weight = 3, hip = false }, new Weapon { kind = ItemKind.Gear, name = "GEAR", use = "", power = 11, impact = 13, length = 0.16f, weight = 1.6f, hip = false },
         };
         public static Weapon Of(ItemKind k) { foreach (Weapon w in all) if (w.kind == k) return w; return null; }
         /// <summary>Made or taken to fight with: it goes to the hip.</summary>
-        public static bool Is(ItemKind k) => k >= ItemKind.Baton && k <= ItemKind.Axe; public static bool IsAmmo(ItemKind k) => k >= ItemKind.Shells && k <= ItemKind.Cell;
+        public static bool Is(ItemKind k) => k >= ItemKind.Baton && k <= ItemKind.Axe || k == ItemKind.Staff; public static bool IsAmmo(ItemKind k) => k >= ItemKind.Shells && k <= ItemKind.Cell;
         public static Ammo AmmoOf(ItemKind k) => (Ammo)((int)k - (int)ItemKind.Shells); public static ItemKind ItemOf(Ammo a) => (ItemKind)((int)ItemKind.Shells + (int)a);
         /// <summary>How many of them can be carried, and how many lie in one box.</summary>
         public static int Most(Ammo a) => a == Ammo.Shell ? 8 : a == Ammo.Bolt ? 10 : 3; public static int InBox(Ammo a) => a == Ammo.Shell ? 2 : a == Ammo.Bolt ? 3 : 1;

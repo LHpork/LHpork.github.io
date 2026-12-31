@@ -181,7 +181,7 @@ namespace Outbreak.Simulation
                 case EventKind.Phase:
                     switch ((MatchPhase)(int)e.value)
                     {
-                        case MatchPhase.HeadStart: Sting("start"); Say("breach", true); break; case MatchPhase.Hunt: Sting("outbreak"); Say("chamber"); break;
+                        case MatchPhase.HeadStart: Sting("start"); if (state?.mode != GameMode.HideSeek) Say("breach", true); break; case MatchPhase.Hunt: Sting("outbreak"); Say("chamber"); break;
                         case MatchPhase.Results: bool out_ = self != null && self.life == Life.Escaped, any = false; if (state != null) foreach (Actor o in state.actors) if (o.used && (o.life == Life.Escaped || state.mode == GameMode.HideSeek && o.Survivor && o.InPlay)) any = true; Sting(self != null && self.team == Team.Infected ? (any ? "defeat" : "hive") : out_ || any ? "victory" : "defeat"); if (state == null || state.mode != GameMode.HideSeek) Say(any ? "won" : "lost", true); break;
                     }
                     break;
@@ -227,6 +227,9 @@ namespace Outbreak.Simulation
                 // ---- a fight
                 case EventKind.Shot: ItemKind gun = e.target >= 0 && state != null && e.target < state.items.Length ? state.items[e.target].kind : ItemKind.None; if (gun == ItemKind.FlareGun) { Play("flare_shot", at, 1.05f, 70); Note("[a shot]", at, 1.2f); } else if (gun == ItemKind.BoltGun) { Play("bolt_shot", at, 1.05f, 55); Note("[a heavy clank]", at, 1.2f); } else if (gun == ItemKind.Disperser) Play("disperse", at, 0.8f, 24); break;
                 case EventKind.ShotHit: if ((Ammo)e.extra == Ammo.Shell) Play("flare_start", at, 0.8f, 34, 1.15f); if (e.target < 0) Play("bolt_hit", at, (Ammo)e.extra == Ammo.Bolt ? 1 : 0.45f, 46); else Play("bone", at, 0.9f, 30, 0.9f); break;
+                case EventKind.SpellCast: switch (SpellInfo.Unpack(e.extra, out _)) { case Spell.Missiles: Play("spell_missiles", at, 0.9f, 40); Note("[a chime, and three rushes of air]", at, 1.2f); break; case Spell.Vortex: Play("spell_vortex", at, 1, 45); Note("[a whirl begins to turn]", at, 1.6f); break; case Spell.Hands: Play("spell_hands", at, 1, 36); Note("[voices from the floor]", at, 1.6f); break; case Spell.Chains: Play("spell_chains", at, 1, 55); Note("[lightning]", at, 1.2f); break; default: Play("spell_barrier", at, 1, 38); Note("[a bell, very low]", at, 1.6f); break; } break;
+                case EventKind.SpellHit: if (e.extra == (int)Spell.Missiles) Play("spell_hit", at, 0.8f, 34); else if (e.extra == (int)Spell.Barrier) Play("barrier_hit", at, 0.8f, 26); else if (e.extra == (int)Spell.Chains && e.value >= 0) Play("zap", at, 0.6f, 26); break;
+                case EventKind.SpellOver: if (e.extra == (int)HazardKind.Vortex) { Play("vortex_burst", at, 1.15f, 65); Note("[fire and ice meet]", at, 1.6f); } else Play("spell_over", at, 0.7f, 22); break; case EventKind.SpellTurned: Play("spell_turn", at, 0.6f, 8, 1 + 0.12f * e.extra); break;
                 case EventKind.Dry: Play("dry", at, 0.7f, 9); break; case EventKind.Loaded: Play("load", at, 0.8f, 12); break; case EventKind.Opened: Play(e.value > 0.5f ? "breech_open" : "breech_shut", at, 0.75f, 14); break; case EventKind.Stowed: Play("pickup", at, 0.45f, 8, 1.2f); break; case EventKind.Recharged: Play("recharge", at, 0.7f, 16); break;
                 case EventKind.PulseWave: Play("pulse_shot", at, 1.1f, 60); Note("[a deep pulse]", at); break;
                 case EventKind.Zap: if (e.target < 0 && e.extra < 1000) Play("baton_on", at, 0.55f, 14); else { Play("zap", at, 0.95f, 34); Note("[a shock]", at, 1); } break;
@@ -296,6 +299,7 @@ namespace Outbreak.Simulation
             doorsKnown = true;
             foreach (Hazard h in state.hazards) switch (h.kind)
             {
+                case HazardKind.Vortex: Keep("whirl" + h.index, "vortex_loop", h.position + Vec3.Up, 0.95f, 40); break; case HazardKind.Grasp: Keep("grasp" + h.index, "hands_loop", h.position + Vec3.Up * 0.4f, 0.8f, 24); break; case HazardKind.Ward: Keep("ward" + h.index, "barrier_loop", h.position + Vec3.Up, 0.6f, 20); break;
                 case HazardKind.Gas: Keep("gas" + h.index, "gas_loop", h.position, 0.7f, 22); break; case HazardKind.SporeCloud: Keep("cloud" + h.index, "gas_loop", h.position, 0.3f, 12, 0.6f); break; case HazardKind.Alarm: Keep("alarm" + h.index, "siren_loop", h.position, 0.8f, 60); break; case HazardKind.Fire: Keep("fire" + h.index, "flare_loop", h.position, 0.9f, 24, 0.55f); break; case HazardKind.Arc: if (h.radius > 0.5f) Keep("arc" + h.index, "arc_loop", h.position, 0.9f, 24); break;
             }
             foreach (Item it in state.items) if (it.active && it.kind == ItemKind.Flare && it.where != ItemWhere.Gone) Keep("flare" + it.index, "flare_loop", it.where == ItemWhere.Held && it.holder >= 0 ? state.actors[it.holder].pose.Hand(it.hand) : it.position, 0.6f, 14);

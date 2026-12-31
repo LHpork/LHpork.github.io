@@ -44,6 +44,17 @@ Shader "Outbreak/Figure"
                 if (_Face2.w > .02) { float m = abs(p.y + .50 - sin(p.x * 26 + _ObTime * 31) * .10 * _Face2.w * (1 - p.x * p.x * 9)) / .03; if (abs(p.x) < .30) d = min(d, m - 1); }
                 float px = fwidth(d) + .02, dots = lerp(.72 + .28 * sin(p.y * 88), 1, saturate(fwidth(p.y) * 40)); return half2((1 - smoothstep(-px, px, d)) * dots, exp(-max(d, 0) * 2.6) * .16);
             }
+            // Light goes a little way into skin: it reaches round the edge of the shadow, red, and shines through where a body is thin.
+            half3 Through(float3 pos, float3 V, float3 N, half thin)
+            {
+            #if defined(OB_CHEAP)
+                return 0;
+            #else
+                half3 c = CUBE(-V, _Cube) * thin * half3(.50, .11, .06);
+                for (int i = 0; i < _ObLamps; i++) { float3 L = _ObLampAt[i].xyz - pos; float r = _ObLampAt[i].w, d2 = dot(L, L), w = saturate(1 - d2 * d2 / (r * r * r * r)); UNITY_BRANCH if (w > 0) { L /= sqrt(d2); float n = dot(N, L), wrap = saturate((n + .45) / 1.45) - saturate(n), back = pow(saturate(-dot(V, normalize(L + N * .35))), 4) * (thin + .10); c += _ObLampColor[i].rgb * (w * w / (d2 + .05)) * (wrap * half3(.80, .22, .13) + back * half3(1.1, .20, .10)); } }
+                return c;
+            #endif
+            }
             half3 Printed(float3 p, half3 suit, half3 trim)       // patterns on the suit
             {
                 float k = _Pattern, m = 0; UNITY_BRANCH if (k < .5) return suit;
@@ -68,7 +79,7 @@ Shader "Outbreak/Figure"
                     float2 f = (i.rest.xy - float2(0, .796)) / float2(.108, .083); float ff = dot(f, f); if (i.rest.z > .10 && ff < 1) { half2 e = Visor(f); base = lerp(half3(.009, .011, .013), base, smoothstep(.86, 1, ff)); b.z = .08; N = Ng; light += lerp(_Glow.rgb, half3(1, .16, .05), saturate(_Infected * 1.6 - .3)) * (e.x * 1.5 + e.y); grow = 0; }
                     return Finish(Lit(o, i.pos, V, N, Ng, base, lerp(b.z, .3, grow), 0, CUBE(N, _Cube) * b.w) + light + base * _Flash, o, i.pos, i.clip.xy);
                 }
-                half3 skin = a.rgb * a.rgb * _Suit.rgb; float2 hole = Torn(i.rest); half strands = .72 + .40 * Soft(i.rest * float3(150, 38, 150)) + .18 * Soft(i.rest * 95); skin = lerp(skin, _Smear.rgb * 1.5, hole.y * .8); skin = lerp(skin, _Inner.rgb * strands, hole.x) * (1 - 2.6 * hole.x * (1 - hole.x)); b.z = lerp(b.z, .14, hole.y); a.a *= 1 - hole.x; half3 raw = _Inner.rgb * hole.x * strands * strands * (.030 + _Pulse * .09); half3 six = CUBE(N, _Cube), c = Lit(o, i.pos, V, N, Ng, skin, b.z, 0, six * b.w); half rim = pow(1 - saturate(dot(N, V)), 3); c += six * rim * .25 * skin + skin * a.a * (1.6 + _Pulse * 3) * 2.2 + skin * _Flash + raw; return Finish(c, o, i.pos, i.clip.xy);
+                half3 skin = a.rgb * a.rgb * _Suit.rgb; float2 hole = Torn(i.rest); half strands = .72 + .40 * Soft(i.rest * float3(150, 38, 150)) + .18 * Soft(i.rest * 95); skin = lerp(skin, _Smear.rgb * 1.5, hole.y * .8); skin = lerp(skin, _Inner.rgb * strands, hole.x) * (1 - 2.6 * hole.x * (1 - hole.x)); b.z = lerp(b.z, .14, hole.y); a.a *= 1 - hole.x; half3 raw = _Inner.rgb * hole.x * strands * strands * (.030 + _Pulse * .09); half3 six = CUBE(N, _Cube), c = Lit(o, i.pos, V, N, Ng, skin, b.z, 0, six * b.w); half rim = pow(1 - saturate(dot(N, V)), 3); c += six * rim * .25 * skin + skin * a.a * (1.6 + _Pulse * 3) * 2.2 + skin * _Flash + raw + Through(i.pos, V, N, b.w * pow(1 - saturate(dot(Ng, V)), 2)) * (skin * .9 + .012) * (1 - hole.x); return Finish(c, o, i.pos, i.clip.xy);
             }
             ENDHLSL
         }

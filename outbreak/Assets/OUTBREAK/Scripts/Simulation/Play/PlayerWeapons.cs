@@ -33,7 +33,7 @@ namespace Outbreak.Simulation
         /// <summary>Which ammunition from the pouch would go into this weapon now, -1 = none.</summary>
         public static int Wants(Actor a, Item gun)
         {
-            Weapon w = Weapon.Of(gun.kind); if (w == null || w.ammo < 0) return -1; int left = Weapon.Left(gun.kind, gun.charge); if (gun.kind == ItemKind.Baton ? gun.charge > 60 : gun.kind == ItemKind.Disperser ? left > 0 && (gun.mode & Match.ModeOpen) == 0 : left >= w.holds) return -1;
+            Weapon w = Weapon.Of(gun.kind); if (w == null || w.ammo < 0) return -1; int left = Weapon.Left(gun.kind, gun.charge); if (gun.kind == ItemKind.Baton ? gun.charge > 60 : gun.kind == ItemKind.Disperser ? left > 0 && !gun.Open : left >= w.holds) return -1;
             if (gun.kind == ItemKind.Disperser) { int last = (int)Weapon.Loaded(gun.charge); if (left == 0 && a.ammo[last] > 0) return last; for (int n = 1; n < 4; n++) { int i = (int)Ammo.Daze + (last - (int)Ammo.Daze + n) % 4; if (a.ammo[i] > 0) return i; } return -1; } for (int i = 0; i < a.ammo.Length; i++) if (a.ammo[i] > 0 && w.Takes((Ammo)i)) return i; return -1;
         }
 
@@ -45,12 +45,19 @@ namespace Outbreak.Simulation
             ThingShow.InHand(it.kind, h, out Vec3 at, out Quat turn); Vec3 hand = HandAt(h), tip = hand + m.follows * (at + turn * ThingShow.Tip(it.kind)), seen = Quat.FromYaw(-arms.yaw) * (tip - arms.head); if (m.known && dt > 0) m.speed = Vec3.Lerp(m.speed, (seen - m.was) / dt, 0.55f); else m.speed = Vec3.Zero; Vec3 before = m.known ? m.tip : tip; m.was = seen; m.tip = tip; bool steady = m.known; m.known = true;
             if (steady && !guided[h]) Sweeps(h, a, it, w, hand, before, tip, Quat.FromYaw(arms.yaw) * m.speed);
             if (it.kind == ItemKind.Baton && (it.mode & Match.ModeLive) != 0 && (m.hum -= dt) <= 0) { m.hum = 0.1f; Shake(h, 0.07f, 0.02f); }
-            if (!w.Fires && it.kind != ItemKind.Baton) return false; bool shot = trigger && !g.triggerWas; if (w.Fires && rig.High(h) && h == Main && !highWas) { highWas = true; send(new Command { kind = CommandKind.Breech, hand = h, target = -1, value = (it.mode & Match.ModeOpen) != 0 ? 0 : 1 }); Shake(h, 0.4f, 0.04f); } if (h == Main && !rig.High(h)) highWas = false;
-            bool open = (it.mode & Match.ModeOpen) != 0; int left = Weapon.Left(it.kind, it.charge); if (open && left > 0 && (shot || Speed(h) > 3.2f && m.quiet <= 0)) { m.quiet = 0.5f; send(new Command { kind = CommandKind.Breech, hand = h, target = -1, value = 0 }); Shake(h, 0.7f, 0.05f); return true; }
+            if (it.kind == ItemKind.Staff) { Casts(h, it, rig, trigger && !g.triggerWas, now, tip); return true; }
+            if (!w.Fires && it.kind != ItemKind.Baton) return false; bool shot = trigger && !g.triggerWas; if (w.Fires && rig.High(h) && h == Main && !highWas) { highWas = true; send(new Command { kind = CommandKind.Breech, hand = h, target = -1, value = it.Open ? 0 : 1 }); Shake(h, 0.4f, 0.04f); } if (h == Main && !rig.High(h)) highWas = false;
+            bool open = it.Open; int left = Weapon.Left(it.kind, it.charge); if (open && left > 0 && (shot || Speed(h) > 3.2f && m.quiet <= 0)) { m.quiet = 0.5f; send(new Command { kind = CommandKind.Breech, hand = h, target = -1, value = 0 }); Shake(h, 0.7f, 0.05f); return true; }
             if (it.kind == ItemKind.Disperser ? !trigger : !shot) return true; if (m.fireIn > 0 || it.active) { if (shot) Shake(h, 0.15f, 0.08f); return true; } m.fireIn = it.kind == ItemKind.Baton ? 0.2f : w.every; Vec3 mouth = tip, way = Barrel(h, now, mouth);
             send(new Command { kind = CommandKind.Fire, hand = h, target = -1, position = mouth, direction = way }); if (it.kind == ItemKind.Baton || open || left == 0) { Shake(h, 0.35f, 0.04f); return true; } m.kick = Math.Min(1, m.kick + w.kick); Shake(h, 0.45f + 0.55f * w.kick, 0.05f + 0.09f * w.kick); if (Steadies(h)) Shake(1 - h, 0.35f + 0.3f * w.kick, 0.06f); return true;
         }
         bool highWas;
+        /// <summary>A staff: the trigger casts where the hand points, the button above it goes on to the next spell.</summary>
+        void Casts(int h, Item it, in RigInput rig, bool shot, Quat now, Vec3 tip)
+        {
+            Arm m = armed[h]; if (h == Main) { if (rig.High(h) && !highWas) { highWas = true; send(new Command { kind = CommandKind.Breech, hand = h, target = -1 }); Shake(h, 0.35f, 0.04f); } if (!rig.High(h)) highWas = false; }
+            if (!shot) return; SpellInfo k = SpellInfo.Of(it.mode); if (m.fireIn > 0) { Shake(h, 0.12f, 0.05f); return; } m.fireIn = Math.Min(k.rest, 0.35f); send(new Command { kind = CommandKind.Fire, hand = h, target = -1, position = tip, direction = Barrel(h, now, tip) }); if (it.charge < k.cost) { Shake(h, 0.2f, 0.04f); return; } m.fireIn = k.rest; m.kick = Math.Min(1, m.kick + 0.4f); Shake(h, 0.75f, 0.12f);
+        }
         /// <summary>The other hand is under the barrel.</summary>
         bool Steadies(int h) { Vec3 d = HandAt(1 - h) - HandAt(h); float l = d.Length; return Me != null && Me.Item(1 - h) < 0 && l > 0.12f && l < 0.55f && Vec3.Dot(d / l, arms.ToWorld((h == 0 ? last.body.leftRot : last.body.rightRot).Safe()).Forward) > 0.6f; }
         Vec3 Barrel(int h, Quat now, Vec3 mouth) { if (sight.HasValue && Vec3.Distance(sight.Value, mouth) > 0.4f) return (sight.Value - mouth).Normalized; if (Steadies(h)) { Vec3 d = (HandAt(1 - h) - HandAt(h)).Normalized; return (now.Forward * 0.65f + d * 0.35f).Normalized; } return now.Forward; }
@@ -78,7 +85,7 @@ namespace Outbreak.Simulation
         /// <summary>A round in this hand goes into the weapon in the other as soon as it is brought there.</summary>
         bool Loads(int h, Actor a, Item it, bool let)
         {
-            if (!Weapon.IsAmmo(it.kind)) return false; Grasp g = grasps[h]; int o = a.Item(1 - h); if (o >= 0 && g.itemQuiet <= 0) { Item gun = state.items[o]; Weapon w = Weapon.Of(gun.kind); if (w != null && w.Takes(Weapon.AmmoOf(it.kind)) && Vec3.Distance(HandAt(h), HandAt(1 - h) + pose.HandRot(1 - h).Forward * 0.05f) < 0.19f + settings.assist * 0.06f) { g.itemQuiet = 0.3f; if (w.Fires && (gun.mode & Match.ModeOpen) == 0 && gun.kind != ItemKind.Disperser && gun.kind != ItemKind.Pulser) send(new Command { kind = CommandKind.Breech, hand = 1 - h, target = -1, value = 1 }); send(new Command { kind = CommandKind.Load, hand = h, target = -1 }); return true; } }
+            if (!Weapon.IsAmmo(it.kind)) return false; Grasp g = grasps[h]; int o = a.Item(1 - h); if (o >= 0 && g.itemQuiet <= 0) { Item gun = state.items[o]; Weapon w = Weapon.Of(gun.kind); if (w != null && w.Takes(Weapon.AmmoOf(it.kind)) && Vec3.Distance(HandAt(h), HandAt(1 - h) + pose.HandRot(1 - h).Forward * 0.05f) < 0.19f + settings.assist * 0.06f) { g.itemQuiet = 0.3f; if (w.Fires && !gun.Open && gun.kind != ItemKind.Disperser && gun.kind != ItemKind.Pulser) send(new Command { kind = CommandKind.Breech, hand = 1 - h, target = -1, value = 1 }); send(new Command { kind = CommandKind.Load, hand = h, target = -1 }); return true; } }
             if (let && (AtWaist(h) || AtHip(h) >= 0)) { g.itemQuiet = 0.3f; send(new Command { kind = CommandKind.Stow, hand = h, target = -1 }); return true; } return false;
         }
         /// <summary>Let go at the hip, and slowly: it hangs there.</summary>

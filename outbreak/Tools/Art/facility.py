@@ -91,12 +91,12 @@ class Level:
         s.dirt(); return s
     # ---- the shell
     def room(s, r):
-        m = s.mesh[r['id']]; lo, hi = np.array(r['min'], float), np.array(r['max'], float); st = (SECTOR.get(r['name']) if s.d['id'] == 'sector12' else None) or STYLE[r['style']]; H = hi[1] - lo[1]; m.fine = 1.0
+        m = s.mesh[r['id']]; lo, hi = np.array(r['min'], float), np.array(r['max'], float); own_ = SECTOR.get(r['name']) if s.d['id'] == 'sector12' else None; st = own_ or STYLE[r['style']]; H = hi[1] - lo[1]; m.fine = 1.0
         for side, (ax, sg) in SIDES.items():
             z = 2 - ax; L = hi[z] - lo[z]; o = lo.copy(); o[ax] = hi[ax] if sg > 0 else lo[ax]; n = np.zeros(3); n[ax] = -sg; u = np.zeros(3); u[z] = 1; f = Face(m, o, u, (0, 1, 0), n, L, H); hs = [(h['min'][z] - lo[z], h['min'][1] - lo[1], h['max'][z] - lo[z], h['max'][1] - lo[1]) for h in r['holes'] if h['side'] == side]; s.wall(r, f, st, hs); s.trims(r, f, st, hs, side)
             for h, q in zip([h for h in r['holes'] if h['side'] == side], hs): s.frame(r, f, q, h, st)
         F = Face(m, (lo[0], lo[1], lo[2]), (1, 0, 0), (0, 0, 1), (0, 1, 0), hi[0] - lo[0], hi[2] - lo[2]); C = Face(m, (lo[0], hi[1], lo[2]), (1, 0, 0), (0, 0, 1), (0, -1, 0), hi[0] - lo[0], hi[2] - lo[2], .6)
-        surf = {'Wood': 'wood', 'Grating': 'tread', 'Metal': 'tread' if r['style'] != 'Duct' else st.floor, 'Rubber': st.floor if r['style'] in ('Ward', 'Relay') else 'rubber', 'Fabric': st.floor if r['style'] == 'Quarters' else 'cloth', 'Organic': 'growthdark', 'Plastic': st.floor, 'Ice': st.floor, 'WetConcrete': 'wet', 'Concrete': st.floor}[r['floor']]; surf = 'wet' if r['name'] == 'PRE' else surf
+        surf = {'Wood': 'wood', 'Grating': 'tread', 'Metal': 'tread' if r['style'] != 'Duct' else st.floor, 'Rubber': st.floor if r['style'] in ('Ward', 'Relay') else 'rubber', 'Fabric': st.floor if r['style'] == 'Quarters' else 'cloth', 'Organic': 'growthdark', 'Plastic': st.floor, 'Ice': st.floor, 'WetConcrete': 'wet', 'Concrete': st.floor}[r['floor']]; surf = st.floor if own_ else surf; surf = 'wet' if r['name'] == 'PRE' else surf
         for f, mat, tile, side, deep in ((F, surf, st.floor_tile if r['floor'] not in ('Wood', 'Grating') else 0, 'Floor', .008), (C, st.ceiling, st.ceil_tile, 'Ceiling', .012)):
             mat = P[mat] if isinstance(mat, str) else mat; hs = [(h['min'][0] - lo[0], h['min'][2] - lo[2], h['max'][0] - lo[0], h['max'][2] - lo[2]) for h in r['holes'] if h['side'] == side]; X, Y = steps(0, f.w, tile), steps(0, f.h, tile)
             for i in range(len(X) - 1):
@@ -203,6 +203,19 @@ class Level:
                     for z in np.arange(-h[2] + .22, h[2] - .1, .42): z2, y2 = z + r.uniform(-.13, .13), y + r.uniform(-.10, .10); a = r.uniform(.04, .075); q.lathe((sg * (h[0] - .004), y2, z2), [(a, 0), (a * .95, a * .35), (a * .6, a * .7), (1e-3, a * .8)], P[['red', 'teal', 'yellow', 'orange', 'blue'][int(r.integers(5))]], 7, (sg, 0, 0), smooth=True)
         elif k.startswith('c:'):
             mat = P[k[2:]]; soft = mat.layer == P['cloth'].layer; q.box((0, 0, 0), size, mat.of(r.uniform(.93, 1.06)), .018 if soft and min(size) > .05 else .007)
+            for ax in range(3):         # large plain sides get what somebody built them of: boards, sheets with rivets, seams
+                U, V = [(2, 1), (0, 2), (0, 1)][ax]; a, b = size[U], size[V]
+                if min(a, b) < .5: continue
+                for sg in (-1, 1):
+                    if ax == 1 and sg < 0: continue
+                    e = lambda u, v, d: np.eye(3)[U] * u + np.eye(3)[V] * v + np.eye(3)[ax] * sg * (h[ax] + d); z = lambda u, v, d: np.eye(3)[U] * u + np.eye(3)[V] * v + np.eye(3)[ax] * d
+                    if soft: [q.box(e(sx * (a / 2 - .012), 0, 0), z(.018, b - .02, .010), mat.of(.7), .003) for sx in (-1, 1)]; [q.box(e(0, sy * (b / 2 - .012), 0), z(a - .02, .018, .010), mat.of(.7), .003) for sy in (-1, 1)]; [q.box(e(-a / 2 + (i + 1) * a / (n + 1), 0, 0), z(.010, b - .03, .006), mat.of(.75), .002) for n in (int(a / .75),) for i in range(n)]
+                    elif k in ('c:wood', 'c:wooddark'):
+                        n = max(2, round(a / .24)); w_ = a / n; [q.box(e(-a / 2 + (i + .5) * w_, 0, .003), z(w_ - .006, b - .012, .008), mat.of(r.uniform(.78, 1.10)), .002) for i in range(n)]
+                        if ax != 1: [q.box(e(0, sy * (b / 2 - .055), .010), z(a - .01, .09, .012), mat.of(.72), .003) for sy in (-1, 1)]
+                    else:
+                        n, j = max(1, round(a / 1.1)), max(1, round(b / 1.1)); [q.box(e(-a / 2 + (i + .5) * a / n, -b / 2 + (c_ + .5) * b / j, .002), z(a / n - .022, b / j - .022, .008), mat.of(r.uniform(.9, 1.08)), .003) for i in range(n) for c_ in range(j)]
+                        if ax != 1: [q.cyl(e(sx * (a / 2 - .045), sy * (b / 2 - .045), .005), .008, .006, P['steel'], 6, np.eye(3)[ax] * sg) for sx in (-1, 1) for sy in (-1, 1)]; q.box(e(0, -b / 2 + .04, .006), z(a - .02, .07, .010), P['dark'], .002)
             if k == 'c:wood' and T > .5 and L > .9 and t < .08: [q.box(at(0, 0, sg * (T / 2 + .001)), sz(L - .02, t * .5, .004), P['wooddark'], .001) for sg in (-1, 1)]
         elif k in ('rack', 'rackcloth', 'files'):
             files = k == 'files'; fr = P['wooddark'] if files else P['iron']; n = max(1, round(t / (.42 if files else .52))); b = t / n; cols = max(1, round(L / 1.3)); [q.box(at(-L / 2 + .02 + i * (L - .04) / cols, 0), sz(.04, t, T), fr, .005) for i in range(cols + 1)]; [q.box(at(0, -h[1] + .015 + i * (t - .03) / n), sz(L - .01, .03, T - .01), P['wooddark'] if files else P['steel'], .003) for i in range(n + 1)]; q.box((0, 0, 0), sz(L - .06, t - .04, .02), P['dark'], .001)

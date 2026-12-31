@@ -17,6 +17,12 @@ namespace Outbreak.Simulation
 
         /// <summary>The name of the leaf of a door or a window: its kind and its size in centimetres.</summary>
         public static string Leaf(string kind, Vec3 half) { bool flat = half.y < 0.2f && kind != "raft"; float w = Math.Max(half.x, half.z) * 2, h = (flat ? Math.Min(half.x, half.z) : half.y) * 2; return $"{kind}_{(int)Math.Round(w * 100)}x{(int)Math.Round(h * 100)}"; }
+        /// <summary>Every mesh that this door, window or front can need, whole or broken.</summary>
+        public static IEnumerable<string> Fronts(DeviceDef d)
+        {
+            string[] kinds = d.look != "" && (d.kind == DeviceKind.Door || d.kind == DeviceKind.Cabinet) ? new[] { d.look } : d.kind switch { DeviceKind.Door => new[] { "door", "torn" }, DeviceKind.Shutter => new[] { "shutter", "torn" }, DeviceKind.BlastDoor => new[] { "blast" }, DeviceKind.Pane => new[] { "pane", "shards" }, DeviceKind.GrowthNode => new[] { "membrane" }, DeviceKind.Platform => new[] { "raft" }, _ => Array.Empty<string>() };
+            foreach (string k in kinds) yield return Leaf(k, d.half);
+        }
         static Quat Upright(DeviceDef d) { if (d.half.y < 0.2f && d.kind != DeviceKind.Platform) return Quat.FromYaw(d.half.x < d.half.z ? Mathx.Pi / 2 : 0) * Quat.AxisAngle(Vec3.Right, -Mathx.Pi / 2); return Quat.FromYaw(d.half.x < d.half.z ? Mathx.Pi / 2 : 0); }
 
         /// <summary>Whether a task wants something of this machine right now, and if so, its kind.</summary>
@@ -73,11 +79,11 @@ namespace Outbreak.Simulation
         {
             ItemKind.FuelCell => Teal * (0.25f + 0.75f * Math.Max(it.charge, (byte)60) / 255f), ItemKind.Decoy => it.active ? Amber * ((time * 2.2f) % 1 < 0.35f ? 2.2f : 0.1f) : Amber * 0.12f, ItemKind.Flare => it.active ? Rgb(0xFF5030) * (2.2f + 0.5f * (float)Math.Sin(time * 31) + 0.4f * (float)Math.Sin(time * 47)) : Vec3.Zero,
             ItemKind.MotionDetector => it.active ? Rgb(0x7DFFB0) : Rgb(0x7DFFB0) * 0.1f, ItemKind.Lockdown => it.active ? Red * Beat(time, 3) : Red * 0.2f, ItemKind.Distraction => it.active ? White * ((time * 6) % 1 < 0.5f ? 1.6f : 0) : Vec3.Zero, ItemKind.Baton => (it.mode & Match.ModeLive) != 0 ? Rgb(0x7DC8FF) * (1.6f + 0.6f * (float)Math.Sin(time * 53) * (float)Math.Sin(time * 37)) : Vec3.Lerp(Red, Green, it.charge / 100f) * 0.35f,
-            ItemKind.FlareGun => it.charge > 0 ? Red * 0.9f : Red * 0.04f, ItemKind.BoltGun => it.charge > 1 ? Green * 0.8f : it.charge > 0 ? Amber * 0.8f : Red * Beat(time, 1.5f), ItemKind.Disperser => TintOf(Weapon.Loaded(it.charge)) * (0.08f + 0.2f * Weapon.Left(it.kind, it.charge)), ItemKind.Pulser => it.active ? Rgb(0xB8F4FF) * Beat(time, 0.8f, 0.05f) * 0.4f : Rgb(0xB8F4FF) * (0.12f + 0.4f * it.charge),
+            ItemKind.Staff => SpellInfo.Of(it.mode).First * (0.5f + 1.6f * it.charge / 100f), ItemKind.FlareGun => it.charge > 0 ? Red * 0.9f : Red * 0.04f, ItemKind.BoltGun => it.charge > 1 ? Green * 0.8f : it.charge > 0 ? Amber * 0.8f : Red * Beat(time, 1.5f), ItemKind.Disperser => TintOf(Weapon.Loaded(it.charge)) * (0.08f + 0.2f * Weapon.Left(it.kind, it.charge)), ItemKind.Pulser => it.active ? Rgb(0xB8F4FF) * Beat(time, 0.8f, 0.05f) * 0.4f : Rgb(0xB8F4FF) * (0.12f + 0.4f * it.charge),
             ItemKind.CartDaze => TintOf(Ammo.Daze), ItemKind.CartSlow => TintOf(Ammo.Slow), ItemKind.CartClean => TintOf(Ammo.Clean), ItemKind.CartBlind => TintOf(Ammo.Blind), ItemKind.Cell => Teal, _ => Vec3.Zero
         };
         /// <summary>Where the head of a weapon is, or its mouth, in the thing itself. Rods stand up along y, whatever fires points along z.</summary>
-        public static Vec3 Tip(ItemKind k) { Weapon w = Weapon.Of(k); float l = w?.length ?? 0.1f; return w != null && w.Fires ? new Vec3(0, 0.07f, l) : new Vec3(0, l * 0.92f, 0); }
+        public static Vec3 Tip(ItemKind k) { Weapon w = Weapon.Of(k); float l = w?.length ?? 0.1f; return w != null && w.Fires && k != ItemKind.Staff ? new Vec3(0, 0.07f, l) : new Vec3(0, l * 0.92f, 0); }
         /// <summary>The colour of what is in a cartridge.</summary>
         public static Vec3 TintOf(Ammo a) => a switch { Ammo.Daze => Rgb(0xD070FF), Ammo.Slow => Rgb(0x58B0FF), Ammo.Clean => Rgb(0x58FFC0), Ammo.Blind => Rgb(0xFFD050), Ammo.Shell => Red, _ => Teal };
         /// <summary>How a thing lies in the hand: place and turn within the hand (fingers forward, back of the hand up).</summary>
@@ -86,7 +92,7 @@ namespace Outbreak.Simulation
             float g = hand == 0 ? -1 : 1; at = new Vec3(0, -0.035f, 0.02f); turn = Quat.AxisAngle(Vec3.Forward, g * 1.35f) * Quat.AxisAngle(Vec3.Right, 0.2f);      // a rod across the palm, its top at the thumb
             switch (k)
             {
-                case ItemKind.FlareGun: case ItemKind.BoltGun: case ItemKind.Disperser: case ItemKind.Pulser: turn = Quat.AxisAngle(Vec3.Forward, g * 1.35f); break; case ItemKind.Pipe: case ItemKind.Axe: case ItemKind.Baton: turn = Quat.AxisAngle(Vec3.Forward, g * 1.35f) * Quat.AxisAngle(Vec3.Right, 0.5f); break; case ItemKind.Bolts: case ItemKind.Shells: at = new Vec3(0, -0.03f, 0.07f); turn = Quat.AxisAngle(Vec3.Right, 1.4f); break;
+                case ItemKind.FlareGun: case ItemKind.BoltGun: case ItemKind.Disperser: case ItemKind.Pulser: turn = Quat.AxisAngle(Vec3.Forward, g * 1.35f); break; case ItemKind.Pipe: case ItemKind.Axe: case ItemKind.Baton: case ItemKind.Staff: turn = Quat.AxisAngle(Vec3.Forward, g * 1.35f) * Quat.AxisAngle(Vec3.Right, 0.5f); break; case ItemKind.Bolts: case ItemKind.Shells: at = new Vec3(0, -0.03f, 0.07f); turn = Quat.AxisAngle(Vec3.Right, 1.4f); break;
                 case ItemKind.KeycardAmber: case ItemKind.KeycardTeal: at = new Vec3(0, -0.02f, 0.075f); turn = Quat.Identity; break;
                 case ItemKind.Note: at = new Vec3(0, -0.02f, 0.10f); turn = Quat.Identity; break; case ItemKind.Board: at = new Vec3(0, -0.035f, 0.09f); turn = Quat.Identity; break; case ItemKind.Gear: at = new Vec3(0, -0.05f, 0.05f); turn = Quat.Identity; break;
                 case ItemKind.Design: at = new Vec3(0, -0.02f, 0.12f); turn = Quat.Identity; break; case ItemKind.Keepsake: at = new Vec3(0, -0.02f, 0.095f); turn = Quat.FromYaw(Mathx.Pi) * Quat.AxisAngle(Vec3.Right, -Mathx.Pi / 2); break;       // a picture is looked at from above
@@ -101,28 +107,37 @@ namespace Outbreak.Simulation
     /// <summary>Finds out which rooms can be seen, by looking through doorways and what lies behind them. What cannot be seen is not drawn.</summary>
     public sealed class Sight
     {
-        readonly LevelDef level; readonly List<Portal>[] at; public readonly bool[] seen; readonly Func<int, float> shut; int last; struct Cone { public Vec3 dir; public float half; }
+        readonly LevelDef level; readonly List<Portal>[] at; public readonly bool[] seen; readonly Func<int, float> shut; int last; Vec3 eye, right, up, ahead;
+        /// <summary>A part of the picture, measured on a plane one metre ahead.</summary>
+        struct Frame { public float x0, y0, x1, y1; }
         public Sight(LevelDef level, Func<int, float> shut)
         {
             this.level = level; this.shut = shut; seen = new bool[level.rooms.Count]; at = new List<Portal>[level.rooms.Count]; for (int i = 0; i < at.Length; i++) at[i] = new List<Portal>(); foreach (Portal p in level.portals) { if (p.a >= 0) at[p.a].Add(p); if (p.b >= 0) at[p.b].Add(p); }
         }
         public int Room => last;
         /// <summary>half: the widest angle from the middle of the picture to its corner, in radians, with a little to spare.</summary>
-        public int Look(Vec3 eye, Vec3 forward, float half) { Array.Clear(seen, 0, seen.Length); Room r = level.RoomAt(eye); if (r != null) last = r.id; Walk(last, -1, eye, new Cone { dir = forward.Normalized, half = half }, 0); int n = 0; foreach (bool b in seen) if (b) n++; return n; }
-        void Walk(int room, int from, Vec3 eye, Cone view, int depth)
+        public int Look(Vec3 from, Vec3 forward, float half)
         {
-            seen[room] = true; if (depth > 7) return;
+            Array.Clear(seen, 0, seen.Length); Room r = level.RoomAt(from); if (r != null) last = r.id; eye = from; ahead = forward.Normalized; right = Vec3.Cross(Math.Abs(ahead.y) > 0.95f ? Vec3.Forward : Vec3.Up, ahead).Normalized; up = Vec3.Cross(ahead, right);
+            float t = (float)Math.Tan(Math.Min(half, 1.45f)); Walk(last, -1, new Frame { x0 = -t, y0 = -t, x1 = t, y1 = t }, 0); int n = 0; foreach (bool b in seen) if (b) n++; return n;
+        }
+        void Walk(int room, int from, Frame view, int depth)
+        {
+            seen[room] = true; if (depth > 9) return;
             foreach (Portal p in at[room])
             {
                 int to = p.a == room ? p.b : p.a; if (to < 0 || to == from) continue; if (p.device >= 0 && !level.devices[p.device].seeThrough && level.devices[p.device].kind != DeviceKind.VentCover && level.devices[p.device].kind != DeviceKind.GrowthNode && shut != null && shut(p.device) > 0.985f) continue;
-                Vec3 h = p.size * 0.5f, d = p.center - eye; Vec3 near = new Vec3(Math.Max(0, Math.Abs(d.x) - h.x), Math.Max(0, Math.Abs(d.y) - h.y), Math.Max(0, Math.Abs(d.z) - h.z)); if (near.SqrLength < 0.36f) { Walk(to, room, eye, view, depth + 1); continue; }       // standing in the doorway
-                Cone c = Around(p.center, h, eye); float apart = (float)Math.Acos(Mathx.Clamp(Vec3.Dot(c.dir, view.dir), -1, 1)); if (apart > c.half + view.half) continue; if (view.half < c.half) c = view; else if (apart + c.half > view.half) { }   // the smaller of the two is a safe bound
-                Walk(to, room, eye, c, depth + 1);
+                Vec3 h = p.size * 0.5f, d = p.center - eye; Vec3 near = new Vec3(Math.Max(0, Math.Abs(d.x) - h.x), Math.Max(0, Math.Abs(d.y) - h.y), Math.Max(0, Math.Abs(d.z) - h.z)); if (near.SqrLength < 0.36f) { Walk(to, room, view, depth + 1); continue; }       // standing in the doorway
+                if (Through(d, h, ref view, out Frame less)) Walk(to, room, less, depth + 1);
             }
         }
-        static Cone Around(Vec3 center, Vec3 h, Vec3 eye)
+        /// <summary>What of the view is left behind an opening. The opening is a box, cut off where it reaches behind the eye.</summary>
+        bool Through(Vec3 d, Vec3 h, ref Frame view, out Frame less)
         {
-            Vec3 d = (center - eye).Normalized; float low = 1; for (int i = 0; i < 8; i++) { Vec3 q = (center + new Vec3((i & 1) == 0 ? -h.x : h.x, (i & 2) == 0 ? -h.y : h.y, (i & 4) == 0 ? -h.z : h.z) - eye).Normalized; low = Math.Min(low, Vec3.Dot(d, q)); } return new Cone { dir = d, half = (float)Math.Acos(Mathx.Clamp(low, -1, 1)) + 0.02f };
+            const float Near = 0.05f, Spare = 0.02f; less = view; float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue; Span<Vec3> c = stackalloc Vec3[8]; for (int i = 0; i < 8; i++) { Vec3 q = d + new Vec3((i & 1) == 0 ? -h.x : h.x, (i & 2) == 0 ? -h.y : h.y, (i & 4) == 0 ? -h.z : h.z); c[i] = new Vec3(Vec3.Dot(q, right), Vec3.Dot(q, up), Vec3.Dot(q, ahead)); }
+            void Take(Vec3 q) { float x = q.x / q.z, y = q.y / q.z; x0 = Math.Min(x0, x); x1 = Math.Max(x1, x); y0 = Math.Min(y0, y); y1 = Math.Max(y1, y); }
+            for (int i = 0; i < 8; i++) { if (c[i].z >= Near) Take(c[i]); for (int k = 1; k < 8; k <<= 1) { int j = i | k; if (j == i || c[i].z >= Near == c[j].z >= Near) continue; Take(Vec3.Lerp(c[i], c[j], (Near - c[i].z) / (c[j].z - c[i].z))); } }
+            less.x0 = Math.Max(view.x0, x0 - Spare); less.x1 = Math.Min(view.x1, x1 + Spare); less.y0 = Math.Max(view.y0, y0 - Spare); less.y1 = Math.Min(view.y1, y1 + Spare); return less.x0 < less.x1 && less.y0 < less.y1;
         }
     }
 }

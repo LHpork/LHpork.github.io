@@ -30,9 +30,14 @@ export class Desk {
     core.set(IN.deskKeys, k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown'), k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft'), this.x * .0022, this.y * .0022, k('Space'), k('KeyC'), k('KeyE'), b & 1, +!!(b & 2), k('KeyQ'), k('KeyR'), k('KeyF'), k('KeyG'), k('KeyX'), k('Tab'), k('Escape'), k('KeyV'), k('KeyH'), k('ShiftLeft', 'ShiftRight'));
     core.set(IN.deskMore, slot, +(!this.mine && !this.loose || free && !this.mine), this.px, this.py, c.clientWidth / Math.max(1, c.clientHeight)); this.x = this.y = 0; this.taps.clear(); this.clicks = 0;
   }
+  /** The mirror and the smear, as long as the card keeps up with them: two seconds of slow pictures end them. ?fine=1 and ?fine=0 decide it by hand. */
+  #fine(picture, cheap) {
+    const asked = this.asked ??= new URLSearchParams(location.search).get('fine') ?? '', t = performance.now(), dt = t - (this.drawn || t); this.drawn = t; if (asked === '0' || cheap || !picture.able || this.tired) return false; if (!picture.ready(false, false, true)) return false; if (asked === '1') return true;
+    this.slow = dt > 250 ? this.slow || 0 : Math.max(0, (this.slow || 0) + (dt > 24 ? dt : -dt)); if (this.slow > 2000) { this.tired = true; return false; } return true;
+  }
   draw(picture) {
     const gl = this.gl, c = gl.canvas, r = Math.min(devicePixelRatio || 1, 2), w = Math.round(c.clientWidth * r), h = Math.round(c.clientHeight * r); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } const { f, out: o } = this.core, a = o + 55, [x, y, z, qx, qy, qz, qw] = [f[a], f[a + 1], -f[a + 2], -f[a + 3], -f[a + 4], f[a + 5], f[a + 6]];
     const m = [1 - 2 * (qy * qy + qz * qz), 2 * (qx * qy + qz * qw), 2 * (qx * qz - qy * qw), 2 * (qx * qy - qz * qw), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qx * qw), 2 * (qx * qz + qy * qw), 2 * (qy * qz - qx * qw), 1 - 2 * (qx * qx + qy * qy)], t = (k) => -(m[k] * x + m[k + 1] * y + m[k + 2] * z), view = new Float32Array([m[0], m[3], m[6], 0, m[1], m[4], m[7], 0, m[2], m[5], m[8], 0, t(0), t(3), t(6), 1]);
-    const n = .03, far = 120, g = 1 / Math.tan((f[o + FIELD] || 74) / 2 * Math.PI / 180), project = new Float32Array([g * h / Math.max(w, 1), 0, 0, 0, 0, g, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0]); gl.bindFramebuffer(gl.FRAMEBUFFER, null); picture.draw([{ project, view, begin: () => gl.viewport(0, 0, w, h) }], false, f[o + 64] === 0);
+    const n = .03, far = 120, g = 1 / Math.tan((f[o + FIELD] || 74) / 2 * Math.PI / 180), project = new Float32Array([g * h / Math.max(w, 1), 0, 0, 0, 0, g, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0]); const cheap = f[o + 64] === 0, fine = this.#fine(picture, cheap); gl.bindFramebuffer(gl.FRAMEBUFFER, null); picture.draw([{ project, view, begin: () => gl.viewport(0, 0, w, h) }], false, cheap, fine);
   }
 }

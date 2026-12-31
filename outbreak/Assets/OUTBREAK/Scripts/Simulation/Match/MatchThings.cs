@@ -164,7 +164,7 @@ namespace Outbreak.Simulation
             foreach (Item it in state.items)
             {
                 if (it.where == ItemWhere.Gone || it.kind == ItemKind.None) continue;
-                if (it.where == ItemWhere.Held) { Actor a = state.actors[it.holder]; it.position = a.pose.Hand(it.hand); it.rotation = a.pose.HandRot(it.hand); if (!a.Up || a.Infected) Release(a, it.hand, Vec3.Zero, false); else if (it.kind == ItemKind.Baton) StepBaton(it, a, dt); }
+                if (it.where == ItemWhere.Held) { Actor a = state.actors[it.holder]; it.position = a.pose.Hand(it.hand); it.rotation = a.pose.HandRot(it.hand); if (!a.Up || a.Infected) Release(a, it.hand, Vec3.Zero, false); else if (it.kind == ItemKind.Staff) StepStaff(it, dt); else if (it.kind == ItemKind.Baton) StepBaton(it, a, dt); }
                 else if (it.where == ItemWhere.World) { if (Heft.Rolls(it.kind)) { StepCart(it, dt); continue; } if (it.asleep) Kicked(it); if (!it.asleep) Fly(it, dt); if (Precious(it.kind)) Mind(it, dt); }
                 if (it.active) Work(it, dt);
             }
@@ -236,7 +236,7 @@ namespace Outbreak.Simulation
             foreach (Hazard h in state.hazards)
             {
                 if (h.kind == HazardKind.None) continue; h.timer -= dt; h.beat -= dt; bool beat = h.beat <= 0;
-                if (h.timer <= 0) { if (h.kind == HazardKind.Gas) Say(EventKind.GasOver, -1, h.room, h.position); if (h.kind == HazardKind.Alarm) Say(EventKind.AlarmOver, -1, h.room, h.position); h.kind = HazardKind.None; continue; }
+                if (h.timer <= 0) { if (h.kind == HazardKind.Gas) Say(EventKind.GasOver, -1, h.room, h.position); if (h.kind == HazardKind.Alarm) Say(EventKind.AlarmOver, -1, h.room, h.position); if (h.kind >= HazardKind.Vortex) EndSpell(h); h.kind = HazardKind.None; continue; }
                 switch (h.kind)
                 {
                     case HazardKind.SporeCloud:
@@ -248,7 +248,7 @@ namespace Outbreak.Simulation
                     case HazardKind.Arc:      // it crackles for a second, then everything metal is live for an instant: be in the air
                         if (!beat) break; if (h.radius < 0.5f) { h.radius = 1; h.beat = 1.1f; break; } h.radius = 0.1f; h.beat = 3; Say(EventKind.ArcFired, -1, h.room, h.position); MakeNoise(h.position, 14, -1);
                         foreach (Actor v in state.actors) if (v.Up && level.rooms[h.room].Contains(v.pose.head) && (v.pose.flags & (4 | 8 | 16)) != 0) { if (v.Infected) { Wound(v, null, Harm.Shock, 26, 0, HitZone.Legs, v.pose.Chest, Vec3.Up); Stun(v, 1.1f); } else if (v.immune <= 0) { v.health = Math.Max(10, v.health - balance.arcDamage); v.immune = 1; Say(EventKind.Hurt, v.index, -1, v.pose.Chest, balance.arcDamage); DropAll(v); brains[v.index]?.Knocked(Vec3.Up); } } break;
-                    case HazardKind.Vapor: StepVapor(h, dt, beat); break;
+                    case HazardKind.Vapor: StepVapor(h, dt, beat); break; case HazardKind.Vortex: case HazardKind.Grasp: case HazardKind.Ward: StepSpell(h, dt, beat); break;
                     case HazardKind.Fire: foreach (Actor v in state.actors) if (v.Up && v.Infected && ToBody(h.position, v.pose) < h.radius) Ignite(v, null, 3); foreach (Actor v in state.actors) if (v.Up && v.Survivor && ToBody(h.position, v.pose) < h.radius) { Hurt(v, null, 14, Vec3.Up * 1.5f + (v.pose.head - h.position).Flat.Normalized * 2); v.immune = Math.Max(v.immune, 0.8f); } break;
                     case HazardKind.Alarm: if (beat) { h.beat = 1.1f; MakeNoise(h.position, 38, -1, true); } break;
                 }

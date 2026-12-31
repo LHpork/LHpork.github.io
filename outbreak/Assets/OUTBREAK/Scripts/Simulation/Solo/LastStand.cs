@@ -6,7 +6,7 @@ namespace Outbreak.Simulation
     /// <summary>A part of the site that somebody can try to hold.</summary>
     public sealed class Arena
     {
-        public string name, level, line, start; public string[] rooms; public bool water;
+        public string name, level, line, start; public string[] rooms; public bool water, wizard;
         public static readonly Arena[] All =
         {
             new Arena { name = "LABORATORY", level = "site09", start = "SPINE", line = "Five rooms, many doors, glass.", rooms = new[] { "SPINE", "LAB_A", "LAB_B", "LAB_C", "LAB_D", "WARD", "C_W", "NW1", "V2", "V3" } },
@@ -14,6 +14,7 @@ namespace Outbreak.Simulation
             new Arena { name = "CONTAINMENT CHAMBER", level = "site09", start = "CELLS", line = "One hall, two floors, six cells to hide in.", rooms = new[] { "CELLS", "CW1", "CE1", "CW2", "CE2", "CW3", "CE3", "OBS", "CTRL", "ST_NW", "ST_NE", "PRE", "NW1", "NE1", "ALPHA", "T_CELL" } },
             new Arena { name = "FLOODED REACTOR", level = "site09", start = "TURB", line = "The water comes up with every wave.", water = true, rooms = new[] { "REACTOR", "TURB", "SEC", "NE1", "SE1", "C_E", "SUMP", "T_SEN", "T_E" } },
             new Arena { name = "ABANDONED WARD", level = "ward", start = "WARD", line = "Curtains, a gallery, and a theatre at the end of it.", rooms = new[] { "CHAMBER", "ISO", "DUCT", "PROC", "WARD", "LINEN", "NURSE", "GALLERY", "THEATRE", "STAIRS", "CORR" } },
+            new Arena { name = "THE WIZARD'S TRIAL", level = "site09", start = "CELLS", line = "You hold a staff and five spells. More of them come.", wizard = true, rooms = new[] { "CELLS", "CW1", "CE1", "CW2", "CE2", "CW3", "CE3", "OBS", "CTRL", "ST_NW", "ST_NE", "PRE", "NW1", "NE1", "ALPHA", "T_CELL" } },
         };
     }
 
@@ -35,7 +36,7 @@ namespace Outbreak.Simulation
         {
             base.Begin(); foreach (string r in arena.rooms) rooms.Add(level.Find(r).id); foreach (DeviceDef d in level.devices) { DeviceNow n = S.devices[d.id]; bool a = rooms.Contains(d.room), b = d.room2 >= 0 && rooms.Contains(d.room2); if (d.kind == DeviceKind.Door) { n.value = a && b ? 1 : 0; n.Set(DeviceFlags.Locked, a != b); } else if (d.kind == DeviceKind.Shutter) { n.value = a && b ? 1 : 0; n.Set(DeviceFlags.Locked, !(a && b)); } else if (d.kind == DeviceKind.BlastDoor) n.Set(DeviceFlags.Locked, true); }
             m.place.Follow(S, true); int start = Middle(arena.start); var legs = new PathAgent { height = 0.7f, device = i => S.devices[i].Has(DeviceFlags.Locked) && S.devices[i].value < 0.6f || level.devices[i].kind == DeviceKind.Pane ? float.PositiveInfinity : 0 }; var paths = new PathFinder(Nav); paths.Flood(start, legs, 300); for (int i = 0; i < Nav.Count; i++) if (rooms.Contains(Nav.nodes[i].room) && Nav.nodes[i].headroom > 1.2f && !float.IsInfinity(paths.CostTo(i))) floor.Add(i);
-            m.Warp(me, Nav.nodes[start].position + Vec3.Up * 0.9f, 0); belt.Add((ItemKind.Flare, 1)); belt.Add((ItemKind.Decoy, 1)); if (Pockets > 3) belt.Add((ItemKind.Medkit, 2)); director.pressure = 0; director.relentless = true; Supply(10, r => rooms.Contains(r.id)); Rest(18);
+            m.Warp(me, Nav.nodes[start].position + Vec3.Up * 0.9f, 0); if (arena.wizard) me.hip[1] = (ItemKind.Staff, 100); belt.Add((ItemKind.Flare, 1)); belt.Add((ItemKind.Decoy, 1)); if (Pockets > 3) belt.Add((ItemKind.Medkit, 2)); director.pressure = 0; director.relentless = true; Supply(10, r => rooms.Contains(r.id)); Rest(18);
         }
         int Middle(string room) { Room r = level.Find(room); Vec3 c = r.box.Center.WithY(r.box.min.y); int best = 0; float d = 1e9f; for (int i = 0; i < Nav.Count; i++) if (Nav.nodes[i].room == r.id && Nav.nodes[i].headroom > 1) { float x = Vec3.SqrDistance(Nav.nodes[i].position, c); if (x < d) { d = x; best = i; } } return best; }
 
@@ -49,7 +50,7 @@ namespace Outbreak.Simulation
         public static string LineOf(Manner k) => k switch { Manner.Rush => "Do not stand still. Close doors behind you.", Manner.Ambush => "They wait above the ways. Look up.", Manner.Dark => "No mains. Use fire.", Manner.Garden => "The ways are closing. Burn them open.", Manner.Siege => "Doors do not hold it. Walls do. Let it run into one.", Manner.Pack => "What one of them sees, all of them know.", Manner.Warden => "It has to be driven off three times.", Manner.Prototype => "Use what is built into the walls. Current brings it down.", Manner.Abomination => "What hurts it is another thing every time.", _ => "Drive them off, or hold out." };
         List<Creature> Coming(int w)
         {
-            var l = new List<Creature>(); int n = Math.Min(5, 1 + (w + 1) / 3 + (w > 2 ? hard.hunters : 0)); switch (Kind(w))
+            var l = new List<Creature>(); int n = Math.Min(5, 1 + (w + 1) / 3 + (w > 2 ? hard.hunters : 0) + (arena.wizard ? 1 : 0)); switch (Kind(w))
             {
                 case Manner.Prototype: l.Add(Creature.Brute); break; case Manner.Abomination: l.Add(Creature.Warden); break;
                 case Manner.Warden: l.Add(Creature.Warden); for (int i = 2; i < n; i++) l.Add(Creature.Stalker); break; case Manner.Siege: l.Add(Creature.Brute); if (w > 10) l.Add(Creature.Brute); for (int i = 2; i < n; i++) l.Add(Creature.Howler); break;
@@ -81,8 +82,8 @@ namespace Outbreak.Simulation
         /// <summary>Something to fight with: another one every third time, and rounds every time.</summary>
         void Arms(Vec3 at)
         {
-            ItemKind[] order = { ItemKind.FlareGun, ItemKind.Baton, ItemKind.BoltGun, ItemKind.Axe, ItemKind.Disperser, ItemKind.Pulser, ItemKind.Pipe }; var give = new List<ItemKind>(); if (Wave % 2 == 0) give.Add(order[Wave / 2 % order.Length]); foreach (var h in me.hip) Rounds_(h.kind); for (int h = 0; h < 2; h++) if (me.Item(h) >= 0) Rounds_(S.items[me.Item(h)].kind); if (Wave % 2 == 0) Rounds_(give[0]);
-            void Rounds_(ItemKind k) { Weapon w = Weapon.Of(k); if (w == null || !w.Fires || give.Count > 4) return; give.Add(k == ItemKind.Disperser ? (ItemKind)((int)ItemKind.CartDaze + rng.Range(0, 4)) : Weapon.ItemOf((Ammo)w.ammo)); }
+            ItemKind[] order = { ItemKind.FlareGun, ItemKind.Baton, ItemKind.BoltGun, ItemKind.Axe, ItemKind.Disperser, ItemKind.Pulser, ItemKind.Pipe, ItemKind.Staff }; var give = new List<ItemKind>(); if (Wave % 2 == 0) give.Add(order[Wave / 2 % order.Length]); foreach (var h in me.hip) Rounds_(h.kind); for (int h = 0; h < 2; h++) if (me.Item(h) >= 0) Rounds_(S.items[me.Item(h)].kind); if (Wave % 2 == 0) Rounds_(give[0]);
+            void Rounds_(ItemKind k) { Weapon w = Weapon.Of(k); if (w == null || !w.Fires || w.ammo < 0 || give.Count > 4) return; give.Add(k == ItemKind.Disperser ? (ItemKind)((int)ItemKind.CartDaze + rng.Range(0, 4)) : Weapon.ItemOf((Ammo)w.ammo)); }
             for (int i = 0; i < give.Count; i++) { float a = i * 1.25f + 0.4f; m.Spawn(give[i], at + new Vec3((float)Math.Cos(a) * 0.8f, 0.35f, (float)Math.Sin(a) * 0.8f), a, Match.Charges(give[i])); }
         }
         /// <summary>With every wave something breaks for good.</summary>

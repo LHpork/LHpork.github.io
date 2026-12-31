@@ -54,7 +54,7 @@ namespace Outbreak.Simulation
             b.Room("TCW", "CROSSING WEST", T, RoomStyle.Tunnel, -22.6f, -9.4f, 18, 21, D0, D1, SurfaceType.WetConcrete, Concrete, 0.5f);
             b.Room("TCE", "CROSSING EAST", T, RoomStyle.Tunnel, 3.4f, 13.6f, 18, 21, D0, D1, SurfaceType.WetConcrete, Concrete, 0.5f);
 
-            Ways(b); Hold(b); Hall(b); Cafe(b); Kitchen(b); Rec(b); Green(b); Laundry(b); Medical(b); Archive(b); North(b); Dorms(b); Club(b); Ducts(b); Below(b);
+            Ways(b); Hold(b); Hall(b); Cafe(b); Kitchen(b); Rec(b); Green(b); Laundry(b); Medical(b); Archive(b); North(b); Dorms(b); Club(b); Ducts(b); Below(b); foreach (LightDef l in b.level.lights) if (l.circuit == Circuit.Mains || l.circuit == Circuit.Always) l.power *= 1.45f;      // one has to see where one could hide
             return b.Finish();
         }
 

@@ -38,7 +38,8 @@ namespace Outbreak.Simulation
         {
             if (!a.Survivor) return; Item it = Armed(a, hand, out Weapon w); if (w == null) return; Vec3 h = a.pose.Hand(hand); if (Vec3.Distance(from, h) > 0.9f) from = h; from = SafePlace(a.pose.head, SafePlace(a.pose.head, h) + (from - h)); dir = dir.SqrLength > 0.01f ? dir.Normalized : a.pose.HandRot(hand).Forward;
             if (it.kind == ItemKind.Baton) { bool on = (it.mode & ModeLive) == 0 && it.charge >= BatonCost; it.mode = (byte)(on ? it.mode | ModeLive : it.mode & ~ModeLive); it.beat = 1; Say(on ? EventKind.Zap : EventKind.Dry, a.index, -1, h, it.charge, (int)it.kind); MakeNoise(h, on ? 7 : 2, a.index); return; }
-            if (!w.Fires) return; if ((it.mode & ModeOpen) != 0 || Weapon.Left(it.kind, it.charge) == 0) { Say(EventKind.Dry, a.index, it.index, h, 0, (int)it.kind); if (Weapon.Left(it.kind, it.charge) == 0) Breech(a, hand, true); return; } if (time < it.beat) return; it.beat = time + w.every;
+            if (it.kind == ItemKind.Staff) { Cast(a, hand, it, from, dir); return; }
+            if (!w.Fires) return; if (it.Open || Weapon.Left(it.kind, it.charge) == 0) { Say(EventKind.Dry, a.index, it.index, h, 0, (int)it.kind); if (Weapon.Left(it.kind, it.charge) == 0) Breech(a, hand, true); return; } if (time < it.beat) return; it.beat = time + w.every;
             it.charge--; report.Use(w.name); float yaw = (float)Math.Atan2(dir.x, dir.z), pitch = (float)Math.Asin(Mathx.Clamp(dir.y, -1, 1)); Say(EventKind.Shot, a.index, it.index, from, yaw, (int)(pitch * 10000)); float lag = Mathx.Clamp(time - seen, 0, 0.3f);
             switch (it.kind)
             {
@@ -79,7 +80,7 @@ namespace Outbreak.Simulation
         // ---- loading, stowing
 
         /// <summary>Opens what has to be open to load it, or closes it again.</summary>
-        void Breech(Actor a, int hand, bool open) { Item it = Armed(a, hand, out Weapon w); if (w == null || !w.Fires || it.active || open == ((it.mode & ModeOpen) != 0)) return; it.mode = (byte)(open ? it.mode | ModeOpen : it.mode & ~ModeOpen); it.beat = time + 0.25f; Say(EventKind.Opened, a.index, it.index, a.pose.Hand(hand), open ? 1 : 0, (int)it.kind); MakeNoise(a.pose.Hand(hand), 4, a.index); }
+        void Breech(Actor a, int hand, bool open) { Item it = Armed(a, hand, out Weapon w); if (it != null && it.kind == ItemKind.Staff) { it.mode = (byte)((it.mode + 1) % SpellInfo.Count); Say(EventKind.SpellTurned, a.index, it.index, a.pose.Hand(hand), 0, it.mode); return; } if (w == null || !w.Fires || it.active || open == (it.Open)) return; it.mode = (byte)(open ? it.mode | ModeOpen : it.mode & ~ModeOpen); it.beat = time + 0.25f; Say(EventKind.Opened, a.index, it.index, a.pose.Hand(hand), open ? 1 : 0, (int)it.kind); MakeNoise(a.pose.Hand(hand), 4, a.index); }
 
         /// <summary>Takes one round, cartridge or cell out of the pouch.</summary>
         void TakeRound(Actor a, int hand, int which) { if (!a.Survivor || which < 0 || which >= a.ammo.Length || a.ammo[which] == 0 || a.Item(hand) >= 0) return; Item it = Spawn(Weapon.ItemOf((Ammo)which), a.pose.Hand(hand), 0, 1); if (it == null) return; a.ammo[which]--; Into(a, hand, it); it.mode = 1; Say(EventKind.Stowed, a.index, it.index, a.pose.Hand(hand), 0, (int)it.kind); }
@@ -93,7 +94,7 @@ namespace Outbreak.Simulation
             {
                 case ItemKind.Baton: if (gun.charge > 92) return; gun.charge = 100; break; case ItemKind.Pulser: if (left >= w.holds) return; gun.charge = (byte)w.holds; gun.active = false; gun.mode = 0; break;
                 case ItemKind.Disperser: if (left >= w.holds && Weapon.Loaded(gun.charge) == k) return; gun.charge = Weapon.Cartridge(k, w.holds); gun.mode = 0; break;
-                default: if (left >= w.holds || (gun.mode & ModeOpen) == 0) return; gun.charge++; break;
+                default: if (left >= w.holds || !gun.Open) return; gun.charge++; break;
             }
             Say(EventKind.Loaded, a.index, gun.index, a.pose.Hand(1 - hand), gun.charge, (int)gun.kind); MakeNoise(a.pose.Hand(hand), 5, a.index); Vanish(round);
         }

@@ -21,18 +21,19 @@ namespace Outbreak
         static readonly int Suit = Id("_Suit"), Trim = Id("_Trim"), Glow = Id("_Glow"), GloveL = Id("_GloveL"), GloveR = Id("_GloveR"), Face = Id("_Face"), Face2 = Id("_Face2"), Bone = Id("_Bone"), Pulse = Id("_Pulse"), Infected = Id("_Infected"), Pattern = Id("_Pattern"), Flash = Id("_Flash"), Solid = Id("_Solid"), BodyA = Id("_A"), BodyB = Id("_B"), Mask = Id("_Mask");
         static int Id(string s) => Shader.PropertyToID(s);
 
-        readonly Game game; readonly Stage stage; readonly Headset headset; RoomView[] rooms = Array.Empty<RoomView>(); LevelDef level; Texture2DArray light; Texture2D reflectMains, reflectEmergency; readonly Material facility, facilityMarks, thing, thingMarks, glass, puff, panel, panelOver; readonly Material[] solid = new Material[7], fading = new Material[7]; readonly Mesh pane;
+        readonly Game game; readonly Stage stage; readonly Headset headset; RoomView[] rooms = Array.Empty<RoomView>(); LevelDef level; Texture2DArray light; Texture2D reflectMains, reflectEmergency; readonly Material facility, facilityMarks, thing, thingMarks, glass, puff, magic, panel, panelOver; readonly Material[] solid = new Material[7], fading = new Material[7]; readonly Mesh pane;
         readonly Dictionary<string, (Mesh mesh, Mesh marks)> things = new Dictionary<string, (Mesh, Mesh)>(); readonly MaterialPropertyBlock block = new MaterialPropertyBlock(); readonly Vector4[] cube = new Vector4[6], lampAt = new Vector4[Stage.Lamps], lampColor = new Vector4[Stage.Lamps], bones = new Vector4[BodyShot.Most * 3];
-        readonly Mesh smoke; readonly Dictionary<Panel, Slab> slabs = new Dictionary<Panel, Slab>(); readonly Mesh beams; readonly UiPoint[] beam = new UiPoint[8]; static readonly VertexAttributeDescriptor[] puffLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 1) },
+        readonly Mesh smoke, spells; readonly Dictionary<Panel, Slab> slabs = new Dictionary<Panel, Slab>(); readonly Mesh beams; readonly UiPoint[] beam = new UiPoint[8]; static readonly VertexAttributeDescriptor[] puffLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.UNorm8, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.Float32, 1) },
             panelLayout = { new VertexAttributeDescriptor(VertexAttribute.Position, VertexAttributeFormat.Float32, 3), new VertexAttributeDescriptor(VertexAttribute.TexCoord0, VertexAttributeFormat.Float32, 2), new VertexAttributeDescriptor(VertexAttribute.TexCoord1, VertexAttributeFormat.Float32, 4), new VertexAttributeDescriptor(VertexAttribute.TexCoord2, VertexAttributeFormat.UNorm8, 4) };
         const MeshUpdateFlags Quiet = MeshUpdateFlags.DontRecalculateBounds | MeshUpdateFlags.DontValidateIndices | MeshUpdateFlags.DontNotifyMeshUsers | MeshUpdateFlags.DontResetBoneBounds; static readonly Bounds Everywhere = new Bounds(Vector3.zero, Vector3.one * 1000);
 
         public Picture(Game g, Stage s, Headset h)
         {
-            game = g; stage = s; headset = h; facility = Files.Material("Facility"); facilityMarks = Files.Material("FacilityDecal"); thing = Files.Material("Thing"); thingMarks = Files.Material("ThingDecal"); glass = Files.Material("Glass"); puff = Files.Material("Puff"); panel = Files.Material("Panel"); panelOver = new Material(panel) { renderQueue = (int)RenderQueue.Overlay + 100 }; panelOver.SetFloat("_Test", (float)CompareFunction.Always); pane = Shapes.Pane();
+            game = g; stage = s; headset = h; facility = Files.Material("Facility"); facilityMarks = Files.Material("FacilityDecal"); thing = Files.Material("Thing"); thingMarks = Files.Material("ThingDecal"); glass = Files.Material("Glass"); puff = Files.Material("Puff"); magic = Files.Material("Magic"); panel = Files.Material("Panel"); panelOver = new Material(panel) { renderQueue = (int)RenderQueue.Overlay + 100 }; panelOver.SetFloat("_Test", (float)CompareFunction.Always); pane = Shapes.Pane();
             for (int i = 0; i < solid.Length; i++) { Files.Body b = Files.Figure((Creature)i); solid[i] = Files.Material("Figure"); solid[i].SetTexture(BodyA, b.a); solid[i].SetTexture(BodyB, b.b); solid[i].SetFloat(Mask, i == 0 ? 1 : 0); fading[i] = new Material(solid[i]) { hideFlags = HideFlags.HideAndDontSave }; fading[i].EnableKeyword("OB_FADES"); }
             Shader.SetGlobalTexture(Albedo, Files.Picture<Texture2DArray>("Look/env_albedo")); Shader.SetGlobalTexture(Surface, Files.Picture<Texture2DArray>("Look/env_surface")); Shader.SetGlobalTexture(Decals, Files.Picture<Texture2D>("Look/decals")); Shader.SetGlobalTexture(Puffs, Files.Picture<Texture2D>("Look/puffs")); Shader.SetGlobalTexture(LettersAt, Files.Picture<Texture2D>("Look/letters"));
             smoke = Dynamic("smoke", stage.puffs.Length, puffLayout); smoke.SetIndexBufferParams(stage.puffs.Length / 4 * 6, IndexFormat.UInt16); smoke.SetIndexBufferData(Shapes.Quads(stage.puffs.Length / 4), 0, 0, stage.puffs.Length / 4 * 6, Quiet);
+            int most = game.magic.points.Length; spells = Dynamic("spells", most, panelLayout); spells.SetIndexBufferParams(most / 4 * 6, IndexFormat.UInt16); spells.SetIndexBufferData(Shapes.Quads(most / 4), 0, 0, most / 4 * 6, Quiet);
             beams = Dynamic("beams", 8, panelLayout); beams.SetIndexBufferParams(12, IndexFormat.UInt16); beams.SetIndexBufferData(Shapes.Quads(2), 0, 0, 12, Quiet); for (int i = 0; i < 8; i++) { int c = i & 3; beam[i] = new UiPoint { u = c == 1 || c == 2 ? 1 : -1, v = c >= 2 ? 100 : -100, sx = 1, sy = 100, mode = 1 }; }
         }
         static Mesh Dynamic(string name, int points, VertexAttributeDescriptor[] layout) { var m = new Mesh { name = name, hideFlags = HideFlags.HideAndDontSave, bounds = Everywhere }; m.MarkDynamic(); m.subMeshCount = 1; m.SetVertexBufferParams(points, layout); return m; }
@@ -56,7 +57,7 @@ namespace Outbreak
         static void Free(RoomView[] all) { foreach (RoomView v in all) v?.Free(); }
         static IEnumerable<string> ThingsOf(LevelDef l)
         {
-            foreach (DeviceDef d in l.devices) foreach (string k in d.kind switch { DeviceKind.Door => new[] { "door", "torn" }, DeviceKind.Shutter => new[] { "shutter", "torn" }, DeviceKind.BlastDoor => new[] { "blast" }, DeviceKind.Pane => new[] { "pane", "shards" }, DeviceKind.GrowthNode => new[] { "membrane" }, DeviceKind.Platform => new[] { "raft" }, _ => Array.Empty<string>() }) yield return ThingShow.Leaf(k, d.half);
+            foreach (DeviceDef d in l.devices) foreach (string k in ThingShow.Fronts(d)) yield return k;
             foreach (string s in new[] { "ventcover", "cabinet", "lever", "valve", "crank", "button", "holdpad", "reader", "socket" }) yield return s;
         }
 
@@ -118,6 +119,7 @@ namespace Outbreak
 
         void Smoke()
         {
+            int f = game.magic.count; if (f > 0) { spells.SetVertexBufferData(game.magic.points, 0, 0, f * 4, 0, Quiet); spells.SetSubMesh(0, new SubMeshDescriptor(0, f * 6) { bounds = Everywhere, vertexCount = f * 4 }, Quiet); Graphics.RenderMesh(With(magic, null, Everywhere), spells, 0, Matrix4x4.identity); }
             int n = stage.puffCount; if (n == 0) return; smoke.SetVertexBufferData(stage.puffs, 0, 0, n * 4, 0, Quiet); smoke.SetSubMesh(0, new SubMeshDescriptor(0, n * 6) { bounds = Everywhere, vertexCount = n * 4 }, Quiet); Graphics.RenderMesh(With(puff, null, Everywhere), smoke, 0, Matrix4x4.identity);
         }
 

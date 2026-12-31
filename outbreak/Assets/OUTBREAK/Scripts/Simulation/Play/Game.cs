@@ -21,7 +21,7 @@ namespace Outbreak.Simulation
     public sealed class Game : IDisposable
     {
         public readonly GameFiles files; public Settings settings; public Profile profile; /// <summary>What somebody has done alone. A file of its own, that never goes anywhere.</summary>
-        public readonly SoloSave alone; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Remains remains; public readonly Unrest unrest; public readonly Traces traces; public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
+        public readonly SoloSave alone; public readonly Balance balance; public readonly SoundDirector sound; public readonly Particles particles = new Particles(); public readonly Magic magic; public readonly Remains remains; public readonly Unrest unrest; public readonly Traces traces; public readonly Cast cast; public readonly PlayerBody body; public readonly Screens screens; /// <summary>What is to be drawn, if somebody draws.</summary>
         public Stage stage; /// <summary>Set as long as somebody plays with keys and a mouse; null with a headset.</summary>
         public DeskPlayer desk { get => sits; set { if (sits != null && value != sits) sits.Leave(); sits = value; } } DeskPlayer sits; public IOnline online = new NoOnline();
         public GameSession session { get; private set; } public ClientSession Client => session?.Client; public int Seat => Client?.Seat ?? -1; public LobbyState Lobby => Client?.Lobby;
@@ -37,7 +37,7 @@ namespace Outbreak.Simulation
         {
             this.files = files; this.balance = balance ?? new Balance(); if (online != null) this.online = online; settings = SaveFile.Read(PathOf("settings.sav"), () => new Settings(), x => x.Io); profile = SaveFile.Read(PathOf("profile.sav"), () => new Profile(), x => x.Io); alone = SaveFile.Read(PathOf(Descent), () => new SoloSave(), x => x.Io);
             if (profile.token == 0) { profile.token = Protocol.NewToken(); ushort number = (ushort)(new Rng((uint)profile.token).Next() % 1000); profile.name = "SUBJECT " + number.ToString("000"); profile.outfit.number = number; profile.outfit.suit = (byte)(number % 4); SaveSoon(0); }
-            sound = new SoundDirector(files.bank, settings, (uint)profile.token); remains = new Remains(particles); unrest = new Unrest(particles); traces = new Traces(particles, remains); cast = new Cast(files.bones); cast.fell = (at, c) => { particles.Fell(at, c); sound.Fell(at, c); }; remains.landed = (at, v, flesh) => sound.Splat(at, v); traces.heard = unrest.heard = (name, at, loud, far, pitch) => sound.Told(new Cue { sound = name, at = at, loud = loud, range = far, pitch = pitch }); body = new PlayerBody(settings, this.balance) { send = c => { if (live != null) Client.Send(c); }, moved = e => { sound.Moved(e); particles.Moved(e); traces.Moved(e); } }; body.Pressed += name => { if (name == "ready") ToggleReady(); };
+            sound = new SoundDirector(files.bank, settings, (uint)profile.token); remains = new Remains(particles); magic = new Magic(this); unrest = new Unrest(particles); traces = new Traces(particles, remains); cast = new Cast(files.bones); cast.fell = (at, c) => { particles.Fell(at, c); sound.Fell(at, c); }; remains.landed = (at, v, flesh) => sound.Splat(at, v); traces.heard = unrest.heard = (name, at, loud, far, pitch) => sound.Told(new Cue { sound = name, at = at, loud = loud, range = far, pitch = pitch }); body = new PlayerBody(settings, this.balance) { send = c => { if (live != null) Client.Send(c); }, moved = e => { sound.Moved(e); particles.Moved(e); traces.Moved(e); } }; body.Pressed += name => { if (name == "ready") ToggleReady(); };
             idle.Fit(Levels.Get("lobby").devices.Count); screens = new Screens(this); this.online.Invited += (who, code) => { if (settings.allowInvites && !InMatch) screens.Invite(who, code); }; OpenOwn(new MatchRules(), false); Go("lobby", idle);
         }
 
@@ -231,7 +231,7 @@ namespace Outbreak.Simulation
         public void Prepare(string level) => World(level);
         void Go(string level, MatchState s)
         {
-            bool far = place == null || place.level.id != level; place = World(level); State = s; place.Follow(s, true); sound.Enter(place); particles.Enter(place); remains.Enter(place); unrest.Enter(place); traces.Enter(place); if (Run != null) { remains.amount = settings.gore; remains.Old(Run.scars, Run.book.Now); } cast.Enter(place); if (far) { sight = new Sight(place.level, place.Shut); } int seat = Math.Max(0, Seat); var spots = place.level.Spots(SpotKind.Survivor); Spot at = spots[seat % spots.Count]; body.Enter(place, at.position, at.yaw); screens.Enter(); if (far) Moved?.Invoke(level);
+            bool far = place == null || place.level.id != level; place = World(level); State = s; place.Follow(s, true); sound.Enter(place); particles.Enter(place); magic.Enter(); remains.Enter(place); unrest.Enter(place); traces.Enter(place); if (Run != null) { remains.amount = settings.gore; remains.Old(Run.scars, Run.book.Now); } cast.Enter(place); if (far) { sight = new Sight(place.level, place.Shut); } int seat = Math.Max(0, Seat); var spots = place.level.Spots(SpotKind.Survivor); Spot at = spots[seat % spots.Count]; body.Enter(place, at.position, at.yaw); screens.Enter(); if (far) Moved?.Invoke(level);
         }
         public Tally tally { get; private set; } = new Tally(); public Profile.Gain gain { get; private set; } public List<(string medal, int actor)> medals { get; private set; } = new List<(string, int)>(); int finishedSeat;
         void Follow()
@@ -249,7 +249,7 @@ namespace Outbreak.Simulation
         readonly List<GameEvent> early = new List<GameEvent>();
         void Event(GameEvent e)
         {
-            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); remains.Event(e, live); unrest.Event(e, live); traces.Event(e, live); body.Event(e); cast.Event(e); stage?.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
+            if (Client?.State != live) { early.Add(e); return; } if (live == null) return; sound.Event(e); particles.Event(e, live); magic.Event(e, live); remains.Event(e, live); unrest.Event(e, live); traces.Event(e, live); body.Event(e); cast.Event(e); stage?.Event(e); tally.Event(e, Seat); screens.Event(e); if (live.mode == GameMode.Training && e.kind == EventKind.TaskOpened) sound.Lesson(e.extra, Match.Hint((Lesson)e.extra)); if (e.kind == EventKind.NoteFound && e.actor == Seat) SaveSoon(2);
         }
 
         // ---- one frame
@@ -268,9 +268,9 @@ namespace Outbreak.Simulation
         void Ache(float dt) { Actor a = Me; float h = a != null && a.InPlay && a.Survivor ? a.health : 100; if (settings.calm) { Pain = 0; healthWas = h; return; } float low = h < 35 ? (35 - h) / 35 * (0.24f + 0.08f * (float)Math.Sin(time * 4.2f)) : 0; Pain = Math.Max(low, Pain - dt * 0.8f); if (h < healthWas - 1) Pain = Math.Min(0.8f, Math.Max(Pain, 0.25f + (healthWas - h) / 45)); healthWas = h; }
         /// <summary>What a weapon is for is said once, when it is first held; and where a baton gets its current, when it runs low.</summary>
         readonly HashSet<ItemKind> taught = new HashSet<ItemKind>(); bool lowTold; float teachIn;
-        void Teach(float dt)
+        MatchState hung; void Teach(float dt)
         {
-            Actor a = Me; if (!InMatch || a == null || !a.Survivor || (teachIn -= dt) > 0) return; teachIn = 0.5f; for (int h = 0; h < 2; h++)
+            Actor a = Me; if (!InMatch || a == null || !a.Survivor || (teachIn -= dt) > 0) return; teachIn = 0.5f; if (desk == null && !taught.Contains(ItemKind.Staff) && hung != live && (a.hip[0].kind == ItemKind.Staff || a.hip[1].kind == ItemKind.Staff)) { hung = live; screens.Say("An arcane staff hangs at your hip. Reach down and grip it.", 7); teachIn = 4; return; } for (int h = 0; h < 2; h++)
             {
                 int i = a.Item(h); if (i < 0) continue; Item it = State.items[i]; if (!Weapon.Is(it.kind)) continue; if (taught.Add(it.kind)) { string t = WeaponLesson(it.kind, desk != null); if (t != "") { screens.Say(t, 7); teachIn = 7; return; } }
                 if (it.kind != ItemKind.Baton || it.charge > 30) { if (it.kind == ItemKind.Baton) lowTold = false; } else if (!lowTold) { lowTold = true; screens.Say("The baton is nearly empty. Hold it to a lit screen or breaker.", 6); teachIn = 6; return; }
@@ -285,7 +285,7 @@ namespace Outbreak.Simulation
             ItemKind.Disperser => keys ? "Disperser: hold to spray, R changes the cartridge." : "Disperser: hold the trigger. Cartridges are at your waist.",
             ItemKind.Pulser => "No label, no manual. Three charges. Try it when you are cornered.",
             ItemKind.Pipe => keys ? "A pipe: click to strike. It slows them, and it will break." : "A pipe: swing it with your arm. It slows them.",
-            ItemKind.Axe => keys ? "A fire axe: slow and heavy. Limbs come off." : "A fire axe: swing it wide. Limbs come off.", _ => ""
+            ItemKind.Axe => keys ? "A fire axe: slow and heavy. Limbs come off." : "A fire axe: swing it wide. Limbs come off.", ItemKind.Staff => keys ? "Arcane staff: click to cast, R for the next spell. Its power comes back by itself." : "Arcane staff: trigger to cast, second button for the next spell.", _ => ""
         };
         float tellIn; public bool Under(Vec3 p) { foreach (WaterVolume w in place.world.water) if (p.x > w.min.x && p.x < w.max.x && p.z > w.min.z && p.z < w.max.z && p.y < w.level && p.y > w.min.y - 0.5f) return true; return false; }
 

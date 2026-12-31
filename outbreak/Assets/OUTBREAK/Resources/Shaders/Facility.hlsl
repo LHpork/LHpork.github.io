@@ -37,10 +37,19 @@ half3 Baked(float2 uv, float page, half power)
 // Which circuit a lamp hangs on: 0 the game's own, 1 mains, 2 emergency, 3 always; times sixteen, plus how strongly it burns.
 half Glowing(float g, half power) { float k = floor(g / 16); return (g - k * 16) * (k < .5 ? 0 : k < 1.5 ? power : k < 2.5 ? 1 - power : 1); }
 
-half3 Film(float3 c) { c *= _ObExposure; float3 x = max(c - .002, 0); c = (x * (6.2 * x + .5)) / (x * (6.2 * x + 1.7) + .06); half l = Lum(c); return max(lerp(l.xxx, c, 1.02), 0); }
+half3 Film(float3 c) { float3 x = max(c * _ObExposure, 0); c = mul(float3x3(.59719, .35458, .04823, .07600, .90834, .01566, .02840, .13383, .83777), x) * 2; c = (c * (c + .0245786) - .000090537) / (c * (.983729 * c + .4329510) + .238081); c = saturate(mul(float3x3(1.60475, -.53108, -.07367, -.10208, 1.10813, -.00605, -.00327, -.07276, 1.07602), c)); return max(1.055 * pow(c, 1 / 2.4) - .055, 0); }      // ACES: the reference print (Hill's fit), as a screen shows it
 half3 Encoded(half3 c) { return c * (c * (c * .305306011 + .682171111) + .012522878); }      // display values to linear ones
 half Grain(float2 px) { return (frac(52.9829189 * frac(dot(px, float2(.06711056, .00583715)))) - .5) / 255; }
-half3 Air(half3 c, Place o, float3 pos) { float3 v = pos - GetCameraPositionWS(); float d = length(v); half3 air = Seen(v / max(d, 1e-4), 3, o.room, o.power > .5 ? 1 : 0) * .55 + _ObFogColor.rgb; return lerp(air, c, exp(-d * _ObFog)); }
+// Light that hangs in the air round the nearest lamp that moves: what the haze sends to the eye on the whole way to what lies behind.
+half3 Beams(float3 v, float d)
+{
+#if defined(OB_CHEAP)
+    return 0;
+#else
+    float3 c = 0; for (int i = 0; i < min(_ObLamps, 1); i++) { float3 q = _ObLampAt[i].xyz - GetCameraPositionWS(); float r = _ObLampAt[i].w, b = dot(q, v), h = max(dot(q, q) - b * b, 0); UNITY_BRANCH if (h < r * r && b > -r) { float s = rsqrt(h + .02), k = 1 - h / (r * r); c += _ObLampColor[i].rgb * (k * k * s * (atan((d - b) * s) + atan(b * s))); } } return c * _ObFog * .16;
+#endif
+}
+half3 Air(half3 c, Place o, float3 pos) { float3 v = pos - GetCameraPositionWS(); float d = length(v); v /= max(d, 1e-4); half3 air = Seen(v, 3, o.room, o.power > .5 ? 1 : 0) * .55 + _ObFogColor.rgb; return lerp(air, c, exp(-d * _ObFog)) + Beams(v, d); }
 half3 Shown(half3 c, Place o, float3 pos, float2 px) { return saturate(Film(Air(c, o, pos)) + Grain(px)); }
 half4 Finish(half3 c, Place o, float3 pos, float2 px) { return half4(Encoded(Shown(c, o, pos, px)), 1); }
 // Something half transparent, blended in linear light so that it looks as if it had been blended on the screen.

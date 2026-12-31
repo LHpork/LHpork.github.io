@@ -86,7 +86,7 @@ namespace Outbreak.Simulation
             time += dt; if (probes == null || level == null || g.place == null || g.place.level != level || g.State == null) { puffCount = 0; parts.Clear(); foreach (BodyShot b in bodies) b.shown = false; return; }
             MatchState s = g.State; Pose me = g.body.pose; Currents(s, dt); Haze(s, me, dt); Candles(s, me, dt); g.cast.Things(g.place, s, g.Seat, me, sees, parts, g.body); g.remains.Parts(sees, parts); g.unrest.Parts(sees, me.head, parts); People(me); g.traces.Update(s, me.head, sees, bodies, g.settings.quality == 0 ? 4 : Traces.Spots, dt); int n = parts.Count; if (partRoom.Length < n) { Array.Resize(ref partRoom, n * 2); Array.Resize(ref partLight, n * 36); }
             for (int i = 0; i < n; i++) partRoom[i] = Lit(parts[i].at, g.sight.Room, partLight, i * 18);
-            puffCount = g.remains.Draw(me.head, puffs, 0, Remains.Marks); puffCount += g.particles.Draw(me.head, me.headRot, puffs, puffCount);
+            g.magic.Build(g.State, me, dt); puffCount = g.remains.Draw(me.head, puffs, 0, Remains.Marks); puffCount += g.particles.Draw(me.head, me.headRot, puffs, puffCount);
         }
 
         readonly float[] hurt = new float[8]; /// <summary>A circuit that has been hurt goes on faltering for a while.</summary>
@@ -103,9 +103,11 @@ namespace Outbreak.Simulation
         }
         static float Dice(int a, int b) { uint h = (uint)(a * 73856093 ^ b * 19349663); h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15; return (h & 0xFFFF) / 65536f; }
 
+        /// <summary>Whether eyes should get used to the dark: who hides has to see where. Not in the round that is meant to be black.</summary>
+        static bool Peers(MatchState s) => s != null && s.mode == GameMode.HideSeek && s.power != 0;
         void Haze(MatchState s, in Pose me, float dt)
         {
-            Room r = level.RoomAt(me.head); float p = r != null ? power[r.id] : 1; Vec3 l = Around(me.head, r?.id ?? -1); float lum = l.x * 0.21f + l.y * 0.72f + l.z * 0.07f, want = Mathx.Lerp(1.6f, 1.0f, p) * Mathx.Clamp((float)Math.Pow(0.09f / (lum + 0.01f), 0.12f), 0.9f, 1.22f) * g.settings.brightness; exposure += (want - exposure) * Mathx.Clamp01(dt * (want > exposure ? 0.9f : 2.5f)); if (exposure <= 0 || g.Dark > 0.95f) exposure = want;
+            Room r = level.RoomAt(me.head); float p = r != null ? power[r.id] : 1; Vec3 l = Around(me.head, r?.id ?? -1); float lum = l.x * 0.21f + l.y * 0.72f + l.z * 0.07f, want = Mathx.Lerp(1.6f, 1.0f, p) * (Peers(s) ? 1.25f * Mathx.Clamp((float)Math.Pow(0.09f / (lum + 0.01f), 0.34f), 0.9f, 2.4f) : Mathx.Clamp((float)Math.Pow(0.09f / (lum + 0.01f), 0.12f), 0.9f, 1.22f)) * g.settings.brightness; exposure += (want - exposure) * Mathx.Clamp01(dt * (want > exposure ? 0.9f : 2.5f)); if (exposure <= 0 || g.Dark > 0.95f) exposure = want;
             float thick = r == null ? 0.016f : r.style switch { RoomStyle.Overgrown => 0.034f, RoomStyle.Tunnel => 0.030f, RoomStyle.Duct => 0.05f, RoomStyle.Reactor => 0.021f, RoomStyle.Cold => 0.030f, RoomStyle.Freight => 0.019f, RoomStyle.Garden => 0.030f, RoomStyle.Core => 0.020f, RoomStyle.Relay => 0.019f, RoomStyle.Quarters => 0.018f, _ => 0.016f }; if (s.flood > 0.05f) thick += 0.008f; Vec3 color = Clear;
             if (g.Under(me.head)) { thick = 0.42f; color = new Vec3(0.004f, 0.013f, 0.013f); fog = Math.Max(fog, 0.3f); } foreach (Hazard h in s.hazards) if ((h.kind == HazardKind.Gas || h.kind == HazardKind.SporeCloud) && Vec3.Distance(h.position, me.head) < h.radius) { thick = 0.32f; color = new Vec3(0.016f, 0.019f, 0.005f); }
             fog += (thick - fog) * Mathx.Clamp01(dt * 2.2f); fogColor = Vec3.Lerp(fogColor, color, Mathx.Clamp01(dt * 2.2f));
@@ -116,6 +118,7 @@ namespace Outbreak.Simulation
         {
             candleCount = 0; Vec3 eye = me.head; float quiver = g.settings.reducedFlashes ? 0.9f : 0.78f + 0.22f * Dice((int)(time * 22), 3);
             foreach (Item it in s.items) { if (!it.active || it.where == ItemWhere.Gone) continue; Vec3 at = it.position + it.rotation * new Vec3(0, 0.14f, 0); if (it.where == ItemWhere.Held && it.holder >= 0) { Pose h = it.holder == g.Seat ? me : s.actors[it.holder].pose; at = h.Hand(it.hand) + h.HandRot(it.hand) * new Vec3(0, 0.12f, 0.08f); } if (it.kind == ItemKind.Flare) Light(at + Vec3.Up * 0.12f, new Vec3(3.6f, 0.85f, 0.42f) * quiver, 9, eye); else if (it.kind == ItemKind.Decoy) Light(at, new Vec3(0.5f, 0.2f, 0.05f) * (0.4f + 0.6f * Mathx.Clamp01(Mathx.Sin(time * 9))), 2.5f, eye); }
+            foreach (var l in g.magic.lamps) Light(l.at, l.color, l.range, eye);
             foreach (Vec3 p in g.remains.Burning()) Light(p, new Vec3(5, 1.5f, 0.8f), 9, eye); foreach (Actor a in s.actors) if (a.InPlay && a.burn > 0) Light(a.pose.Chest, new Vec3(3.2f, 1.2f, 0.3f) * quiver, 6, eye);
             foreach (Hazard h in s.hazards) { if (h.kind == HazardKind.Arc && h.radius > 0.5f) Light(h.position, new Vec3(1.6f, 3.0f, 5.0f) * (g.settings.reducedFlashes ? 0.5f : Dice((int)(time * 26), h.index + 40)), 7, eye); else if (h.kind == HazardKind.Alarm) Light(h.position, new Vec3(2.2f, 0.18f, 0.1f) * (g.settings.reducedFlashes ? 0.5f : 0.5f + 0.5f * Mathx.Sin(time * 5)), 7, eye); else if (h.kind == HazardKind.Fire) Light(h.position + Vec3.Up * 0.6f, new Vec3(3.4f, 1.25f, 0.28f) * (g.settings.reducedFlashes ? 0.8f : 0.75f + 0.25f * Dice((int)(time * 11), h.index + 60)), 8, eye); else if (h.kind == HazardKind.SporeCloud) Light(h.position, new Vec3(0.10f, 0.17f, 0.03f), 4, eye); }
             for (int i = 0; i < bursts.Length; i++) { ref Burst b = ref bursts[i]; if (b.life <= 0) continue; b.age += dt; if (b.age >= b.life) { b.life = 0; continue; } float k = 1 - b.age / b.life; k *= k; if (b.shake) k *= 0.3f + 0.7f * Dice((int)(time * 30), i); Light(b.at, b.color * k, b.range, eye); }

@@ -35,7 +35,9 @@ namespace Outbreak.Simulation
         // to fight with, and what goes with it
         Baton, FlareGun, BoltGun, Disperser, Pulser, Pipe, Axe, Shells, Bolts, CartDaze, CartSlow, CartClean, CartBlind, Cell,
         // what stands about and is pushed, never picked up
-        Trolley, Crate, Basket, Partition
+        Trolley, Crate, Basket, Partition,
+        // what a wizard holds
+        Staff
     }
 
     [Serializable]

@@ -200,10 +200,10 @@ namespace Outbreak.Simulation
 
         // ---- what is in the hands
 
-        float swing; int swings; bool struck; float swingIn, knocked;
+        MatchState drew; float swing; int swings; bool struck; float swingIn, knocked;
         void Handle(Actor a, Solo run, bool fires, bool fire, ref bool main, ref bool other, float dt)
         {
-            int h = active, i = Holding(h); knocked -= dt; Reload(a, dt); if (loading >= 0) return; if (k.slot == HipKey && was.slot != HipKey) { Hips(a); return; } if (k.slot > 0 && k.slot < HipKey && was.slot != k.slot && run != null) FromBelt(run, k.slot - 1); if (k.stow && !was.stow && i >= 0 && Weapon.Is(g.State.items[i].kind)) { Hips(a); return; } if (k.stow && !was.stow && run != null) { if (i >= 0) { if (!B.Belt(h, -1)) g.screens.Say(run.belt.Count >= run.Pockets ? "The belt is full." : "That does not fit on the belt.", 2.5f); } else if (run.belt.Count > 0) FromBelt(run, run.belt.Count - 1); return; }
+            int h = active, i = Holding(h); knocked -= dt; if (drew != g.State) { drew = g.State; if (i < 0 && (a.hip[0].kind == ItemKind.Staff || a.hip[1].kind == ItemKind.Staff)) { Hips(a); return; } } Reload(a, dt); if (loading >= 0) return; if (k.slot == HipKey && was.slot != HipKey) { Hips(a); return; } if (k.slot > 0 && k.slot < HipKey && was.slot != k.slot && run != null) FromBelt(run, k.slot - 1); if (k.stow && !was.stow && i >= 0 && Weapon.Is(g.State.items[i].kind)) { Hips(a); return; } if (k.stow && !was.stow && run != null) { if (i >= 0) { if (!B.Belt(h, -1)) g.screens.Say(run.belt.Count >= run.Pockets ? "The belt is full." : "That does not fit on the belt.", 2.5f); } else if (run.belt.Count > 0) FromBelt(run, run.belt.Count - 1); return; }
             if (i >= 0 && act == DeskAct.None)
             {
                 Item it = g.State.items[i]; if (k.drop && !was.drop) { Send(CommandKind.Drop, h, -1); return; } bool thrown = k.hurl && !was.hurl || fires && Thrown(it); if (thrown) { Throw(h); return; }
@@ -229,7 +229,7 @@ namespace Outbreak.Simulation
         int loading = -1; float loadFor; int loadStep; bool reloads;
         void Reload(Actor a, float dt)
         {
-            reloads = false; int i = Holding(active); Item it = i >= 0 ? g.State.items[i] : null; Weapon w = it != null ? Weapon.Of(it.kind) : null; if (loading >= 0 && (i != loading || k.fire && !was.fire)) { Drop(a); return; } if (w == null || w.ammo < 0) return; int next = PlayerBody.Wants(a, it); bool open = (it.mode & Match.ModeOpen) != 0; reloads = next >= 0 || open; float left = Weapon.Left(it.kind, it.charge);
+            reloads = false; int i = Holding(active); Item it = i >= 0 ? g.State.items[i] : null; Weapon w = it != null ? Weapon.Of(it.kind) : null; if (loading >= 0 && (i != loading || k.fire && !was.fire)) { Drop(a); return; } if (it != null && it.kind == ItemKind.Staff) { reloads = true; if (k.power && !was.power) Send(CommandKind.Breech, active, -1, 1); return; } if (w == null || w.ammo < 0) return; int next = PlayerBody.Wants(a, it); bool open = it.Open; reloads = next >= 0 || open; float left = Weapon.Left(it.kind, it.charge);
             if (loading < 0) { if (it.kind == ItemKind.Disperser && left > 0 && k.power && !was.power) { for (int c = (int)Ammo.Daze; c <= (int)Ammo.Blind; c++) reloads |= a.ammo[c] > 0; if (reloads && !open) Send(CommandKind.Breech, active, -1, 1); } if (!k.power || was.power || !reloads) return; if (!Free(1 - active)) { g.screens.Say("The other hand has to be free to load it.", 2.5f); return; } loading = i; loadFor = 0; loadStep = 0; if (w.Fires && !open) Send(CommandKind.Breech, active, -1, 1); }
             loadFor += dt; int o = 1 - active; B.guided[o] = true; Vec3 gun = B.pose.Hand(active), hip = B.Hip(o) + Vec3.Up * 0.12f; bool has = Holding(o) >= 0; rig.quickly[o] = 16; rig.to[o] = Reach(loadStep == 1 ? gun + Vec3.Down * 0.04f : hip); rig.closed[o] = has || loadStep == 1;
             if (loadStep == 0 && loadFor > 0.32f) { if (next < 0) { if (open) Send(CommandKind.Breech, active, -1, 0); loading = -1; return; } Send(CommandKind.Round, o, next); loadStep = 1; loadFor = 0; }

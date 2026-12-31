@@ -29,7 +29,8 @@ from the root of the repository, then open <http://localhost:8000/outbreak/play/
 
 - **Movement** by hand contact: momentum, friction by surface, climbing, wall jumps, ledges, vaulting, ceilings, slides, swimming through flooded rooms, recovery when stuck.
 - **Single player**, behind its own machine in the lobby: a campaign of ten missions with three endings, CONTAINMENT EXPEDITIONS (drawn anew each time, go deeper or get out), LAST SURVIVOR (waves in five places), abilities, a growth tree, things to make, an archive to fill, four difficulties, New Game Plus. How it works: [docs/DESIGN.md](docs/DESIGN.md#alone).
-- **Three modes with others**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
+- **HIDE & SEEK**, on a map of its own, *Sector 12, the forgotten recreation wing*: one seeker, seven who hide, in cafeteria, dormitories, greenhouse, laundry, medical storage, archive, recreation hall and the tunnels and vents below. One climbs into wardrobes, ovens and laundry baskets, pulls curtains shut, crawls under beds and lies on top of shelves; every place has a way in, a way out and a way to be found. Five kinds of round, four abilities for each side, and the next round follows without a stop. How it works: [docs/DESIGN.md](docs/DESIGN.md#hide-and-seek).
+- **Three more modes with others**: OUTBREAK (one hunter, whoever is caught joins them), HUNT (two hunters from the start and nothing to repair: stay alive for six minutes), BLACKOUT (the lights are out until somebody gets them back, one area at a time). Plus a training course and private matches with your own rules.
 - **Four creatures**, each a different way of hunting, with upgrades that always cost something: Stalker (silent, climbs), Howler (hears everything), Brute (breaks doors), Spore (gas and growths).
 - **Fighting back**, with things that have weight: shock baton, flare pistol, bolt launcher, chemical disperser, pipe, fire axe, and one device nobody explains. Swung, fired and loaded by hand; little ammunition; nothing hits through a wall. A creature that is hurt staggers, breaks off, limps, loses a limb or gets furious. Each kind has a weakness of its own, and running or hiding stays as good an answer.
 - **More of them, alone**: Mimic, Lurker, Splitter and Crawling One in later missions, expeditions and arenas, and three large ones that change as they are fought.
@@ -68,6 +69,7 @@ At a desk you look at a thing and press one key, and the hands do what is needed
 | R; Z | load the weapon; take it from the hip or hang it there |
 | R; Tab; V | with no weapon to load: ability (alone); the band with orders and MAKE; push to talk |
 | Esc; H | pause and settings (speed of the mouse, field of view); all keys |
+| 1 to 4 | hide and seek: what your side can do |
 | As a creature | left button strikes; right button, Q and R: hold and let go for the powers |
 
 ## Where things are
