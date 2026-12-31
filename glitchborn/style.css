@@ -357,3 +357,56 @@ small {
     font-size: 9px;
   }
 }
+
+#hud {
+  font-size: clamp(11px, 1vw, 15px);
+  color: #ddd9cc;
+  line-height: 1.7;
+  padding-left: 14px;
+  border-left: 2px solid #be4730;
+  background: linear-gradient(90deg, #0b0a0977, transparent);
+}
+#hud::first-line {
+  color: #fff;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: bold;
+}
+#keyguide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(5px, 1.3vw, 24px);
+  font: clamp(10px, 0.93vw, 14px) Plex;
+  letter-spacing: 0.04em;
+  color: #d0c9be;
+}
+#keyguide span {
+  gap: 0.43em;
+}
+#keyguide b {
+  border: 1px solid #e5cca460;
+  background: #14110ecd;
+  line-height: 1.65;
+  width: 1.68em;
+  color: #f3d5a9;
+  border-radius: 3px;
+  font-weight: 400;
+}
+#prompt {
+  margin-bottom: 1em;
+}
+#bar {
+  bottom: 0;
+  padding: 5vh 2vw 3.5vh;
+  background: linear-gradient(transparent, #090605b0);
+}
+#dot {
+  width: 5px;
+  height: 5px;
+  padding: 0;
+  background: #f3ebdc;
+  border: 0;
+  box-shadow: 0 0 3px 1px #15120e;
+}
