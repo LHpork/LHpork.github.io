@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><link rel="icon" href="data:," /><title>GLITCHBORN</title
+  ><link rel="stylesheet" href="./style.css" />
+  <div id="hotel"></div>
+  <div id="ash"></div>
+  <header>
+    <svg
+      viewBox="0 0 50 56"
+      width="49"
+      fill="none"
+      stroke="#ff3437"
+      stroke-width="3"
+      aria-label="Glitchborn emblem"
+    >
+      <path
+        d="M23 3 3 25l17 20V24l-6 6m13 23 1-35 8 9-8 10m5 4 14-16L28 4v7M21 12l-9 11"
+      />
+    </svg>
+    <aside>
+      <span id="network"
+        ><i data-i="gamepad-2"></i><span id="status">SOLO</span></span
+      ><button id="sound" aria-label="Toggle audio">
+        <i data-i="volume-2"></i></button
+      ><button id="full" aria-label="Toggle fullscreen">
+        <i data-i="maximize"></i>
+      </button>
+    </aside>
+  </header>
+  <main id="menu">
+    <h1 aria-label="GLITCHBORN">
+      <canvas id="logo" width="2200" height="420"></canvas>
+    </h1>
+    <div class="tag">SUPERNATURAL EXTRACTION HORROR</div>
+    <nav>
+      <button class="primary" id="solo">
+        <i data-i="glasses"></i>Play in VR<i data-i="chevron-right"></i>
+      </button>
+      <button id="multi">
+        <i data-i="monitor"></i>Play on PC<i data-i="chevron-right"></i>
+      </button>
+      <button id="guide">
+        <i data-i="book-open"></i>Field Manual<i data-i="chevron-right"></i>
+      </button>
+      <button id="config">
+        <i data-i="settings"></i>Settings<i data-i="chevron-right"></i>
+      </button>
+    </nav>
+  </main>
+  <footer>
+    <span><i data-i="headphones"></i>Headphones recommended</span
+    ><span><b></b>Alpha &nbsp; v0.2.0</span>
+  </footer>
+  <section id="game" hidden>
+    <div id="hud"></div>
+    <button id="pause" aria-label="Expedition menu">
+      <i data-i="menu"></i>
+    </button>
+    <div id="dot"></div>
+    <div id="bar"></div>
+  </section>
+  <dialog id="panel"></dialog>
+  <script type="module" src="./game.js"></script>
+</html>
