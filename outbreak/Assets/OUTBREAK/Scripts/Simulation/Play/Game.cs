@@ -289,7 +289,7 @@ namespace Outbreak.Simulation
             ItemKind.Disperser => keys ? "Disperser: hold to spray, R changes the cartridge." : "Disperser: hold the trigger. Cartridges are at your waist.",
             ItemKind.Pulser => "No label, no manual. Three charges. Try it when you are cornered.",
             ItemKind.Pipe => keys ? "A pipe: click to strike. It slows them, and it will break." : "A pipe: swing it with your arm. It slows them.",
-            ItemKind.Axe => keys ? "A fire axe: slow and heavy. Limbs come off." : "A fire axe: swing it wide. Limbs come off.", ItemKind.Staff => keys ? "Arcane staff: click to cast, R for the next spell. Let go (X): back to the belt." : "Arcane staff: trigger casts, second button: next spell. Let go: back to the belt.", _ => ""
+            ItemKind.Axe => keys ? "A fire axe: slow and heavy. Limbs come off." : "A fire axe: swing it wide. Limbs come off.", ItemKind.Staff => keys ? "Arcane staff: click to cast, R for the next spell. Let go (X): to the belt." : "Arcane staff: trigger casts, second button: next spell. Let go: to the belt.", _ => ""
         };
         float tellIn; public bool Under(Vec3 p) { foreach (WaterVolume w in place.world.water) if (p.x > w.min.x && p.x < w.max.x && p.z > w.min.z && p.z < w.max.z && p.y < w.level && p.y > w.min.y - 0.5f) return true; return false; }
 
