@@ -1,7 +1,7 @@
 {
   "mainAssemblyName": "outbreak.dll",
   "resources": {
-    "hash": "sha256-FJsd6bPc7N7snaajq+sp78TU/8DTyWrhOl9Sybwgv0M=",
+    "hash": "sha256-HupGNfo2zBxDe6QvTxxvqgP6zElXMNhs79AKbEFqBX4=",
     "jsModuleNative": {
       "dotnet.native.js": "sha256-kFjjzUFF52Q5KQF2rkhsgw+Ot7R6+ZrTiQTui+12Aks="
     },
@@ -9,10 +9,10 @@
       "dotnet.runtime.js": "sha256-yfeZF+44sm5Vmntzx5cJUWTQnreqOew1wNJPII7IWP4="
     },
     "wasmNative": {
-      "dotnet.native.wasm": "sha256-bzfzy64G4c/UdVzieDc/BMkuN3N5VBlwC2HsihBijdQ="
+      "dotnet.native.wasm": "sha256-lX59VnpUi1ptqbvjxCXvx9K5MiM66VYm/6fQ0x90QL8="
     },
     "assembly": {
-      "outbreak.wasm": "sha256-ls5XRaObjTst0C0kBDwGFQfaI6iiXqjHsgRqiQmWmN8=",
+      "outbreak.wasm": "sha256-BmpZ0x8l0Dn6SH2faWeW2g0OW5Bz8XXDv/eG0izbGiA=",
       "System.Collections.wasm": "sha256-RUMOh9CxRvHzICS89cBrajTDo0YrjztoyyoeJCx2CfQ=",
       "System.Linq.wasm": "sha256-F1jSTSs9az2DwzOuQ7qIx0eTr7k0B0oJ6M+xYWvEJtY=",
       "System.Net.Primitives.wasm": "sha256-qQKHRDpomNsxe34d10/y4D33TTlpUKNAFeAdYjyCA60=",
