@@ -25,7 +25,7 @@ namespace Outbreak.Web
 
         [JSExport] internal static int Address(int which) => (int)(which == 0 ? o : which == 1 ? i : which == 2 ? (float*)mailIn : (float*)mailOut);
         [JSExport] internal static void Put(string name, byte[] data) { if (game != null && Array.IndexOf(bodies, name.Substring(name.IndexOf('/') + 1)) is int k && k >= 0) bones[(Creature)k] = FigureFile.Read(data).bones; else files[name] = data; }
-        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" }, careers = { "profile.sav", "settings.sav", "descent.sav" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
+        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" }, careers = { "profile.sav", "settings.sav", "descent.sav", "grimoire.sav", "grimoire.sav.old", "grimoire.sav.bad" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
         [JSExport] internal static void Nav(string id, byte[] data) { using (var m = new MemoryStream(data)) MatchWorld.Provide(id, NavGraph.Load(m)); }
         /// <summary>Works a place out before it is needed. It takes a moment.</summary>
         [JSExport] internal static void Prepare(string id) => game.Prepare(id);
@@ -104,6 +104,8 @@ namespace Outbreak.Web
 
         static long saved; static long Stamp() { long t = 0; foreach (string f in careers) { string p = Path.Combine(Folder, f); if (File.Exists(p)) t = t * 31 + File.GetLastWriteTimeUtc(p).Ticks; } return t; }
         [JSExport] internal static byte[] Saved(string name) { string p = Path.Combine(Folder, name); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
+        /// <summary>What another tab of the same player has written down. It is taken only if it holds more.</summary>
+        [JSExport] internal static void Offer(byte[] d) => game.shelf.Offer(d);
         [JSExport] internal static bool Changed(bool now) { if (now) game.Save(); long t = Stamp(); if (t == saved) return false; saved = t; return true; }
 
         // ---- online play: the page connects, the game decides
@@ -126,7 +128,7 @@ namespace Outbreak.Web
         static Vec3 V(int a) => new Vec3(i[a], i[a + 1], i[a + 2]); static Quat Q(int a) => new Quat(i[a], i[a + 1], i[a + 2], i[a + 3]).Safe(); static bool B(int a) => i[a] > 0.5f;
         static RigInput Rig(ref float dt)
         {
-            game.desk = B(DeskAt) ? desk ??= new DeskPlayer(game) : null; if (game.desk != null) { int k = DeskKeys; return desk.Slowly(new DeskKeys { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), use = B(k + 6), fire = B(k + 7), second = B(k + 8), swap = B(k + 9), power = B(k + 10), stow = B(k + 11), hurl = B(k + 12), drop = B(k + 13), band = B(k + 14), menu = B(k + 15), talk = B(k + 16), help = B(k + 17), run = B(k + 18), slot = (int)i[DeskMore], free = B(DeskMore + 1), x = i[DeskMore + 2], y = i[DeskMore + 3], aspect = i[DeskMore + 4] }, ref dt); }
+            game.desk = B(DeskAt) ? desk ??= new DeskPlayer(game) : null; if (game.desk != null) { int k = DeskKeys; return desk.Slowly(new DeskKeys { ahead = i[k], side = i[k + 1], lookX = i[k + 2], lookY = i[k + 3], jump = B(k + 4), duck = B(k + 5), use = B(k + 6), fire = B(k + 7), second = B(k + 8), swap = B(k + 9), power = B(k + 10), stow = B(k + 11), hurl = B(k + 12), drop = B(k + 13), band = B(k + 14), menu = B(k + 15), talk = B(k + 16), help = B(k + 17), run = B(k + 18), slot = (int)i[DeskMore], free = B(DeskMore + 1), x = i[DeskMore + 2], y = i[DeskMore + 3], aspect = i[DeskMore + 4], magic = MagicKeys.Of(game.settings.keys, (uint)i[DeskMore + 5] | (uint)i[DeskMore + 6] << 16) | (int)i[DeskMore + 7], scroll = (int)i[DeskMore + 8], pressed = (int)i[DeskMore + 9] }, ref dt); }
             var r = new RigInput(); r.body.head = V(HeadAt); r.body.headRot = Q(HeadAt + 3); int h = HandsAt, b = KeysAt; r.body.left = V(h); r.body.leftRot = RigInput.Around(Q(h + 3), 0); r.body.right = V(h + 7); r.body.rightRot = RigInput.Around(Q(h + 10), 1);
             r.body.leftGrip = B(b); r.leftTrigger = B(b + 1); r.leftLow = B(b + 2); r.leftHigh = B(b + 3); r.leftStick = B(b + 4); r.leftX = i[b + 5]; r.leftY = i[b + 6]; r.body.rightGrip = B(b + 7); r.rightTrigger = B(b + 8); r.rightLow = B(b + 9); r.rightHigh = B(b + 10); r.rightStick = B(b + 11); r.rightX = i[b + 12]; r.rightY = i[b + 13]; r.menu = B(b + 14); return r;
         }

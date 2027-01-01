@@ -91,5 +91,22 @@ namespace Outbreak.Simulation
         /// <summary>Let go at the hip, and slowly: it hangs there.</summary>
         bool Hangs(int h, Actor a, Item it) { Weapon w = Weapon.Of(it.kind); if (w == null || !w.hip || AtHip(h) < 0 || Swing(h).Length > 1.7f || a.hip[0].kind != ItemKind.None && a.hip[1].kind != ItemKind.None) return false; grasps[h].itemQuiet = 0.35f; send(new Command { kind = CommandKind.Stow, hand = h, target = -1 }); Shake(h, 0.6f, 0.06f); return true; }
         void ArmEvent(in GameEvent e) { int h = Me == null || e.target < 0 ? Main : Me.item0 == e.target ? 0 : 1; switch (e.kind) { case EventKind.Loaded: Shake(-1, 0.7f, 0.05f); break; case EventKind.Opened: Shake(h, 0.6f, 0.05f); break; case EventKind.Recharged: Shake(-1, 0.25f, 0.05f); break; case EventKind.Dry: Shake(h, 0.3f, 0.03f); break; } }
+
+        // ---- the wand
+
+        public Mage mage; /// <summary>How hard the wand has just been flung, for the hand that holds it.</summary>
+        public float flick; float highFor = -1, wandQuiet; Vec3 wheelAt;
+        /// <summary>Where the wand hangs: before the hip of the hand that does not aim, its handle up, so that the other hand finds it across the body.</summary>
+        public Vec3 Sheath => SheathOf(pose, Main); public static Vec3 SheathOf(in Pose p, int main) => p.head + Quat.FromYaw(p.headRot.Yaw) * new Vec3(main == 1 ? -0.13f : 0.13f, -0.44f, 0.10f);
+        bool ToWand(int h) { if (mage == null || !mage.Can || Me.wand > 0 || wandQuiet > 0 || Vec3.Distance(Real(h), Sheath) > 0.13f + settings.reach * 0.05f) return false; mage.Draw(h); wandQuiet = 0.3f; Shake(h, 0.7f, 0.06f); return true; }
+        /// <summary>The trigger casts where the wand points. The upper button of the hand that aims goes on to the next spell; kept down, it opens the wheel, and the hand points into it. Letting go puts the wand back.</summary>
+        void Wand(int h, in RigInput rig, bool released, bool grip, float dt)
+        {
+            wandQuiet = Math.Max(0, wandQuiet - dt); flick = Math.Max(0, flick - dt * 3); bool high = rig.High(Main); if (high && highFor < 0) { highFor = 0; wheelAt = Turned(h); } else if (high) { highFor += dt; if (highFor > 0.22f && !mage.wheel) { mage.Open(); wheelAt = Turned(h); } if (mage.wheel) { Vec3 d = Turned(h) - wheelAt; mage.Turn(d.x / 0.09f, d.y / 0.09f); } } else if (highFor >= 0) { if (mage.wheel) mage.Close(); else mage.Step(1); highFor = -1; }
+            if (rig.Trigger(h) && !atScreen[h] && !mage.wheel && mage.Cast(h)) Shake(h, 0.3f, 0.05f); Actor a = Me; if (a.weaving != 0) { float k = ArtInfo.Of(a.weaving - 1).level / 250f; Shake(h, 0.12f + 0.3f * k, 0.03f); }
+            if (guided[h]) return; if (settings.holdToGrip ? released : grip && !grasps[h].gripWas && Vec3.Distance(Real(h), Sheath) < 0.2f) { mage.Away(); wandQuiet = 0.3f; Shake(h, 0.4f, 0.04f); }
+        }
+        /// <summary>Where the hand is, seen from the head: to the right and up.</summary>
+        Vec3 Turned(int h) => Quat.FromYaw(-arms.headRotation.Yaw) * (HandAt(h) - arms.head);
     }
 }

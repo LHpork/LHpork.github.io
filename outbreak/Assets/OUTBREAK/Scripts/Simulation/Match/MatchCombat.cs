@@ -77,7 +77,7 @@ namespace Outbreak.Simulation
 
         public void Die(Actor v, Actor by, Harm harm)
         {
-            if (!v.Up || !v.Infected) return; v.health = 0; v.life = Life.Dying; v.timer = CorpseTime; v.act = Act.None; v.actTime = 0; v.hidden = 0; v.burn = Math.Min(v.burn, 3); v.fury = 0; if (by != null) by.kills++; report.kills++; Say(EventKind.Died, v.index, by?.index ?? -1, v.pose.head, 0, (int)harm); MakeNoise(v.pose.head, v.creature == Creature.Howler ? 40 : 24, -1); brains[v.index]?.Knocked(Vec3.Zero);
+            if (!v.Up || !v.Infected) return; v.health = 0; v.life = Life.Dying; Felled(v, by); v.timer = CorpseTime; v.act = Act.None; v.actTime = 0; v.hidden = 0; v.burn = Math.Min(v.burn, 3); v.fury = 0; if (by != null) by.kills++; report.kills++; Say(EventKind.Died, v.index, by?.index ?? -1, v.pose.head, 0, (int)harm); MakeNoise(v.pose.head, v.creature == Creature.Howler ? 40 : 24, -1); brains[v.index]?.Knocked(Vec3.Zero);
             if (v.creature == Creature.Spore) { AddHazard(HazardKind.SporeCloud, v.pose.head, balance.cloudRadius, balance.cloudTime * 0.7f, v.index); Say(EventKind.SporeBurst, v.index, -1, v.pose.head, balance.cloudRadius); for (int i = 0; i < level.devices.Count; i++) if (level.devices[i].kind == DeviceKind.GrowthNode && state.devices[i].item == v.index && state.devices[i].value > 0 && solo == null) state.devices[i].timer = Math.Min(state.devices[i].timer, 1); }
         }
 

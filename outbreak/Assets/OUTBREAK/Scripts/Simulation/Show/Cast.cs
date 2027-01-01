@@ -19,7 +19,7 @@ namespace Outbreak.Simulation
     }
 
     /// <summary>Everybody who can be seen, in the lobby and in a match, and the double that shows one's own suit in the issue room.</summary>
-    public sealed class Cast
+    public sealed partial class Cast
     {
         public const int Double = MatchState.Actors; public readonly Figure[] all = new Figure[MatchState.Actors + 1]; readonly Func<Creature, Bone[]> bones; MatchWorld place; float time; public readonly Gaze gaze = new Gaze();
         public Cast(Func<Creature, Bone[]> bones) { this.bones = bones; for (int i = 0; i < all.Length; i++) all[i] = new Figure { index = i }; }
@@ -113,6 +113,7 @@ namespace Outbreak.Simulation
                 if (!a.used || !a.InPlay || !a.Survivor || a.hip[0].kind == ItemKind.None && a.hip[1].kind == ItemKind.None) continue; Pose p = a.index == me ? mine : a.pose; Room r = w.level.RoomAt(p.head); if (r != null && !seen(r.id)) continue; Quat f = Quat.FromYaw(p.headRot.Yaw);
                 for (int i = 0; i < 2; i++) { ItemKind k = a.hip[i].kind; if (k == ItemKind.None) continue; Weapon g = Weapon.Of(k); into.Add(new Part(ThingMesh(k), p.head + f * new Vec3(i == 0 ? -0.24f : 0.24f, g.Fires ? -0.5f : -0.44f, -0.02f), f * Quat.AxisAngle(Vec3.Right, g.Fires ? 1.35f : 2.9f))); }
             }
+            Wands(w, s, me, mine, seen, into, body, dt);
         }
         static readonly string[] names = Enum.GetNames(typeof(ItemKind)); static readonly string[] opened = Array.ConvertAll(names, n => n + "Open"); static string ThingOpen(ItemKind k) => k == ItemKind.Pulser ? names[(int)k] : opened[(int)k]; static string ThingMesh(ItemKind k) => names[(int)k];
     }

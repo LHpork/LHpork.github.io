@@ -57,11 +57,11 @@ namespace Outbreak.Simulation
                 if (!a.used) continue; bool alpha = alphas.Contains(a.index), masked = alpha && rules.Seek && rules.seek == SeekKind.Secret; Spot spot = alpha && !masked && cell.Count > 0 ? cell[c++ % cell.Count] : wake[s++ % wake.Count];
                 a.team = alpha ? Team.Infected : Team.Survivor; a.alpha = alpha; a.life = Life.Active; a.health = balance.health; a.infection = 0; a.creature = Creature.None; a.chooses = alpha; a.downs = 0; a.timer = 0;
                 Warp(a, spot.position.WithY(level.rooms[spot.room].box.min.y + Math.Max(0.85f, spot.position.y - level.rooms[spot.room].box.min.y)), spot.yaw);
-                if (alpha && !masked) { a.creature = DefaultCreature(a); a.chooses = true; } if (masked) a.chooses = false; Fresh(a); if (rules.spells && a.Survivor) a.hip[1] = (ItemKind.Staff, 100);
+                if (alpha && !masked) { a.creature = DefaultCreature(a); a.chooses = true; } if (masked) a.chooses = false; Fresh(a); a.mana = ArtInfo.Mana(a.mage); if (rules.spells && a.Survivor) a.hip[1] = (ItemKind.Staff, 100);
                 if (solo == null) Say(EventKind.RoleReveal, a.index, -1, a.pose.head, alpha ? 1 : 0, 0, a.index);
                 if (a.bot) GiveBrain(a);
             }
-            solo?.Begin(); solo?.Return(); SetCarts(); report.survivors = state.Count(a => a.Survivor); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase);
+            if (Magic) TeachBots(); solo?.Begin(); solo?.Return(); SetCarts(); report.survivors = state.Count(a => a.Survivor); Say(EventKind.Phase, -1, -1, Vec3.Zero, (int)state.phase);
         }
 
         public void Warp(Actor a, Vec3 to, float yaw)
@@ -107,7 +107,7 @@ namespace Outbreak.Simulation
             time += dt; for (int i = noises.Count - 1; i >= 0; i--) if (time - noises[i].time > 0.5f) noises.RemoveAt(i);
             foreach (Actor a in state.actors) if (a.used && brains[a.index] != null && a.life != Life.Escaped && a.life != Life.Out && !Over) brains[a.index].Think(dt);
             foreach (Actor a in state.actors) if (a.used) { a.history.Add(time, a.pose); if (a.InPlay) Live(a, dt); }
-            StepDevices(dt); StepItems(dt); StepShots(dt); StepBolts(dt); StepHazards(dt);
+            StepDevices(dt); StepItems(dt); StepShots(dt); StepBolts(dt); StepArts(dt); StepHazards(dt);
             if (rules.Seek) StepSeek(dt); else if (state.phase == MatchPhase.Hunt || state.phase == MatchPhase.Extraction) { StepKnowledge(); StepTasks(dt); if (rules.events) StepDirector(dt); }
             StepPhase(dt); place.Follow(state);
         }
@@ -154,7 +154,7 @@ namespace Outbreak.Simulation
             a.noise = Mathx.MoveTowards(a.noise, Math.Min(1, Math.Max(loud, a.sinceNoise < 0.6f ? lastLoud[a.index] : 0)), dt * 3);
             if (loud > 0.08f && a.breath <= 0) { a.breath = 0.34f; MakeNoise(a.pose.head, loud * balance.noiseStep, a.index, false); }
             if (a.life == Life.Active && a.Survivor && a.health < 45 && (a.coughs -= dt) < 0) { a.coughs = rng.Range(2.4f, 4); MakeNoise(a.pose.head, balance.noiseWounded, a.index); Say(EventKind.Noise, a.index, -1, a.pose.head, 1); }
-            StepAct(a, dt);
+            StepMage(a, dt); StepAct(a, dt);
             if (a.life == Life.Dying) StepDying(a, dt); else if (a.life == Life.Downed) StepDowned(a, dt); else if (a.life == Life.Turning) StepTurning(a, dt); else if (a.Survivor) StepSurvivor(a, dt); else StepCreature(a, dt);
         }
         readonly float[] lastLoud = new float[MatchState.Actors];
@@ -175,7 +175,7 @@ namespace Outbreak.Simulation
             if (state.doorsOpen && state.extraction >= 0)
             {
                 Box b = level.extractions[state.extraction].inside; bool inside = b.Contains(a.pose.head, -0.05f); a.secured = inside ? a.secured + dt : 0;
-                if (a.secured >= balance.secureTime) { a.life = Life.Escaped; a.escapes++; DropAll(a); Say(EventKind.Escaped, a.index, -1, a.pose.head); }
+                if (a.secured >= balance.secureTime) { a.life = Life.Escaped; a.escapes++; Lore(a, 150); DropAll(a); Say(EventKind.Escaped, a.index, -1, a.pose.head); }
             }
         }
 
@@ -197,7 +197,7 @@ namespace Outbreak.Simulation
 
         void Rescue(Actor a, Actor by, float health)
         {
-            a.life = Life.Active; a.health = health; a.infection *= 0.4f; a.rescue = 0; a.rescuer = -1; a.timer = 0; a.immune = 2; if (by != null && by != a) { by.rescues++; int kit = Carries(by, ItemKind.Medkit); if (kit >= 0) Spend(state.items[kit]); }
+            a.life = Life.Active; a.health = health; a.infection *= 0.4f; a.rescue = 0; a.rescuer = -1; a.timer = 0; a.immune = 2; if (by != null && by != a) { by.rescues++; Lore(by, 40); int kit = Carries(by, ItemKind.Medkit); if (kit >= 0) Spend(state.items[kit]); }
             Say(EventKind.Rescued, a.index, by?.index ?? -1, a.pose.head);
         }
 
@@ -205,14 +205,14 @@ namespace Outbreak.Simulation
         public bool Hurt(Actor a, Actor by, float damage, Vec3 push, bool down = true)
         {
             if (!a.Up || !a.Survivor || a.immune > 0 || state.phase == MatchPhase.HeadStart || rules.Seek || Warded(a, by)) return false; if (solo != null) { if (a == solo.me) { if (solo.Shielded) return false; damage *= solo.Guard; } else if (!solo.Exposed(a)) return false; } if (by != null && by.slow > 0 && by.flashed > 0) damage *= 0.5f;
-            a.health -= damage; a.rested = 0; a.immune = balance.strikeImmunity; if (by != null) { by.hits++; Earn(by, balance.pointsHit); a.downedBy = by.index; }
+            damage = Shielded_(a, by, damage); if (damage <= 0) { a.immune = Math.Max(a.immune, 0.3f); return false; } a.health -= damage; a.rested = 0; a.immune = balance.strikeImmunity; if (by != null) { by.hits++; Earn(by, balance.pointsHit); a.downedBy = by.index; }
             Say(EventKind.Hurt, a.index, by?.index ?? -1, a.pose.Chest, damage); if (push.SqrLength > 0.1f) Say(EventKind.Knocked, a.index, by?.index ?? -1, push, damage, 0, a.index); brains[a.index]?.Knocked(push);
             MakeNoise(a.pose.head, balance.noiseVoice * 0.7f, a.index); if (a.health <= 0) { a.health = 0; Down(a, by?.index ?? -1); } return true;
         }
 
         void Down(Actor a, int by)
         {
-            if (!a.Up || !a.Survivor) return; if (by >= 0) { Actor b = state.actors[by]; b.downsMade++; Earn(b, balance.pointsDown); a.downedBy = by; } DropAll(a); a.downs++; report.downs++; a.act = Act.None; if (solo != null) { solo.Fell(a, by); return; }
+            if (!a.Up || !a.Survivor || Rises(a)) return; if (by >= 0) { Actor b = state.actors[by]; b.downsMade++; Earn(b, balance.pointsDown); a.downedBy = by; } DropAll(a); a.downs++; report.downs++; a.act = Act.None; if (solo != null) { solo.Fell(a, by); return; }
             if (!rules.rescues || a.downs > balance.maxDowns) { Say(EventKind.Downed, a.index, by, a.pose.head); Turn(a); return; }
             a.life = Life.Downed; a.timer = balance.bleed; a.rescue = 0; Say(EventKind.Downed, a.index, by, a.pose.head); MakeNoise(a.pose.head, balance.noiseVoice, a.index);
         }
@@ -221,7 +221,7 @@ namespace Outbreak.Simulation
         void Turn(Actor a)
         {
             if (a.downedBy >= 0 && state.actors[a.downedBy].Infected) { Actor b = state.actors[a.downedBy]; b.infections++; Earn(b, balance.pointsInfect); } if (report.firstInfection < 0) report.firstInfection = rules.length - state.clock;
-            DropAll(a); a.life = Life.Turning; a.team = Team.Infected; a.timer = balance.turning; a.infection = 1; Empty(a); a.creature = DefaultCreature(a); a.chooses = true; a.act = Act.None; a.rescue = 0; a.rescuer = -1; a.points = 0; a.upgrades = 0; a.picks = 0;
+            DropAll(a); a.life = Life.Turning; a.team = Team.Infected; a.wand = a.weaving = 0; a.guise = 0; a.shieldLeft = a.divineLeft = a.wingsLeft = a.godLeft = a.phoenixLeft = 0; a.timer = balance.turning; a.infection = 1; Empty(a); a.creature = DefaultCreature(a); a.chooses = true; a.act = Act.None; a.rescue = 0; a.rescuer = -1; a.points = 0; a.upgrades = 0; a.picks = 0;
             Say(EventKind.Infected, a.index, a.downedBy, a.pose.head); MakeNoise(a.pose.head, 26, -1);
         }
 
@@ -274,6 +274,7 @@ namespace Outbreak.Simulation
                 case CommandKind.Hit: HitDevice(a, c.hand, c.target, c.value, c.position); break;
                 case CommandKind.Swing: SwingAt(a, c.hand, c.target, c.position, c.direction, c.time * 0.001f); break; case CommandKind.Fire: FireAt(a, c.hand, c.position, c.direction, c.time * 0.001f); break; case CommandKind.Breech: Breech(a, c.hand, c.value > 0.5f); break;
                 case CommandKind.Round: TakeRound(a, c.hand, c.target); break; case CommandKind.Load: Load(a, c.hand); break; case CommandKind.Stow: Stow(a, c.hand); break; case CommandKind.Draw: Draw(a, c.hand, c.target); break;
+                case CommandKind.Wand: WandAt(a, c.hand, c.target); break; case CommandKind.Art: Weave_(a, c.hand, c.target, c.position, c.direction); break; case CommandKind.ArtAim: AimArt(a, c.position, c.direction); break;
                 case CommandKind.Strike: if (rules.Seek) TagAt(a, c.hand, c.target, c.time * 0.001f); else StrikeAt(a, c.hand, c.target, c.time * 0.001f); break;
                 case CommandKind.Charge: if (!rules.Seek) WindUp(a, c.target, c.value > 0.5f, c.direction); break;
                 case CommandKind.Ability: if (rules.Seek) UseKnack(a, c.target, c.direction); else Unleash(a, c.target, c.direction, c.position); break;

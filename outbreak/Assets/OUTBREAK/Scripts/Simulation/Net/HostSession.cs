@@ -49,7 +49,7 @@ namespace Outbreak.Simulation
         /// <summary>Everybody gets a body, bots fill up, and it begins.</summary>
         public void StartMatch(MatchRules again = null)
         {
-            forced = false; MatchRules rules = again ?? Chosen(); uint seed = rng.Next(); Match = new Match(rules, balance, seed); var ids = new List<string>(); foreach (Seat s in lobby.seats) { spectates[s.index] = false; if (s.taken && s.connected) { s.waiting = false; Match.Join(s.index, s.name, false, s.look, s.lookHead, s.lookBack); ids.Add(s.account); lobby.queue.Decline(s.account, s.declines); } }
+            forced = false; MatchRules rules = again ?? Chosen(); uint seed = rng.Next(); Match = new Match(rules, balance, seed); var ids = new List<string>(); foreach (Seat s in lobby.seats) { spectates[s.index] = false; if (s.taken && s.connected) { s.waiting = false; Match.Teach(Match.Join(s.index, s.name, false, s.look, s.lookHead, s.lookBack), s.arts, s.skill, s.wand); ids.Add(s.account); lobby.queue.Decline(s.account, s.declines); } }
             int bots = 0; if (rules.fillWithBots) for (int i = 0; i < MatchState.Players && ids.Count + bots < rules.fill; i++) if (!Match.Actors[i].used) { Match.Join(i, BotNames[(i + (int)(seed % 7)) % BotNames.Length], true, rng.Next()); bots++; }
             var alphas = new List<int>(); foreach (string id in lobby.queue.Pick(AlphaQueue.Line(ids, bots, rules.alphas), rules.alphas, seed)) if (id.StartsWith("bot ")) { int at = (int)(seed / 7 % MatchState.Players); for (int k = 0; k < MatchState.Players; k++) { int i = (at + k) % MatchState.Players; if (Match.Actors[i].used && Match.Actors[i].bot && !alphas.Contains(i)) { alphas.Add(i); break; } } } else foreach (Seat s in lobby.seats) if (s.taken && s.connected && s.account == id && Match.Actors[s.index].used && alphas.Count < rules.alphas) { alphas.Add(s.index); break; }
             for (int i = 0; i < MatchState.Players && alphas.Count < rules.alphas; i++) if (Match.Actors[i].used && !alphas.Contains(i)) alphas.Add(i); prepare?.Invoke(Match); Match.Begin(alphas); if (ids.Count == 0) { Match = null; return; } lobby.phase = LobbyPhase.Playing; lobby.matches++; foreach (Seat s in lobby.seats) { s.ready = false; s.vote = -1; s.waits = lobby.queue.Of(s.account).wait; } lobbyChanged = true; Fresh(); byte[] start = StartMessage(); foreach (Peer p in peers.Values) if (p.seat >= 0) { Forget(p); p.channel.Queue(start); }
@@ -156,7 +156,7 @@ namespace Outbreak.Simulation
                 case Msg.Command: int n = 0; w.Count(ref n); for (int i = 0; i < Math.Min(n, 32); i++) { var c = new Command(); c.Io(w); if (w.Bad) return; if (c.kind == CommandKind.Ping) s.ping = (ushort)Mathx.Clamp(p.channel.Rtt * 1000, 0, 999); if (Match != null && Match.Actors[p.seat].connected) Match.Apply(p.seat, c); } break;
                 case Msg.Ready: bool r = false; w.Bool(ref r); if (w.Bad) return; s.ready = r; lobbyChanged = true; break;
                 case Msg.Vote: int v = -1; w.Small(ref v); if (w.Bad || v >= LobbyState.Votable.Length) return; s.vote = v; lobbyChanged = true; break;
-                case Msg.Profile: var id = new Identity(); id.Io(w); if (w.Bad) return; Dress(s, id); lobbyChanged = true; break;
+                case Msg.Profile: var id = new Identity(); id.Io(w); if (w.Bad) return; Dress(s, id); if (Match != null && Match.Actors[s.index].used && !Match.Actors[s.index].bot) Match.Learn(Match.Actors[s.index], s.skill, s.wand); lobbyChanged = true; break;
                 case Msg.Rules: if (!s.host || lobby.phase != LobbyPhase.Gathering) return; var rules = new MatchRules(); rules.Io(w); if (w.Bad || !Known(rules.level)) return; lobby.rules = rules; lobbyChanged = true; break;
                 case Msg.StartNow: if (s.host && lobby.phase == LobbyPhase.Gathering) { forced = true; lobby.phase = LobbyPhase.Countdown; lobby.countdown = 3; lobbyChanged = true; } break;
                 case Msg.Kick: int who = -1; w.Small(ref who); if (s.host && who >= 0 && who < lobby.seats.Length && who != p.seat && lobby.seats[who].taken) Kick(who); break;
@@ -165,7 +165,7 @@ namespace Outbreak.Simulation
             }
         }
         static bool Known(string level) { foreach (string id in Levels.Ids) if (id == level) return true; return false; }
-        static void Dress(Seat s, Identity id) { s.name = Protocol.CleanName(id.name); s.look = id.look; s.lookHead = id.lookHead; s.lookBack = id.lookBack; s.level = id.level; s.declines = id.declines; s.voiceOff = id.voiceOff; }
+        static void Dress(Seat s, Identity id) { s.name = Protocol.CleanName(id.name); s.look = id.look; s.lookHead = id.lookHead; s.lookBack = id.lookBack; s.level = id.level; s.declines = id.declines; s.voiceOff = id.voiceOff; s.arts = id.arts; s.wand = id.wand; Array.Copy(id.skill, s.skill, s.skill.Length); ArtInfo.Clean(ArtInfo.LevelOf(s.arts).level, s.skill); }
 
         void Hello(Peer p, Wire w)
         {
@@ -174,7 +174,7 @@ namespace Outbreak.Simulation
             Seat seat = null; bool back = false; foreach (Seat s in lobby.seats) if (s.taken && s.proof != 0 && s.proof == proof) { seat = s; back = true; break; }
             if (seat == null) { bool host = transports[p.transport].AddressOf(p.id)?.StartsWith("mem:") == true; foreach (Seat s in lobby.seats) if (!s.taken && !(Match != null && Match.Actors[s.index].used && !Match.Actors[s.index].bot)) { seat = s; break; } if (seat == null) { No(Refusal.Full); return; } seat.taken = true; seat.proof = proof; seat.account = string.IsNullOrEmpty(id.account) ? "guest-" + proof.ToString("x") : id.account; seat.host = host && Host() == null; seat.waiting = Match != null; seat.waits = lobby.queue.Of(seat.account).wait; }
             foreach (Peer o in peers.Values) if (o != p && o.seat == seat.index) { o.seat = -1; o.channel.LastHeard = -99; }
-            p.seat = seat.index; seat.connected = true; seat.lostAt = -1; seat.address = transports[p.transport].AddressOf(p.id) ?? ""; Dress(seat, id); lobbyChanged = true; Welcome(p); if (Match != null) { if (records.Length > 0) Forget(p); if (back && Match.Actors[seat.index].used && !seat.waiting) Match.Return(seat.index); p.channel.Queue(StartMessage()); }
+            p.seat = seat.index; seat.connected = true; seat.lostAt = -1; seat.address = transports[p.transport].AddressOf(p.id) ?? ""; Dress(seat, id); lobbyChanged = true; Welcome(p); if (Match != null) { if (records.Length > 0) Forget(p); if (back && Match.Actors[seat.index].used && !seat.waiting) { Match.Return(seat.index); Match.Learn(Match.Actors[seat.index], seat.skill, seat.wand); } p.channel.Queue(StartMessage()); }
         }
         Seat Host() { foreach (Seat s in lobby.seats) if (s.taken && s.host) return s; return null; }
         void Welcome(Peer p) => p.channel.Queue(Protocol.Pack(Msg.Welcome, w => { int s = p.seat; w.Small(ref s); lobby.Io(w); }));
@@ -188,7 +188,7 @@ namespace Outbreak.Simulation
         public void Adopt(LobbyState l, MatchState state, MatchRules rules, float time, Pose[] poses, int mySeat, Balance b)
         {
             Wire w = Wire.Writer(); l.Io(w); lobby.Io(Wire.Reader(w.ToArray())); balance = b; foreach (Seat s in lobby.seats) { s.host = s.index == mySeat; if (s.taken) { s.connected = false; s.lostAt = 0; } }
-            if (state == null) { if (lobby.phase == LobbyPhase.Playing) lobby.phase = LobbyPhase.Gathering; return; } Match = new Match(rules, balance, state.seed); Match.Adopt(state, time, poses); lobby.phase = LobbyPhase.Playing; Fresh();
+            if (state == null) { if (lobby.phase == LobbyPhase.Playing) lobby.phase = LobbyPhase.Gathering; return; } Match = new Match(rules, balance, state.seed); Match.Adopt(state, time, poses); foreach (Seat s in lobby.seats) if (s.taken && Match.Actors[s.index].used) Match.Learn(Match.Actors[s.index], s.skill, s.wand); lobby.phase = LobbyPhase.Playing; Fresh();
         }
         /// <summary>After taking over: ask the old host whether it is really gone. If it answers, it was only this device that had lost the connection.</summary>
         public Action onWelcomeElsewhere;

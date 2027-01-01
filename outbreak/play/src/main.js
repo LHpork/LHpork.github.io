@@ -6,14 +6,16 @@ import { Sound } from './sound.js';
 import { Headset, diary } from './headset.js';
 import { Desk } from './desk.js';
 import { Net } from './net.js';
-const $ = (id) => document.getElementById(id), VERSION = 8, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
+const $ = (id) => document.getElementById(id), VERSION = 10, KEPT = 'outbreak9.', BODIES = ['subject', 'stalker', 'howler', 'brute', 'spore'], q = new URLSearchParams(location.search), page = { ready: false, playing: false };
 /** Two large bodies that only somebody alone meets; they come after everything else. */
-const RARE = ['warden', 'origin'], CAREER = ['profile.sav', 'settings.sav', 'descent.sav'];
+const RARE = ['warden', 'origin'], CAREER = ['profile.sav', 'settings.sav', 'descent.sav', 'grimoire.sav', 'grimoire.sav.old', 'grimoire.sav.bad'];
 /** These stay on the graphics card once they are there. The others make room for each other. */
 const STAYS = new Set(['lobby', 'site09']);
 
-const kept = (name) => { try { const t = localStorage.getItem(KEPT + name); return t && Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); } catch { return null; } };
-const keep = (name, b) => { if (!b) return; let s = ''; for (let k = 0; k < b.length; k += 4096) s += String.fromCharCode(...b.subarray(k, k + 4096)); try { localStorage.setItem(KEPT + name, btoa(s)); } catch (e) { console.warn('The career could not be saved: ' + e.message); } };
+/** What could not be read is never written over. What is there but makes no sense is handed on as it is, so that the game sets it aside instead of taking it for a new player. */
+const shut = new Set(), written = new Map(), GRIMOIRE = 'grimoire.sav';
+const kept = (name) => { let t; try { t = localStorage.getItem(KEPT + name); } catch { shut.add(name); return null; } written.set(name, t); if (!t) return null; try { return Uint8Array.from(atob(t), (c) => c.charCodeAt(0)); } catch { return name.startsWith(GRIMOIRE) ? new TextEncoder().encode(t) : null; } };
+const keep = (name, b) => { if (!b || shut.has(name)) return; let s = ''; for (let k = 0; k < b.length; k += 4096) s += String.fromCharCode(...b.subarray(k, k + 4096)); try { const t = btoa(s); localStorage.setItem(KEPT + name, t); written.set(name, t); } catch (e) { console.warn('The career could not be saved: ' + e.message); } };
 const say = (t, k) => { $('say').textContent = t; if (k !== undefined) $('bar').style.setProperty('--k', k); }, trouble = (t) => { $('wrong').textContent = t; $('wrong').hidden = false; };
 
 class Outbreak {
@@ -64,7 +66,9 @@ class Outbreak {
   async #listen(on) { if (on && this.headset.session) { if (this.asked) return; this.asked = true; const may = await navigator.permissions?.query({ name: 'microphone' }).catch(() => null); if (may && may.state !== 'granted') { console.info('Voice chat is off: the microphone was not allowed on the start page.'); return; } this.asked = false; } this.sound.microphone(on); }
   /** Opened with ?inspect, the flat page shows what the nearest creatures and people know, remember, feel and want, and why. Only for somebody who plays alone. */
   #inspect() { if (!this.heads) { const p = this.heads = document.createElement('pre'); p.id = 'heads'; p.style.cssText = 'position:fixed;left:8px;top:56px;max-width:46vw;max-height:70vh;overflow:hidden;margin:0;padding:8px 10px;background:#000a;color:#cfe8dc;font:11px/1.35 monospace;white-space:pre-wrap;pointer-events:none;z-index:5'; document.body.append(p); } this.heads.textContent = this.game.Inspect(); this.heads.hidden = !this.heads.textContent; }
-  save(now) { if (this.game.Changed(now)) for (const n of CAREER) keep(n, this.game.Saved(n)); }
+  /** The same player in a second tab: whoever has learned more there is not overwritten. */
+  #elsewhere() { let t = null; try { t = localStorage.getItem(KEPT + GRIMOIRE); } catch { return; } if (!t || t === written.get(GRIMOIRE)) return; written.set(GRIMOIRE, t); try { this.game.Offer(Uint8Array.from(atob(t), (c) => c.charCodeAt(0))); } catch { /* what it holds makes no sense */ } }
+  save(now) { this.#elsewhere(); if (this.game.Changed(now)) for (const n of CAREER) keep(n, this.game.Saved(n)); }
 
   async begin() {
     const net = this.net; if (this.begun) { this.sound.pause(false); return; } this.begun = true; await this.sound.start(); this.sound.stock(this.bank); this.net.start(); this.last = this.stepped = performance.now(); addEventListener('pagehide', (e) => { this.save(true); if (diary.now) { diary.now.ended = true; diary.keep(); } if (e.persisted) return; const n = this.game.Goodbye(); this.core.last(n, (l, p, b) => net.carry(l, p, b)); }); document.addEventListener('visibilitychange', () => { if (document.hidden) this.save(true); this.#rest(); });
@@ -101,7 +105,7 @@ class Store {
 
 const game = globalThis.outbreak = new Outbreak(); game.page = page;
 (async () => {
-  const vr = game.vr = await Headset.there(), d = diary.last; if (vr && d && !d.ended && !(Date.now() - d.at > 6e5)) { trouble('The last time, VR stopped suddenly. If it happens again, please send this line to whoever looks after the game: ' + diary.tell(d)); } $('wear').hidden = !vr; $('novr').hidden = vr; if (!vr && matchMedia('(hover: none) and (pointer: coarse)').matches) $('novr').textContent = 'This is a game for a VR headset, or for a computer with mouse and keyboard. Open this page there.'; $('flat').classList.toggle('first', !vr); try { await game.load(); } catch (e) { console.error(e); trouble(e.message || String(e)); say('The game could not be loaded.'); return; } page.ready = true; game.store = new Store(game); game.store.start().catch((e) => console.warn(e.message)); document.body.classList.add('ready'); for (const b of [$('wear'), $('flat')]) b.disabled = false;
+  const vr = game.vr = await Headset.there(), d = diary.last; if (vr && d && !d.ended && !(Date.now() - d.at > 6e5)) { trouble('The last time, VR stopped suddenly. If it happens again, please send this line to whoever looks after the game: ' + diary.tell(d)); } $('wear').hidden = !vr; $('novr').hidden = vr; if (!vr && matchMedia('(hover: none) and (pointer: coarse)').matches) $('novr').textContent = 'This is a game for a VR headset. It can also be played on this screen: the left half walks, the right half looks around.'; $('flat').classList.toggle('first', !vr); try { await game.load(); } catch (e) { console.error(e); trouble(e.message || String(e)); say('The game could not be loaded.'); return; } page.ready = true; game.store = new Store(game); game.store.start().catch((e) => console.warn(e.message)); document.body.classList.add('ready'); for (const b of [$('wear'), $('flat')]) b.disabled = false;
   const start = async (how) => { $('wrong').hidden = true; try { if (how === 'flat') await game.begin(); await game[how](); } catch (e) { console.error(e); document.body.classList.remove('playing'); trouble(how === 'wear' ? 'The headset did not start: ' + e.message : e.message); } }; $('wear').onclick = () => start('wear'); $('flat').onclick = () => start('flat'); if (q.has('flat')) $('flat').focus(); else if (vr) $('wear').focus();
   const mic = $('mic'), told = () => { mic.textContent = mic.dataset.ok ? 'Microphone allowed' : 'Allow the microphone'; }; if ((await navigator.permissions?.query({ name: 'microphone' }).catch(() => null))?.state === 'granted') mic.dataset.ok = '1'; told(); mic.onclick = async () => { try { (await navigator.mediaDevices.getUserMedia({ audio: true })).getTracks().forEach((t) => t.stop()); mic.dataset.ok = '1'; } catch { mic.dataset.ok = ''; trouble('The microphone was not allowed. Everything else works without it.'); } told(); };
   $('leave').onclick = () => { game.desk.stop(); $('leave').hidden = $('back').hidden = true; document.body.classList.remove('playing'); game.save(true); };

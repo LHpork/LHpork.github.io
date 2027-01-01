@@ -180,7 +180,7 @@ void main() { result = vec4(film(magic(vUV, vHow, vTint, uTime) / max(uExposure,
   // Screens and glass: letters from their distance field, boxes, outlines and rings from arithmetic.
   panel: [`layout(location = 0) in vec3 position; layout(location = 1) in vec2 uv; layout(location = 2) in vec4 shape; layout(location = 3) in vec4 tint; uniform mat4 uModel;\n` + corner + `out vec2 vUV; flat out vec4 vShape; out vec4 vTint; void main() { gl_Position = place((uModel * vec4(position, 1.)).xyz); vUV = uv; vShape = shape; vTint = tint.bgra; }`,
     `uniform sampler2D uLetters; uniform float uBright; in vec2 vUV; flat in vec4 vShape; in vec4 vTint; out vec4 result; void main() { float mode = vShape.w, r = vShape.z, k; vec2 s = vShape.xy, w = fwidth(vUV); float field = texture(uLetters, vec2(vUV.x, 1. - vUV.y)).r, d = length(vUV), px = max(fwidth(d), 1e-4);
-      if (mode < .5) { vec2 size = w * 1024.; k = clamp((field - .5) * 12. / max(max(size.x, size.y), 1e-4) + .5, 0., 1.); }
+      if (mode < .5) { vec2 size = w * vec2(1024., 2048.); k = clamp((field - .5) * 12. / max(max(size.x, size.y), 1e-4) + .5, 0., 1.); }
       else if (mode < 3.5) { vec2 q = abs(vUV) - s + r; float e = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; if (mode >= 2.) { float h = (mode - 2.) * 50.; e = abs(e + h) - h; } k = clamp(.5 - e / max(w.x + w.y, 1e-4) * 1.4, 0., 1.); }
       else { k = clamp(.5 + (s.x - d) / px, 0., 1.); if (s.y > 0.) k *= clamp(.5 + (d - s.y) / px, 0., 1.); float turn = atan(vUV.x, -vUV.y) / 6.2831853; turn = turn < 0. ? turn + 1. : turn; if (r < .999 && turn > r) k = 0.; }
       result = vec4(vTint.rgb, vTint.a * k * uBright); }`],

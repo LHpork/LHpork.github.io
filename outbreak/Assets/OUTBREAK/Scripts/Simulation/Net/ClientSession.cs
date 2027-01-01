@@ -64,7 +64,8 @@ namespace Outbreak.Simulation
         readonly Wire speech = Wire.Writer(256); /// <summary>Somebody's speech has arrived: whose, and the packet (data, from, length).</summary>
         public event Action<int, byte[], int, int> Spoke;
         public void Kick(int seat) => channel.Queue(Protocol.Pack(Msg.Kick, w => w.Small(ref seat)));
-        public void ProfileChanged() { if (Link == LinkState.Connected) channel.Queue(Protocol.Pack(Msg.Profile, me.Io)); }
+        /// <summary>Who one is has changed. While there is no line it is told as soon as there is one.</summary>
+        public void ProfileChanged() { if (Link == LinkState.Connected) channel.Queue(Protocol.Pack(Msg.Profile, me.Io)); else untold = true; } bool untold;
         /// <summary>Says goodbye, so that nobody waits for this player to come back.</summary>
         public void Leave() { if (Link == LinkState.Connected || Link == LinkState.Reconnecting) { channel.Queue(Protocol.Pack(Msg.Bye)); for (int i = 0; i < 3; i++) channel.Flush(now + i * 2); } Link = LinkState.Lost; }
         public void Dispose() { if (owns) transport?.Dispose(); }
@@ -77,7 +78,7 @@ namespace Outbreak.Simulation
         {
             Wire w = Wire.Reader(data); byte k = 0; w.Byte(ref k); switch ((Msg)k)
             {
-                case Msg.Welcome: int s = -1; w.Small(ref s); var l = new LobbyState(); l.Io(w); if (w.Bad || s < 0 || s >= l.seats.Length) return; Seat = s; Lobby = l; Code = l.code != "" ? l.code : Code; silentSince = now; if (l.phase != LobbyPhase.Playing && State != null) { State = null; Restart(0); MatchEnded?.Invoke(); } Become(LinkState.Connected); lobbyFresh = true; break;
+                case Msg.Welcome: int s = -1; w.Small(ref s); var l = new LobbyState(); l.Io(w); if (w.Bad || s < 0 || s >= l.seats.Length) return; Seat = s; Lobby = l; Code = l.code != "" ? l.code : Code; silentSince = now; if (l.phase != LobbyPhase.Playing && State != null) { State = null; Restart(0); MatchEnded?.Invoke(); } Become(LinkState.Connected); if (untold) { untold = false; ProfileChanged(); } lobbyFresh = true; break;
                 case Msg.Refused: byte b = 0; w.Byte(ref b); Reason = (Refusal)b; if (Reason == Refusal.Closing) closing = true; Become(LinkState.Refused); break;
                 case Msg.Lobby: var next = new LobbyState(); next.Io(w); if (w.Bad) return; Lobby = next; lobbyFresh = true; break;
                 case Msg.Start: var rules = new MatchRules(); rules.Io(w); uint seed = 0; w.UInt(ref seed); float t = 0; w.Float(ref t); if (w.Bad) return; if (State != null && State.seed == seed && State.level == rules.level) { Restart(t); Here(seed); break; } Begin(rules, seed, t); Here(seed); MatchStarted?.Invoke(); break;

@@ -88,7 +88,8 @@ namespace Outbreak.Simulation
         /// <summary>Multiplies how quickly infection takes hold.</summary>
         public float infectionSpeed = 1;
         public bool abilities = true, events = true, rescues = true, voiceNoise = false; /// <summary>Everybody who has to get out has a staff at the hip.</summary>
-        public bool spells; public bool fillWithBots = true; public int botSkill = 1;
+        public bool spells; /// <summary>The wands work. In hide and seek they never do.</summary>
+        public bool magic = true; public bool fillWithBots = true; public int botSkill = 1;
         /// <summary>1 bit per creature: which may be chosen.</summary>
         public byte creatures = 0b11110;
         public int fill = MatchState.Players;
@@ -116,7 +117,7 @@ namespace Outbreak.Simulation
         public void Io(Wire w)
         {
             byte m = (byte)mode; w.Byte(ref m); mode = (GameMode)m; w.Text(ref level, 24); w.Time(ref length); w.Small(ref tasks); w.Small(ref alphas); w.Small(ref rounds); w.Fine(ref infectionSpeed, 0, 4);
-            byte f = (byte)((abilities ? 1 : 0) | (events ? 2 : 0) | (rescues ? 4 : 0) | (voiceNoise ? 8 : 0) | (fillWithBots ? 16 : 0) | (spells ? 32 : 0)); w.Byte(ref f); if (!w.writing) { abilities = (f & 1) != 0; events = (f & 2) != 0; rescues = (f & 4) != 0; voiceNoise = (f & 8) != 0; fillWithBots = (f & 16) != 0; spells = (f & 32) != 0; }
+            byte f = (byte)((abilities ? 1 : 0) | (events ? 2 : 0) | (rescues ? 4 : 0) | (voiceNoise ? 8 : 0) | (fillWithBots ? 16 : 0) | (spells ? 32 : 0) | (magic ? 64 : 0)); w.Byte(ref f); if (!w.writing) { abilities = (f & 1) != 0; events = (f & 2) != 0; rescues = (f & 4) != 0; voiceNoise = (f & 8) != 0; fillWithBots = (f & 16) != 0; spells = (f & 32) != 0; magic = (f & 64) != 0; }
             w.Small(ref botSkill); w.Byte(ref creatures); w.Small(ref fill); byte k = (byte)seek; w.Byte(ref k); seek = (SeekKind)k; Clean();
         }
         /// <summary>Whatever a lobby sends, a match must be able to run on it.</summary>

@@ -453,27 +453,33 @@ namespace Outbreak.Simulation
         /// <summary>Water carries you with your nose above it. Pulling the water back with open hands swims.</summary>
         void Swim(float dt)
         {
-            Vec3 chest = head - Vec3.Up * 0.25f; WaterVolume w = world.WaterAt(chest);
+            Vec3 chest = head - Vec3.Up * 0.25f; WaterVolume w = world.WaterAt(chest); if (w == null && flies) { Stroke(dt, 1, 1e6f); return; }
             Wet = w == null ? 0 : Math.Max(0, w.level - chest.y);
             if (Wet > 0.05f && wetBefore <= 0.05f && velocity.y < -1.5f) Emit(MoveEventKind.Splash, -1, new Vec3(head.x, w.level, head.z), Vec3.Up, -velocity.y, null);
             wetBefore = Wet;
             if (Wet <= 0) { foreach (HandState h in hands) h.stroking = false; return; }
+            Stroke(dt, Wet, w.level);
+        }
+        /// <summary>Wings carry: the air holds the body as water would, and the hands pull it along.</summary>
+        public bool flies;
+        void Stroke(float dt, float deep, float level)
+        {
             LocomotionTuning T = tuning; float k = Math.Max(0, 1 - T.swimDrag * dt);
             float dive = Mathx.Clamp01((-(Quat.FromYaw(yaw) * headLocalRot * Vec3.Forward).y - 0.45f) / 0.4f);   // whoever looks down wants to go down
-            velocity.y += Math.Min(1, Wet * 4.2f) * (T.gravity * body.gravity + 3.6f * (1 - 0.8f * dive)) * dt;
-            velocity.x *= k; velocity.z *= k; velocity.y *= Math.Max(0, 1 - (Wet < 0.5f ? 5 : 2.4f) * dt);
+            velocity.y += level > 1e5f ? (T.gravity * body.gravity - 0.15f) * dt : Math.Min(1, deep * 4.2f) * (T.gravity * body.gravity + 3.6f * (1 - 0.8f * dive)) * dt;
+            velocity.x *= k; velocity.z *= k; velocity.y *= Math.Max(0, 1 - (deep < 0.5f ? 5 : 2.4f) * dt);
             for (int i = 0; i < 2; i++)
             {
                 HandState h = hands[i]; Vec3 rel = Turn(h.local - headLocal);
-                if (h.position.y > w.level || h.touching || h.holding) { h.stroking = false; continue; }
+                if (h.position.y > level || h.touching || h.holding) { h.stroking = false; continue; }
                 if (h.stroking)
                 {
                     Vec3 pull = rel - h.stroke;
                     Vec3 ahead = Quat.FromYaw(yaw) * headLocalRot * Vec3.Forward;
                     float forward = Vec3.Dot(pull, ahead); if (forward > 0) pull -= ahead * forward;     // bringing the hands back to the front costs nothing
                     if (pull.y > 0) pull.y *= 0.3f + 0.7f * dive;
-                    if (pull.SqrLength < 0.03f) velocity -= pull * T.swimStroke;
-                    float flat = velocity.FlatLength, top = T.swimSpeed * body.speed;
+                    if (pull.SqrLength < 0.03f) velocity -= pull * (T.swimStroke * (level > 1e5f ? 1.7f : 1));
+                    float flat = velocity.FlatLength, top = T.swimSpeed * body.speed * (level > 1e5f ? 1.9f : 1);
                     if (flat > top) { velocity.x *= top / flat; velocity.z *= top / flat; }
                     if (pull.Length / dt > 1.6f && h.slipQuiet <= 0) { h.slipQuiet = 0.3f; Emit(MoveEventKind.Stroke, i, h.position, Vec3.Up, pull.Length / dt, null); }
                 }

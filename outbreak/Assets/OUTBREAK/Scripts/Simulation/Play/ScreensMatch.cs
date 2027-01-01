@@ -96,11 +96,12 @@ namespace Outbreak.Simulation
         int menuTab; bool sure;
         void Menu(Ui u, MatchState s)
         {
-            u.Edge(0, 0, u.width, u.height, Ink.Teal, 30, 3); int was = menuTab; u.Choice("mt", 24, 20, 760, 66, new[] { "MENU", "SETTINGS", "PLAYERS" }, ref menuTab); if (was != menuTab) sure = false; if (u.Button("mx", 1050, 20, 86, 66, "", 0, "cross")) menu = false; switch (menuTab)
+            u.Edge(0, 0, u.width, u.height, Ink.Teal, 30, 3); int was = menuTab; u.Choice("mt", 24, 20, 900, 66, new[] { "MENU", "SETTINGS", "PLAYERS", "SPELLS" }, ref menuTab); if (was != menuTab) sure = false; if (u.Button("mx", 1050, 20, 86, 66, "", 0, "cross")) menu = false; switch (menuTab)
             {
                 case 0: if (u.Button("m0", 200, 130, 760, 110, g.InMatch ? "BACK INTO IT" : "CLOSE", 1, "run")) menu = false; if (u.Button("m1", 200, 256, 760, 90, S.microphone ? "SWITCH MICROPHONE OFF" : "SWITCH MICROPHONE ON", 0, S.microphone ? "mute" : "mic", false, g.hasMicrophone)) { S.microphone = !S.microphone; g.Changed(); } if (!sure) { if (u.Button("m2", 200, 362, 760, 90, g.InMatch ? "LEAVE THIS MATCH" : "LEAVE THIS LOBBY", 2, "exit", false, g.InMatch || !g.IsHost || !g.Alone)) sure = true; } else { u.Text(g.InMatch ? "A bot takes your place. Really leave?" : "Really leave?", 580, 366, 30, Ink.White, "body", 0.5f); if (u.Button("m3", 200, 416, 372, 90, "LEAVE", 2)) { sure = menu = false; g.Leave(); } if (u.Button("m4", 588, 416, 372, 90, "STAY")) sure = false; }
                     u.Text(g.InMatch ? "The match goes on while you are here." : "", 580, 540, 28, Ink.Grey, "body", 0.5f); u.Text("Lobby code " + (g.Lobby?.code ?? ""), 580, 640, 28, Ink.Dim, "mono", 0.5f); break;
                 case 1: SettingsBody(u, 24, 104, u.width - 48, u.height - 124); break;
+                case 3: Book_(u); break;
                 default: LobbyState l = g.Lobby; int n = 0; for (int i = 0; i < l.seats.Length; i++) { Seat q = l.seats[i]; if (!q.taken || i == g.Seat) continue; if (u.Button("mp" + i, 24, 110 + n * 72, 420, 64, q.name, 0, g.Silenced(q.account) ? "mute" : "person", chosen == i)) { chosen = i; reporting = false; } n++; } if (n == 0) u.Text("The others are bots.", 40, 130, 30, Ink.Grey); if (chosen >= 0 && l.seats[chosen].taken && chosen != g.Seat) Person(u, l.seats[chosen], 480, 104, 656); break;
             }
         }

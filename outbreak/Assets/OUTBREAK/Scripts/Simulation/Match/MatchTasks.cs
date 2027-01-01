@@ -152,7 +152,7 @@ namespace Outbreak.Simulation
 
         void Complete(TaskNow t, Actor by)
         {
-            t.done = true; t.progress = 1; state.finished++; report.tasks.Add((t.kind, rules.length - state.clock)); Vec3 at = t.d0 != 0xFFFF ? level.devices[t.d0].position : Vec3.Zero; Say(EventKind.TaskDone, by?.index ?? -1, t.index, at, (int)t.kind); for (int i = 0; i < state.taskCount; i++) if (!state.tasks[i].open) { state.tasks[i].open = true; Say(EventKind.TaskOpened, -1, i, Vec3.Zero, (int)state.tasks[i].kind); break; } if (state.phase == MatchPhase.Hunt && state.finished >= state.goal) BeginExtraction(false);
+            t.done = true; t.progress = 1; state.finished++; report.tasks.Add((t.kind, rules.length - state.clock)); Vec3 at = t.d0 != 0xFFFF ? level.devices[t.d0].position : Vec3.Zero; Say(EventKind.TaskDone, by?.index ?? -1, t.index, at, (int)t.kind); foreach (Actor m in state.actors) if (m.used && m.Survivor && m.InPlay) Lore(m, m == by ? 60 : 35); for (int i = 0; i < state.taskCount; i++) if (!state.tasks[i].open) { state.tasks[i].open = true; Say(EventKind.TaskOpened, -1, i, Vec3.Zero, (int)state.tasks[i].kind); break; } if (state.phase == MatchPhase.Hunt && state.finished >= state.goal) BeginExtraction(false);
         }
 
         void StepTasks(float dt)

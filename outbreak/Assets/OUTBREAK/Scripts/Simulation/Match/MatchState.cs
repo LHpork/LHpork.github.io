@@ -66,7 +66,12 @@ namespace Outbreak.Simulation
         /// <summary>Goes up by one whenever the host puts this body somewhere else. A client moves there, and only then are its own movements believed again.</summary>
         public byte warp; public Vec3 warpTo; public float warpYaw;
 
+        // magic: how far somebody has come (xp they brought, and what they learned here), the wand (0 belt, 1 left, 2 right hand) and what lies on them
+        public byte mage = 1, wand, weaving, wandLook; public float mana = 100; public int artBase, lore; public Guise guise; /// <summary>What holds a creature, and for how long.</summary>
+        public Bound bound; public float boundLeft;
+
         // the host's own notes, never sent
+        [NonSerialized] public readonly byte[] skill = new byte[ArtInfo.Count]; [NonSerialized] public readonly float[] rests = new float[ArtInfo.Count]; [NonSerialized] public float weaveLeft, learning, shield, shieldLeft, divineLeft, wingsLeft, godLeft, phoenixLeft, chill, static_, reacts, dim, reeled, held, taught; [NonSerialized] public int taughtBy = -1, felled; [NonSerialized] public Vec3 artFrom, artDir;
         /// <summary>Hide and seek: what lasts for a while (moving quietly, blurred, ears open, a burst), how long still, and the fourth of the pauses.</summary>
         public Knack doing; public float doingLeft, cool3;
         /// <summary>Hide and seek: seconds it took to be found, the room most of them were spent in, and the points of the round.</summary>
@@ -96,6 +101,8 @@ namespace Outbreak.Simulation
             if (team == Team.Infected) { byte m = (byte)maim; w.Byte(ref m); maim = (Maim)m; w.Unit(ref fury, 0, 32); w.Unit(ref burn, 0, 16); w.Byte(ref variant); } else { byte any = (byte)((hip[0].kind != 0 ? 1 : 0) | (hip[1].kind != 0 ? 2 : 0)); foreach (byte b in ammo) if (b > 0) any |= 4; w.Byte(ref any); for (int i = 0; i < 2; i++) { byte what = (byte)hip[i].kind, c = hip[i].charge; if ((any & 1 << i) != 0) { w.Byte(ref what); w.Byte(ref c); } else what = c = 0; hip[i] = ((ItemKind)what, c); } for (int i = 0; i < ammo.Length; i++) if ((any & 4) != 0) w.Byte(ref ammo[i]); else ammo[i] = 0; } w.Unit(ref health, 0, 100); w.Unit(ref infection); w.Time(ref timer); w.Unit(ref rescue); w.Small(ref rescuer); w.Byte(ref downs);
             byte a = (byte)act; w.Byte(ref a); act = (Act)a; if (act != Act.None) { w.Unit(ref actLength, 0, 8); w.Direction(ref actAim); }
             w.Unit(ref cool0, 0, 60); w.Unit(ref cool1, 0, 60); w.Unit(ref cool2, 0, 60); w.Unit(ref slow, 0, 8); w.Unit(ref marked, 0, 20); w.Unit(ref hidden); w.Unit(ref deaf, 0, 10);
+            byte m0 = (byte)(wand | (int)bound << 2 | (mana < 999 && Survivor ? 16 : 0) | (artBase + lore > 0 ? 32 : 0)); w.Byte(ref m0); if (!w.writing) { wand = (byte)(m0 & 3); bound = (Bound)(m0 >> 2 & 3); } if (bound != Bound.None) w.Unit(ref boundLeft, 0, 16); else boundLeft = 0;
+            if ((m0 & 16) != 0) { w.Byte(ref mage); w.Byte(ref weaving); w.Byte(ref wandLook); w.Unit(ref mana, 0, 1020); byte g = (byte)guise; w.Byte(ref g); guise = (Guise)g; if (mage < 1 || mage > ArtInfo.Top || weaving > ArtInfo.Count || wandLook > 7) { mage = 1; weaving = wandLook = 0; w.Fail(); } } if ((m0 & 32) != 0) { w.Int(ref artBase); w.Count(ref lore); } else artBase = lore = 0;
             w.UShort(ref points); w.Byte(ref upgrades); w.Byte(ref picks); w.Short(ref Shorten(ref item0, w, 0)); Lengthen(ref item0, 0); w.Short(ref Shorten(ref item1, w, 1)); Lengthen(ref item1, 1);
             byte k = (byte)doing; w.Byte(ref k); doing = (Knack)k; w.Unit(ref doingLeft, 0, 16); w.Unit(ref cool3, 0, 60); w.UShort(ref lasted); w.UShort(ref score); w.Byte(ref nest); w.UShort(ref infections); w.UShort(ref downsMade); w.UShort(ref rescues); w.UShort(ref tasks); w.UShort(ref hits); w.UShort(ref breaks); w.UShort(ref escapes); w.UShort(ref kills); w.Byte(ref ping); w.Byte(ref warp); w.Place(ref warpTo); w.Unit(ref warpYaw, -Mathx.Pi, Mathx.Pi);
         }
@@ -158,18 +165,18 @@ namespace Outbreak.Simulation
     /// <summary>Everything that is true about a match right now, and nothing that can be worked out from it.</summary>
     public sealed class MatchState
     {
-        public const int Players = 8, Extras = 3, Actors = Players + Extras, MaxItems = 72, MaxTasks = 4, MaxHazards = 24, Zones = 8;
+        public const int Players = 8, Extras = 3, Actors = Players + Extras, MaxItems = 72, MaxTasks = 4, MaxHazards = 24, MaxWeaves = 16, Zones = 8;
         public string level = "site09"; public uint seed; public GameMode mode; public MatchPhase phase; public float clock, phaseTime; public int extraction = -1; /// <summary>Whether anybody has been told where the way out is. Until then it is not sent to anyone.</summary>
         public bool exitKnown; public bool called, doorsOpen; public float callTimer;
         /// <summary>1 bit per zone: the mains are on.</summary>
         public byte power = 0xFF; public float flood; public byte goal = 3; public byte finished; public float warmth = 0; public byte round = 1;
         public readonly Actor[] actors = new Actor[Actors]; public readonly Item[] items = new Item[MaxItems]; public DeviceNow[] devices = new DeviceNow[0];
-        public readonly TaskNow[] tasks = new TaskNow[MaxTasks]; public int taskCount; public readonly Hazard[] hazards = new Hazard[MaxHazards];
+        public readonly TaskNow[] tasks = new TaskNow[MaxTasks]; public int taskCount; public readonly Hazard[] hazards = new Hazard[MaxHazards]; public readonly Weave[] weaves = new Weave[MaxWeaves];
 
         public MatchState()
         {
             for (int i = 0; i < Actors; i++) actors[i] = new Actor { index = i }; for (int i = 0; i < MaxItems; i++) items[i] = new Item { index = i };
-            for (int i = 0; i < MaxTasks; i++) tasks[i] = new TaskNow { index = i }; for (int i = 0; i < MaxHazards; i++) hazards[i] = new Hazard { index = i };
+            for (int i = 0; i < MaxTasks; i++) tasks[i] = new TaskNow { index = i }; for (int i = 0; i < MaxHazards; i++) hazards[i] = new Hazard { index = i }; for (int i = 0; i < MaxWeaves; i++) weaves[i] = new Weave { index = i };
         }
         public void Fit(int deviceCount) { if (devices.Length == deviceCount) return; devices = new DeviceNow[deviceCount]; for (int i = 0; i < deviceCount; i++) devices[i] = new DeviceNow { index = i }; }
 
@@ -185,7 +192,7 @@ namespace Outbreak.Simulation
         }
 
         // The state is a numbered list of small records. The network sends those that changed.
-        public int RecordCount => 1 + Actors + MaxItems + MaxTasks + MaxHazards + devices.Length;
+        public int RecordCount => 1 + Actors + MaxItems + MaxTasks + MaxHazards + MaxWeaves + devices.Length;
         public void Record(int i, Wire w)
         {
             if (i == 0) { Header(w); return; } i--;
@@ -193,6 +200,7 @@ namespace Outbreak.Simulation
             if (i < MaxItems) { items[i].Io(w); return; } i -= MaxItems;
             if (i < MaxTasks) { tasks[i].Io(w); return; } i -= MaxTasks;
             if (i < MaxHazards) { hazards[i].Io(w); return; } i -= MaxHazards;
+            if (i < MaxWeaves) { weaves[i].Io(w); return; } i -= MaxWeaves;
             if (i < devices.Length) devices[i].Io(w); else w.Fail();
         }
     }
@@ -209,7 +217,9 @@ namespace Outbreak.Simulation
         // hide and seek
         Tagged, Unmasked, KnackUsed, KnackOver, Mark, Lured, Scored, Secret, Stirred, Swept,
         // spells
-        SpellCast, SpellHit, SpellOver, SpellTurned
+        SpellCast, SpellHit, SpellOver, SpellTurned,
+        // the wand
+        WandOut, WandAway, ArtCharge, ArtCast, ArtHit, ArtFall, ArtOver, ArtDenied, ArtReaction, ArtLevel
     }
 
     public struct GameEvent
@@ -221,7 +231,7 @@ namespace Outbreak.Simulation
     }
 
     /// <summary>What a player asks the host to do.</summary>
-    public enum CommandKind : byte { None, Take, Drop, Throw, Use, Grip, Turn, Ungrip, Hit, Strike, Charge, Ability, Class, Upgrade, Rescue, Noise, Voice, Knock, Ping, Plug, Body, Swing, Fire, Breech, Round, Load, Stow, Draw }
+    public enum CommandKind : byte { None, Take, Drop, Throw, Use, Grip, Turn, Ungrip, Hit, Strike, Charge, Ability, Class, Upgrade, Rescue, Noise, Voice, Knock, Ping, Plug, Body, Swing, Fire, Breech, Round, Load, Stow, Draw, Wand, Art, ArtAim }
 
     public struct Command
     {

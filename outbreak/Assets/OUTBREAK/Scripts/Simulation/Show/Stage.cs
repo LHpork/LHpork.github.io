@@ -84,7 +84,7 @@ namespace Outbreak.Simulation
         public void Update(float dt)
         {
             time += dt; if (probes == null || level == null || g.place == null || g.place.level != level || g.State == null) { puffCount = 0; parts.Clear(); foreach (BodyShot b in bodies) b.shown = false; return; }
-            MatchState s = g.State; Pose me = g.body.pose; Currents(s, dt); Haze(s, me, dt); Candles(s, me, dt); g.cast.Things(g.place, s, g.Seat, me, sees, parts, g.body); g.remains.Parts(sees, parts); g.unrest.Parts(sees, me.head, parts); People(me); g.traces.Update(s, me.head, sees, bodies, g.settings.quality == 0 ? 4 : Traces.Spots, dt); int n = parts.Count; if (partRoom.Length < n) { Array.Resize(ref partRoom, n * 2); Array.Resize(ref partLight, n * 36); }
+            MatchState s = g.State; Pose me = g.body.pose; Currents(s, dt); Haze(s, me, dt); Candles(s, me, dt); g.cast.magic = g.InMatch && g.Client.Rules.magic && !g.Seeks; g.cast.Things(g.place, s, g.Seat, me, sees, parts, g.body); g.remains.Parts(sees, parts); g.unrest.Parts(sees, me.head, parts); People(me); g.traces.Update(s, me.head, sees, bodies, g.settings.quality == 0 ? 4 : Traces.Spots, dt); int n = parts.Count; if (partRoom.Length < n) { Array.Resize(ref partRoom, n * 2); Array.Resize(ref partLight, n * 36); }
             for (int i = 0; i < n; i++) partRoom[i] = Lit(parts[i].at, g.sight.Room, partLight, i * 18);
             g.magic.Build(g.State, me, dt); puffCount = g.remains.Draw(me.head, puffs, 0, Remains.Marks); puffCount += g.particles.Draw(me.head, me.headRot, puffs, puffCount);
         }

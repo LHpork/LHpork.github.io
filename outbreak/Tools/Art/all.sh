@@ -10,7 +10,7 @@ if want textures; then python3 textures.py "$W/tex" "$W/cache"; fi
 if want sheets; then KEEP=${KEEP-$R/Look} python3 decals.py "$W/tex" $(for l in $LEVELS; do echo "$W/$l.json"; done); python3 sheets.py "$W/tex"; fi
 if want rooms; then for l in $LEVELS; do python3 facility.py build "$W/$l.json" "$W/tex" "$W/$l"; done; fi
 if want bake; then for l in $LEVELS; do python3 bake.py "$W/$l" "$W/tex" "$W/$l/out" $([ $l = site09 ] && echo 18 2 2 || echo 20 1 2); done; fi
-if want things; then rm -rf "$W/things"; python3 things.py $(for l in $LEVELS; do echo "$W/$l.json"; done) "$W/tex" "$W/things"; python3 wear.py "$W/tex" "$W/things"; fi
+if want things; then rm -rf "$W/things"; python3 things.py $(for l in $LEVELS; do echo "$W/$l.json"; done) "$W/tex" "$W/things"; python3 wear.py "$W/tex" "$W/things"; python3 wands.py "$W/tex" "$W/wands"; cp "$W/wands/"*.obmesh "$W/things/"; fi
 if want bodies; then for b in subject stalker howler brute spore warden origin; do python3 bodies.py "$W/bodies" $b & [ "$(jobs -r | wc -l)" -ge 2 ] && wait -n; done; wait; fi
 if want install; then
   put() { mkdir -p "$(dirname "$2")"; cmp -s "$1" "$2" || cp "$1" "$2"; }
