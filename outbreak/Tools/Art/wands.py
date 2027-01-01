@@ -132,7 +132,7 @@ def loop(m):
     hide = Mat('fabric', 0x3A2A20); take(m, rod([(0, y, 0) for y in np.linspace(.012, .150, 7)], [.0172, .0165, .0158, .0150, .0143, .0136, .0118], profile(14)), hide)
     for y, r in ((.014, .0186), (.147, .0134)): halo(m, y, r, METAL['brass'], .0019, n=24)
     for i in range(9): take(m, gem((0, .028 + i * .0135, .0166 - i * .0004), .0011, 4, 2.0, lean=(.5, 1, 0)), Mat('fabric', 0xB79A6A))
-    take(m, rod([(0, .020, -.016), (0, -.010, -.030), (0, -.045, -.034), (0, -.060, -.022)], [1, 1.1, 1, .8], profile(8), thick=.0042, res=3), hide); halo(m, .020, .0200, METAL['dark'], .0013, n=20)
+    take(m, rod([(0, .020, -.016), (0, -.010, -.030), (0, -.045, -.034), (0, -.060, -.022)], [.0042, .0046, .0042, .0034], profile(8), res=3), hide); halo(m, .020, .0200, METAL['dark'], .0013, n=20)
 WANDS = [wand1, wand2, wand3, wand4, wand5, wand6, wand7, wand8]
 
 def make(k): clear(); m = kit.Mesh(); WANDS[k](m); return m

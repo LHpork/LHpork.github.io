@@ -12,7 +12,7 @@ namespace Outbreak
     public sealed class Display
     {
         readonly Game game; readonly Headset headset; readonly List<XRDisplaySubsystem> displays = new List<XRDisplaySubsystem>(); byte quality = 255, rate; bool dynamic; float scale = 1, load, look; bool warm; UniversalRenderPipelineAsset pipeline;
-        static readonly float[] sharp = { 0.85f, 1.0f, 1.15f }, edges = { 1, 0.67f, 0.34f };
+        static readonly float[] sharp = { 0.85f, 1.0f, 1.15f, 1.25f }, edges = { 1, 0.67f, 0.34f, 0.2f };
 
         public Display(Game g, Headset h)
         {

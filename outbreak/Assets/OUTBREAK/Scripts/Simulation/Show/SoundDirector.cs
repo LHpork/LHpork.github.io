@@ -25,7 +25,7 @@ namespace Outbreak.Simulation
     /// Decides what is heard. Listens to the same events and the same state as the picture, sends every noise the way the walls let it go, keeps
     /// the rooms humming, and plays the score to what is happening to the listener. Knows nothing of any engine.
     /// </summary>
-    public sealed class SoundDirector
+    public sealed partial class SoundDirector
     {
         public const int MostVoices = 34;
         public readonly SoundBank bank; public readonly List<SoundVoice> voices = new List<SoundVoice>(); public readonly List<Caption> captions = new List<Caption>(); public Settings settings;
@@ -230,6 +230,7 @@ namespace Outbreak.Simulation
                 case EventKind.SpellCast: switch (SpellInfo.Unpack(e.extra, out _)) { case Spell.Missiles: Play("spell_missiles", at, 0.9f, 40); Note("[a chime, and three rushes of air]", at, 1.2f); break; case Spell.Vortex: Play("spell_vortex", at, 1, 45); Note("[a whirl begins to turn]", at, 1.6f); break; case Spell.Hands: Play("spell_hands", at, 1, 36); Note("[voices from the floor]", at, 1.6f); break; case Spell.Chains: Play("spell_chains", at, 1, 55); Note("[lightning]", at, 1.2f); break; default: Play("spell_barrier", at, 1, 38); Note("[a bell, very low]", at, 1.6f); break; } break;
                 case EventKind.SpellHit: if (e.extra == (int)Spell.Missiles) Play("spell_hit", at, 0.8f, 34); else if (e.extra == (int)Spell.Barrier) Play("barrier_hit", at, 0.8f, 26); else if (e.extra == (int)Spell.Chains && e.value >= 0) Play("zap", at, 0.6f, 26); break;
                 case EventKind.SpellOver: if (e.extra == (int)HazardKind.Vortex) { Play("vortex_burst", at, 1.15f, 65); Note("[fire and ice meet]", at, 1.6f); } else Play("spell_over", at, 0.7f, 22); break; case EventKind.SpellTurned: Play("spell_turn", at, 0.6f, 8, 1 + 0.12f * e.extra); break;
+                case EventKind.WandOut: case EventKind.WandAway: case EventKind.ArtCharge: case EventKind.ArtCast: case EventKind.ArtHit: case EventKind.ArtFall: case EventKind.ArtOver: case EventKind.ArtReaction: Cast_(e, me); break;
                 case EventKind.Dry: Play("dry", at, 0.7f, 9); break; case EventKind.Loaded: Play("load", at, 0.8f, 12); break; case EventKind.Opened: Play(e.value > 0.5f ? "breech_open" : "breech_shut", at, 0.75f, 14); break; case EventKind.Stowed: Play("pickup", at, 0.45f, 8, 1.2f); break; case EventKind.Recharged: Play("recharge", at, 0.7f, 16); break;
                 case EventKind.PulseWave: Play("pulse_shot", at, 1.1f, 60); Note("[a deep pulse]", at); break;
                 case EventKind.Zap: if (e.target < 0 && e.extra < 1000) Play("baton_on", at, 0.55f, 14); else { Play("zap", at, 0.95f, 34); Note("[a shock]", at, 1); } break;
@@ -297,6 +298,7 @@ namespace Outbreak.Simulation
             }
             foreach (Item it in state.items) if (it.kind == ItemKind.Baton && it.where == ItemWhere.Held && it.holder >= 0 && (it.mode & Match.ModeLive) != 0) Keep("baton" + it.index, "baton_loop", state.actors[it.holder].pose.Hand(it.hand), 0.42f, 13);
             doorsKnown = true;
+            Weaves_(state);
             foreach (Hazard h in state.hazards) switch (h.kind)
             {
                 case HazardKind.Vortex: Keep("whirl" + h.index, "vortex_loop", h.position + Vec3.Up, 0.95f, 40); break; case HazardKind.Grasp: Keep("grasp" + h.index, "hands_loop", h.position + Vec3.Up * 0.4f, 0.8f, 24); break; case HazardKind.Ward: Keep("ward" + h.index, "barrier_loop", h.position + Vec3.Up, 0.6f, 20); break;

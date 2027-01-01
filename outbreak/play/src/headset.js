@@ -1,6 +1,6 @@
 // The headset: eyes, hands and the picture for both eyes at once. The camera is never turned or shaken by the game; only turning on purpose turns the room.
 import { IN } from './core.js';
-const SHARP = [.85, 1, 1.2], EDGES = [1, .67, .34], SAMPLES = 4, DIARY = 'outbreak9.headset';
+const SHARP = [.85, 1, 1.2, 1.3], EDGES = [1, .67, .34, .2], SAMPLES = 4, DIARY = 'outbreak9.headset';
 /** What happened the last time somebody went into VR. It is kept in this browser and goes nowhere; if there was no picture, the start page shows it. */
 export const diary = { now: null, last: (() => { try { return JSON.parse(localStorage.getItem(DIARY)); } catch { return null; } })(),
   begin(o) { this.now = { step: 'asked for VR', frames: 0, dark: 0, pictures: 0, troubles: [], ...o }; this.keep(); }, step(t) { if (this.now && !this.now.ended) { this.now.step = t; this.keep(); } }, trouble(e) { const t = String(e?.message || e).replace(/\s+/g, ' ').slice(0, 160); console.warn('VR: ' + t); if (this.now && this.now.troubles.length < 4 && !this.now.troubles.includes(t)) { this.now.troubles.push(t); this.keep(); } },

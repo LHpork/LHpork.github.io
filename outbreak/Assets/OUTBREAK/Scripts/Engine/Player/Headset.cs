@@ -70,7 +70,7 @@ namespace Outbreak
         /// <summary>After the game has moved the player: the room follows, and the hands feel what happened.</summary>
         public void Follow(Game g, Stage s)
         {
-            ArmLocomotion a = g.body.arms; if (Flat) { Pose p = g.body.pose; Eye.transform.SetPositionAndRotation(p.head.U(), p.headRot.U()); } else room.SetPositionAndRotation(a.rig.U(), Quaternion.Euler(0, a.yaw * Mathf.Rad2Deg, 0));
+            ArmLocomotion a = g.body.arms; if (Flat) { Pose p = g.body.pose; Eye.transform.SetPositionAndRotation(p.head.U(), (p.headRot * g.magic.Tremble).U()); } else room.SetPositionAndRotation(a.rig.U(), Quaternion.Euler(0, a.yaw * Mathf.Rad2Deg, 0));
             Black(s.Dark, s.Vignette, g.Pain); if (!Flat) foreach (Buzz b in g.body.buzzes) { if (b.hand != 1) Shake(0, b); if (b.hand != 0) Shake(1, b); }
         }
         static void Shake(int h, Buzz b) { UnityEngine.XR.InputDevice d = InputDevices.GetDeviceAtXRNode(h == 0 ? XRNode.LeftHand : XRNode.RightHand); if (d.isValid) d.SendHapticImpulse(0, Mathf.Clamp01(b.strength), Mathf.Max(0.01f, b.seconds)); }

@@ -8,13 +8,13 @@ namespace Outbreak.Simulation
     /// golden dome. All of it is one mesh of light that is built anew every frame and drawn in one go, by one shader (Magic.shader, and "magic" in the
     /// browser). It only shows what the host has said: nothing here decides whom a spell has met.
     /// </summary>
-    public sealed class Magic
+    public sealed partial class Magic
     {
         /// <summary>How the shader fills a face.</summary>
-        enum Look { Circle, Dome, Ribbon, Whirl, Ghost, Rune, Orb }
+        enum Look { Circle, Dome, Ribbon, Whirl, Ghost, Rune, Orb, Flame, Ice, Hole, Shock, Crack, Rift, Beam, Feather, Sun, Smoke, Frost, Swirl, Rock, Window, Planet, Hexes, Clock }
         /// <summary>How much of a spell falls on the walls. More, and the room is only white.</summary>
         const float Dim = 0.13f;
-        public const int Most = 2400; public readonly UiPoint[] points = new UiPoint[Most * 4]; public int count { get; private set; }
+        public const int Most = 4800; public readonly UiPoint[] points = new UiPoint[Most * 4]; public int count { get; private set; }
         /// <summary>What a spell throws on the walls around it.</summary>
         public readonly List<(Vec3 at, Vec3 color, float range)> lamps = new List<(Vec3, Vec3, float)>();
 
@@ -22,13 +22,13 @@ namespace Outbreak.Simulation
         readonly List<Act> acts = new List<Act>(); readonly float[] born = new float[MatchState.MaxHazards], shook = new float[MatchState.MaxHazards], dust = new float[MatchState.MaxHazards]; readonly HazardKind[] was = new HazardKind[MatchState.MaxHazards];
         readonly Game g; readonly Rng rng = new Rng(811); MatchState s; Vec3 eye; float time, calm = 1; const float Tau = Mathx.Tau;
         public Magic(Game g) { this.g = g; }
-        public void Enter() { acts.Clear(); lamps.Clear(); count = 0; Array.Clear(was, 0, was.Length); }
+        public void Enter() { acts.Clear(); lamps.Clear(); count = 0; Array.Clear(was, 0, was.Length); Forget(); }
 
         // ---- what the host says
 
         public void Event(in GameEvent e, MatchState state)
         {
-            s = state; switch (e.kind)
+            s = state; if (e.kind >= EventKind.WandOut) { Told(e); return; } switch (e.kind)
             {
                 case EventKind.SpellCast:
                 {
@@ -65,7 +65,7 @@ namespace Outbreak.Simulation
         {
             s = state; eye = me.head; time += dt; count = 0; lamps.Clear(); calm = g.settings.reducedFlashes ? 0.35f : 1; foreach (Item it in s.items) if (it.kind == ItemKind.Staff && it.where != ItemWhere.Gone) Staff(it);
             foreach (Hazard h in s.hazards) { int i = h.index; if (h.kind != was[i]) { was[i] = h.kind; born[i] = 0; shook[i] = 0; } if (h.kind < HazardKind.Vortex) continue; born[i] += dt; shook[i] = Math.Max(0, shook[i] - dt * 2.5f); if (Vec3.Distance(h.position, eye) > 34) continue; float come = Mathx.Clamp01(born[i] / 0.55f), k = come * Mathx.Clamp01(h.timer / 0.45f); if (h.kind == HazardKind.Vortex) Whirl(h, k, come, dt); else if (h.kind == HazardKind.Grasp) Hands(h, k, dt); else Ward(h, k, come, dt); }
-            for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; default: Ends(a); break; } } for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); }
+            for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; default: Ends(a); break; } } Arts(dt); for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); }
         }
 
         /// <summary>A staff is never quite dark: its stone burns in the colour of the chosen spell, with a small seal round it.</summary>
