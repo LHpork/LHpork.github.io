@@ -11,7 +11,7 @@ namespace Outbreak.Simulation
     public sealed partial class Magic
     {
         /// <summary>How the shader fills a face.</summary>
-        enum Look { Circle, Dome, Ribbon, Whirl, Ghost, Rune, Orb, Flame, Ice, Hole, Shock, Crack, Rift, Beam, Feather, Sun, Smoke, Frost, Swirl, Rock, Window, Planet, Hexes, Clock }
+        enum Look { Circle, Dome, Ribbon, Whirl, Ghost, Rune, Orb, Flame, Ice, Hole, Shock, Crack, Rift, Beam, Feather, Sun, Smoke, Frost, Swirl, Rock, Window, Planet, Hexes, Clock, Petal, Blade, Eye, Aurora, Snow, Wail, Scar }
         /// <summary>How much of a spell falls on the walls. More, and the room is only white.</summary>
         const float Dim = 0.13f;
         public const int Most = 4800; public readonly UiPoint[] points = new UiPoint[Most * 4]; public int count { get; private set; }
@@ -183,7 +183,7 @@ namespace Outbreak.Simulation
         Vec3 Under(Vec3 at) => g.place.world.SphereCast(at, at + Vec3.Down * 4, 0.05f, out Hit h, ColliderFlags.Minor) ? h.position + Vec3.Up * 0.03f : at + Vec3.Down;
         void Put(int c, Vec3 p, float u, float v, Look how, float glow, float shape, float seed, Vec3 color, float strength)
         {
-            float top = Math.Max(1e-3f, Math.Max(color.x, Math.Max(color.y, color.z))); uint q = (uint)(Mathx.Clamp01(strength) * 255) << 24 | (uint)(Mathx.Clamp01(color.x / top) * 255) << 16 | (uint)(Mathx.Clamp01(color.y / top) * 255) << 8 | (uint)(Mathx.Clamp01(color.z / top) * 255); points[count * 4 + c] = new UiPoint { x = p.x, y = p.y, z = p.z, u = u, v = v, sx = (float)how, sy = glow * top, r = shape, mode = seed, color = q };
+            float top = Math.Max(1e-3f, Math.Max(color.x, Math.Max(color.y, color.z))); uint q = (uint)(Mathx.Clamp01(strength) * 255) << 24 | (uint)(Mathx.Clamp01(color.x / top) * 255) << 16 | (uint)(Mathx.Clamp01(color.y / top) * 255) << 8 | (uint)(Mathx.Clamp01(color.z / top) * 255); points[count * 4 + c] = new UiPoint { x = p.x, y = p.y, z = p.z, u = u, v = v, sx = (float)how, sy = glow * top, r = shape, mode = how == Look.Circle && design > 0 ? design + 16384 * ((int)seed & 3) : seed, color = q };
         }
         void Face(Vec3 at, Vec3 x, Vec3 y, Look how, Vec3 color, float glow, float strength, float shape, float seed) { if (count >= Most || strength < 0.004f) return; for (int c = 0; c < 4; c++) { float u = c == 1 || c == 2 ? 1 : -1, v = c >= 2 ? 1 : -1; Put(c, at + x * u + y * v, u, v, how, glow, shape, seed, color, strength); } count++; }
         void Ring(Vec3 at, Vec3 x, Vec3 y, float r, float turn, Vec3 color, float glow, float strength, float drawn, uint seed) { float c = (float)Math.Cos(turn) * r, s_ = (float)Math.Sin(turn) * r; Face(at, x * c + y * s_, y * c - x * s_, Look.Circle, color, glow, strength, drawn, seed % 64); }

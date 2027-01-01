@@ -47,6 +47,7 @@ namespace Outbreak.Simulation
         void Bursts(Play_ p, ArtInfo k, float dt)
         {
             float a = p.age, t = a / p.life, fade = (1 - t) * (1 - t); Vec3 at = p.to, c = k.First, h = k.Second, toEye = (eye - at).Normalized; Frame(toEye, out Vec3 x, out Vec3 y); uint seed = p.seed; float rank = 1 + p.tier * 0.06f; if (p.target >= 0 && p.art != Art.Blink && p.art != Art.ChainLightning && At(p.target, out Vec3 v) && Vec3.Distance(v, at) < 2.5f) at = v; if (p.target >= 0 && p.art != Art.Blink) at += toEye.Flat * Math.Min(0.42f, 0.3f * Vec3.Distance(at, eye)); Vec3 floor = new Vec3(at.x, Math.Min(at.y, p.at.y), at.z);
+            Crowns(p, k, at, p.target >= 0 ? Under(at) : floor, x, y, toEye, t, fade, rank);
             switch (p.art)
             {
                 case Art.ArcaneBolt: for (int i = 0; i < 7; i++) { float w = i * Tau / 7 + seed * 1.7f, far = (0.35f + 0.45f * Rnd(seed, i)) * Ease(t * 1.6f) * rank; Vec3 o = x * Cos(w) + y * Sin(w) + toEye * (0.5f * Rnd(seed, i + 9)); Ribbon(at + o * (far * 0.35f), at + o * far, 0.03f * (1 - t), 0.002f, i % 2 == 0 ? h : c, 5, fade, 0, 0, 1, i); } Face(at, x * (0.28f * (1 + t) * rank), y * (0.28f * (1 + t) * rank), Look.Circle, h, 3, fade, 1, seed % 60); Face(at, x * (0.75f * Ease(t) * rank), y * (0.75f * Ease(t) * rank), Look.Shock, c, 3.6f, fade, 0.45f, seed % 60); Orb(at, 0.55f * (1 - 0.5f * t) * rank, c, 6 * p.bright, fade, seed); for (int i = 0; i < 6; i++) { float w = i * Tau / 6 + seed; Rune(at + (x * Cos(w) + y * Sin(w)) * (0.42f * Ease(t) * rank), 0.045f * (1 - t * 0.4f), i % 2 == 0 ? h : c, 3, fade, (int)seed + i); } Lamp(at, c, 5 * p.bright * fade, 5); break;
@@ -139,7 +140,7 @@ namespace Outbreak.Simulation
 
         void Lasts_(Weave w, int n, float dt)
         {
-            ArtInfo k = ArtInfo.Of(w.Art); float age = woven[n], f = In(age, 0.35f) * Mathx.Clamp01(w.timer / 0.4f), come = Ease(In(age, 0.6f)), r = w.radius; Vec3 at = w.position, c = k.First, h = k.Second, roof = above[n]; uint seed = (uint)(n * 131 + w.code * 17); bool beat = (weaveBeat[n] -= dt) <= 0; if (beat) weaveBeat[n] = 0.05f / Math.Max(0.5f, full); var parts = g.particles; int tier = Tier(w.owner);
+            ArtInfo k = ArtInfo.Of(w.Art); float age = woven[n], f = In(age, 0.35f) * Mathx.Clamp01(w.timer / 0.4f), come = Ease(In(age, 0.6f)), r = w.radius; Vec3 at = w.position, c = k.First, h = k.Second, roof = above[n]; uint seed = (uint)(n * 131 + w.code * 17); bool beat = (weaveBeat[n] -= dt) <= 0; if (beat) weaveBeat[n] = 0.05f / Math.Max(0.5f, full); var parts = g.particles; int tier = Tier(w.owner); Stays(w, at, roof, k, r, f, come, age, seed);
             switch (w.Art)
             {
                 case Art.InfernoWave:
@@ -168,7 +169,7 @@ namespace Outbreak.Simulation
                 }
                 case Art.BlackHole: case Art.VoidCollapse:
                 {
-                    bool great = w.Art == Art.VoidCollapse; Vec3 m = at + Vec3.Up * (great ? 1.35f : 1.15f); float big = (great ? 1.5f : 1.15f) * come * (1 + 0.03f * Sin(time * 7)) * (0.9f + 0.03f * tier); if (great) { Board(m, big * 1.55f, Look.Rift, c, 2.1f, f, 0.75f + 0.15f * Sin(time * 1.3f), seed); Flat(at + Vec3.Up * 0.02f, r * 0.75f, Look.Crack, c, 2.3f, f, come, seed); } Flat(at + Vec3.Up * 0.03f, r * 0.8f * come, Look.Swirl, great ? h : c, 2, f, 7, seed); Board(m, big, Look.Hole, great ? h : Vec3.Lerp(c, h, 0.45f), 2.8f, f, 1, seed);
+                    bool great = w.Art == Art.VoidCollapse; Vec3 m = at + Vec3.Up * (great ? 1.35f : 1.15f); float big = (great ? 1.5f : 1.15f) * come * (1 + 0.03f * Sin(time * 7)) * (0.9f + 0.03f * tier); if (great) { Board(m, big * 1.55f, Look.Rift, c, 2.1f, f, 0.75f + 0.15f * Sin(time * 1.3f), seed); Flat(at + Vec3.Up * 0.02f, r * 0.75f, Look.Crack, c, 2.3f, f, come, seed); } Flat(at + Vec3.Up * 0.03f, r * 0.8f * come, Look.Swirl, great ? h : c, 2, f, 7, seed); if (!great) Board(m, big, Look.Hole, Vec3.Lerp(c, h, 0.45f), 2.8f, f, 1, seed);
                     for (int i = 0; i < N(great ? 9 : 7, at); i++) { float ph = (Rnd(seed, i) + time * 0.45f) % 1; Vec3 last = default; for (int j = 0; j <= 9; j++) { float u = Math.Min(1, ph + j * 0.045f), d = r * 0.85f * (1 - u) * (1 - u) + big * 0.3f, w_ = Rnd(seed, i + 9) * Tau + u * u * 9 + time * 0.3f; Vec3 q = m + Round(w_, d, (Rnd(seed, i + 5) - 0.5f) * 1.8f * (1 - u)); if (j > 0) Ribbon(last, q, 0.004f + 0.0022f * j, 0.006f + 0.0022f * j, i % 2 == 0 ? c : h, 3, f * j / 10f, f * j / 9f, 0, 1, i); last = q; } }
                     for (int i = 0; i < N(great ? 26 : 16, at); i++) { float u = (Rnd(seed, i + 50) + time * (0.16f + 0.1f * Rnd(seed, i + 60))) % 1, d = r * 0.8f * (1 - u * u) + big * 0.34f, w_ = Rnd(seed, i + 70) * Tau + u * 8; Cube(m + Round(w_, d, (Rnd(seed, i + 80) - 0.6f) * 1.9f * (1 - u)), (great ? 0.10f : 0.055f) * (0.4f + Rnd(seed, i + 90)) * (1.05f - u), 1.2f * u, f * Mathx.Clamp01(u * 6), i * 2 + 1, Stone); } Lamp(m, great ? h : c, 6.5f * f, 9); if (beat) { Vec3 o = Vec3.FromYaw(rng.Range(0, Tau)) * (r * rng.Range(0.4f, 0.9f)); parts.Puff(at + o + Vec3.Up * 0.2f, o * -0.6f + Vec3.Up * 0.5f, 0.16f, 0.9f, Dust_, 0.2f); } break;
                 }
