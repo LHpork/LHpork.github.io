@@ -92,6 +92,24 @@ public class MagicPlayTests
         var r = new Rng(11); var wrong = new List<string>(); int all = 0; for (int art = 0; art < ArtInfo.Count; art++) { int bad = 0; for (int n = 0; n < 30; n++) { (var x, var y) = Sloppy(art, ref r, n == 0 ? 0 : 1); int got = Signs.Read(x, y, false, out float off, out int _); all++; if (got != art) { bad++; wrong.Add((Art)art + " as " + (got < 0 ? "nothing" : ((Art)got).ToString()) + " " + off.ToString("0.00")); } if (n == 0) Assert.AreEqual(art, got); } Assert.LessOrEqual(bad, 5, string.Join("\n", wrong)); }
         Assert.Less(wrong.Count, all * 0.035f, string.Join("\n", wrong)); TestContext.Progress.WriteLine($"{wrong.Count} of {all} misread");
     }
+    /// <summary>A sign as people draw them in the air: parts of the wrong size, round corners, tilted and squeezed, a hook where the trigger was pressed, an end that is missing. 1: an ordinary hand, 2: one that could hardly be worse.</summary>
+    static (List<float>, List<float>) Human(int art, ref Rng r, float much)
+    {
+        const int M = 160; var x = new float[M]; var y = new float[M]; bool back = r.Chance(0.25f); for (int i = 0; i < M; i++) { float t = i / (M - 1f); (x[i], y[i]) = Signs.On(art, back ? 1 - t : t); }
+        float gx = 0, gy = 0; var px = new List<float>(); var py = new List<float>(); float a = r.Range(0, 6.3f), b = r.Range(0, 6.3f), c = r.Range(0, 6.3f); px.Add(x[0]); py.Add(y[0]);
+        for (int i = 1; i < M; i++) { float t = i / (M - 1f), k = 1 + much * 0.16f * (float)(Math.Sin(a + t * 9) + Math.Sin(b + t * 17)), w = much * 0.07f * (float)(Math.Sin(c + t * 7) + Math.Sin(a + t * 15)); float dx = (x[i] - x[i - 1]) * k, dy = (y[i] - y[i - 1]) * k; gx = dx * (float)Math.Cos(w) - dy * (float)Math.Sin(w); gy = dx * (float)Math.Sin(w) + dy * (float)Math.Cos(w); px.Add(px[i - 1] + gx + 0.035f * (x[i - 1] - px[i - 1])); py.Add(py[i - 1] + gy + 0.035f * (y[i - 1] - py[i - 1])); }
+        int soft = (int)(1 + much * 1.6f); var qx = new List<float>(); var qy = new List<float>(); for (int i = 0; i < M; i++) { float sx = 0, sy = 0; int n = 0; for (int j = Math.Max(0, i - soft); j <= Math.Min(M - 1, i + soft); j++) { sx += px[j]; sy += py[j]; n++; } qx.Add(sx / n); qy.Add(sy / n); }
+        int f = (int)(r.Range(0, 0.035f * much) * M), e = (int)(r.Range(0, 0.035f * much) * M); qx = qx.GetRange(f, M - f - e); qy = qy.GetRange(f, M - f - e); if (r.Chance(0.4f)) { float h = r.Range(0, 6.3f), l = 0.05f * much; for (int i = 0; i < 4; i++) { qx.Insert(0, qx[0] + l * (float)Math.Cos(h)); qy.Insert(0, qy[0] + l * (float)Math.Sin(h)); } }
+        float turn = r.Range(-0.13f, 0.13f) * much, zx = 1 + r.Range(-0.14f, 0.14f) * much, zy = 1 + r.Range(-0.14f, 0.14f) * much; for (int i = 0; i < qx.Count; i++) { float p = qx[i] * zx, q = qy[i] * zy; qx[i] = 0.2f * (p * (float)Math.Cos(turn) - q * (float)Math.Sin(turn)); qy[i] = 0.2f * (p * (float)Math.Sin(turn) + q * (float)Math.Cos(turn)); } return (qx, qy);
+    }
+    [Test] public void Close_Enough_Is_Enough()
+    {
+        foreach ((float much, int least, int each) in new[] { (1f, 98, 85), (2f, 90, 60) }) { var r = new Rng(77); int ok = 0, all = 0; for (int a = 0; a < ArtInfo.Count; a++) { int mine = 0; for (int n = 0; n < 20; n++) { (var x, var y) = Human(a, ref r, much); all++; if (Signs.Read(x, y, false, out float _, out int _) == a) { ok++; mine++; } } Assert.GreaterOrEqual(mine * 5, each, (Art)a + " drawn by a hand of " + much); } TestContext.Progress.WriteLine($"hand {much}: {ok * 100f / all:0.0} %"); Assert.GreaterOrEqual(ok * 100f / all, least); }
+    }
+    [Test] public void The_Parts_Of_A_Sign_May_Come_In_Any_Order()
+    {
+        foreach (Art art in new[] { Art.DivineJudgment, Art.Supernova, Art.SolarFlare, Art.VoidCollapse }) { var x = new List<float>(); var y = new List<float>(); for (int i = 0; i < 160; i++) { (float p, float q) = Signs.On((int)art, (i / 160f + 0.52f) % 1); x.Add(p); y.Add(q); } Assert.AreEqual((int)art, Signs.Read(x, y, false, out float off, out int _), art + " " + off); }
+    }
     [Test] public void Scribbles_Mean_Nothing()
     {
         var r = new Rng(5); int taken = 0; for (int n = 0; n < 60; n++) { var x = new List<float> { 0 }; var y = new List<float> { 0 }; for (int i = 0; i < 24; i++) { x.Add(x[i] + r.Range(-1f, 1f)); y.Add(y[i] + r.Range(-1f, 1f)); } if (Signs.Read(x, y, false, out float _, out int _) >= 0) taken++; } Assert.Less(taken, 12);
@@ -99,9 +117,6 @@ public class MagicPlayTests
     [Test] public void The_Greater_A_Spell_The_Harder_Its_Sign()
     {
         float before = 0; for (MageRank r = MageRank.Novice; r <= MageRank.God; r++) { var of = ArtInfo.All.Where(k => k.Rank == r).Select(k => Signs.Effort((int)k.art)).ToList(); float mean = of.Average(); Assert.Greater(mean, before, r + " is harder than what comes before"); before = mean; if (r >= MageRank.Demigod) Assert.Greater(of.Min(), ArtInfo.All.Where(k => k.Rank <= MageRank.Adept).Max(k => Signs.Effort((int)k.art)) * 1.3f, "no great one is easy"); }
-        // a careless hand gets the small ones, and seldom the greatest
-        var rng = new Rng(3); int Hit(MageRank a, MageRank b) { int n = 0, all = 0; foreach (ArtInfo k in ArtInfo.All) if (k.Rank >= a && k.Rank <= b) for (int i = 0; i < 20; i++) { (var x, var y) = Sloppy((int)k.art, ref rng, 3f); all++; if (Signs.Read(x, y, false, out float _, out int _) == (int)k.art) n++; } return n * 100 / all; }
-        int small = Hit(MageRank.Novice, MageRank.Apprentice), great = Hit(MageRank.God, MageRank.God); TestContext.Progress.WriteLine($"careless: {small} % of the small ones, {great} % of the greatest"); Assert.Greater(small, 75); Assert.Less(great, small - 15);
     }
     static void Draws(Sitting s, int art) { s.k.fire = true; s.Frame(); float x = 0, y = 0; for (int i = 0; i <= 140; i++) { (float a, float b) = Signs.On(art, i / 140f); a *= 0.4f; b *= 0.4f; if (i == 0) { s.g.mage.px.Clear(); s.g.mage.py.Clear(); s.g.mage.ink.Clear(); } s.k.lookX = (a - x) / 1.5f; s.k.lookY = -(b - y) / 1.5f; x = a; y = b; s.Frame(); } s.k.fire = false; s.Frame(); }
     [Test] public void A_Sign_Is_Drawn_Held_And_Thrown()

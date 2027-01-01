@@ -67,7 +67,7 @@ namespace Outbreak.Simulation
         public void Finish()
         {
             if (!drawing) return; drawing = false; if (long_ < (flat ? 0.14f : 0.09f)) { Tells(5); Tell(flat ? "Hold the button down and draw the sign of a spell." : "Hold the trigger and draw the sign of a spell in the air."); return; }
-            int art = Signs.Read(px, py, false, out _, out int near); if (art < 0) { Lost(near >= 0 ? "Almost " + ArtInfo.Of(near).name + ". Draw it with more care." : "That sign means nothing."); return; } ArtInfo k = ArtInfo.Of(art); if (Rest(art) > 0.05f) { Lost(k.name + ": " + (int)Math.Ceiling(Rest(art)) + " s"); return; } if (Mana + 1 < k.mana) { Lost("Not enough mana for " + k.name + "."); return; }
+            int art = Signs.Read(px, py, false, out _, out int near); if (art < 0) { Lost(near >= 0 ? "Almost " + ArtInfo.Of(near).name + ". Try once more." : "That sign means nothing."); return; } ArtInfo k = ArtInfo.Of(art); if (Rest(art) > 0.05f) { Lost(k.name + ": " + (int)Math.Ceiling(Rest(art)) + " s"); return; } if (Mana + 1 < k.mana) { Lost("Not enough mana for " + k.name + "."); return; }
             made = art; madeFor = 0; g.sound.Flat("gather_" + k.element.ToString().ToLowerInvariant(), 0.5f, 1.25f, 0, Bus.Effects); Body.Shake(Hand, 0.7f, 0.09f); if (k.Kind && k.reach <= 0) { Tells(5); Cast(Hand, art); return; } held = art; heldFor = 0; Tells(4);
         }
         void Lost(string why) { toldIn = 0; Tell(why); made = -1; failedFor = 0; Tells(5); g.sound.Flat("art_empty", 0.5f, 1, 0, Bus.Interface); Body.Shake(Hand, 0.3f, 0.03f); }
