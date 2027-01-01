@@ -31,9 +31,10 @@ public class ArtTests
         if (art == Art.MinorHeal) Assert.Greater(a.health, 70); if (art == Art.Blink) Assert.AreEqual(1, a.warp > 0 ? 1 : 0); if (art == Art.Resurrection) Assert.IsTrue((a.guise & Guise.Phoenix) != 0); if (art == Art.TimeStop || art == Art.IcePrison) Assert.IsTrue(m.events.Any(e => e.kind == EventKind.ArtHit && e.target == 7));
         foreach (Weave w in m.state.weaves) Assert.IsFalse(w.On && w.Art == art, "it ends by itself"); foreach (Actor o in m.Actors) Assert.IsTrue(o.pose.IsFinite && !float.IsNaN(o.health));
     }
-    [Test] public void Nobody_Casts_What_Is_Not_Theirs([Values] Art art)
+    [Test] public void Whoever_Can_Draw_It_Can_Cast_It([Values] Art art)
     {
-        ArtInfo k = ArtInfo.Of(art); if (k.level > 1) { Match m = Ring(k.level - 1); Cast(m, art, Foe(m)); Run(m, k.wind + 0.2f, true); Assert.AreEqual(0, Count(m, EventKind.ArtCast)); Assert.AreEqual(1, Denied(m)); } Match n = Ring(k.level); Assert.GreaterOrEqual(ArtInfo.Mana(k.level), k.mana, "whoever learns it can pay for it"); Cast(n, art, Foe(n)); Run(n, k.wind + 0.2f, true); Assert.AreEqual(1, Count(n, EventKind.ArtCast));
+        ArtInfo k = ArtInfo.Of(art); Match m = Ring(1); Assert.GreaterOrEqual(ArtInfo.Mana(1), k.mana, "a beginner can pay for it"); Cast(m, art, Foe(m)); Run(m, k.wind + 0.2f, true); Assert.AreEqual(1, Count(m, EventKind.ArtCast)); Actor a = m.Actors[0]; Assert.AreEqual(k.power, k.Power(1, 0), 0.01f, "as strong as it is written"); Assert.Less(k.Power(1, 0) + k.Worth(1, 0), k.Power(250, ArtInfo.Skill(5, 5)) + k.Worth(250, ArtInfo.Skill(5, 5)), "a master makes more of it");
+        if (k.mana > 260 && art != Art.GodForm) { Array.Clear(a.rests, 0, a.rests.Length); a.weaving = 0; Cast(m, art, Foe(m)); Assert.AreEqual(3, Denied(m), "but not twice"); }
     }
     [Test] public void It_Takes_Mana_And_Time()
     {
@@ -87,7 +88,7 @@ public class ArtTests
         Match m = Ring(250); m.Actors[0].mana = 600; Cast(m, Art.BlackHole, Foe(m)); Run(m, 1.5f, true); var w = Wire.Writer(16384); for (int i = 0; i < m.state.RecordCount; i++) m.state.Record(i, w); var s = new MatchState { level = m.state.level }; s.Fit(m.state.devices.Length); Wire r = Wire.Reader(w.ToArray()); for (int i = 0; i < s.RecordCount; i++) s.Record(i, r); Assert.IsFalse(r.Bad); Actor a = m.Actors[0], b = s.actors[0];
         Assert.AreEqual(250, b.mage); Assert.AreEqual(a.artBase, b.artBase); Assert.AreEqual(a.lore, b.lore); Assert.AreEqual(a.wand, b.wand); Assert.AreEqual(a.mana, b.mana, 3); Assert.AreEqual(Art.BlackHole, s.weaves.First(x => x.On).Art); for (int v = 0; v < 33; v++) foreach (float p in new[] { -1.5f, 0, 1.2f }) { Assert.AreEqual((Art)v, ArtInfo.Unpack((short)ArtInfo.Pack((Art)v, p), out float q)); Assert.AreEqual(p, q, 0.01f); }
     }
-    [Test] public void Points_Are_Counted_By_The_Host() { var k = new byte[ArtInfo.Count]; for (int i = 0; i < k.Length; i++) k[i] = ArtInfo.Skill(5, 5); ArtInfo.Clean(20, k); Assert.AreEqual(0, k.Sum(b => ArtInfo.Up(b))); Assert.AreEqual(0, k[32]); k[0] = ArtInfo.Skill(3, 2); ArtInfo.Clean(20, k); Assert.AreEqual(3, ArtInfo.Up(k[0])); }
+    [Test] public void Points_Are_Counted_By_The_Host() { var k = new byte[ArtInfo.Count]; for (int i = 0; i < k.Length; i++) k[i] = ArtInfo.Skill(5, 5); ArtInfo.Clean(20, k); Assert.AreEqual(0, k.Sum(b => ArtInfo.Up(b))); k[0] = ArtInfo.Skill(3, 2); ArtInfo.Clean(20, k); Assert.AreEqual(3, ArtInfo.Up(k[0])); }
 
     // ---- what stays
 
@@ -95,7 +96,7 @@ public class ArtTests
     static void Pass(GrimoireShelf s, float t) { for (float x = 0; x < t; x += 0.5f) s.Update(0.5f); }
     [Test] public void A_Grimoire_Comes_Back_As_It_Was()
     {
-        string p = Folder(); var s = new GrimoireShelf(p); Assert.AreEqual(GrimoireShelf.State.Whole, s.state); Grimoire b = s.book; b.Book(5, 0, ArtInfo.Total(60)); Assert.AreEqual(60, b.Level); Assert.AreEqual(2, b.At(1) + 1, "new spells lie ready"); Assert.IsTrue(b.Better(4)); Assert.IsTrue(b.Better(4)); b.practice[4] = 130; b.Lay(7, 12); b.slot = 7; b.wand = 2; s.dirty = true; Assert.IsTrue(s.Save());
+        string p = Folder(); var s = new GrimoireShelf(p); Assert.AreEqual(GrimoireShelf.State.Whole, s.state); Grimoire b = s.book; b.Book(5, 0, ArtInfo.Total(60)); Assert.AreEqual(60, b.Level); Assert.IsTrue(Enumerable.Range(0, ArtInfo.Count).All(i => new Grimoire().Has(i)), "all spells stand in every grimoire"); Assert.IsTrue(b.bar.All(x => x > 0), "some lie ready"); Assert.IsTrue(b.Better(4)); Assert.IsTrue(b.Better(4)); b.practice[4] = 130; b.Lay(7, 12); b.slot = 7; b.wand = 2; s.dirty = true; Assert.IsTrue(s.Save());
         Grimoire c = new GrimoireShelf(p).book; Assert.AreEqual(b.xp, c.xp); Assert.AreEqual(2, c.up[4]); Assert.AreEqual(3, c.Known(4)); Assert.AreEqual(12, c.Ready); Assert.AreEqual(2, c.Look); Assert.AreEqual(56, c.Points); CollectionAssert.AreEqual(b.bar, c.bar); Assert.AreEqual(0, c.Book(5, 0, ArtInfo.Total(60)), "coming back into the same match counts nothing twice"); Assert.AreEqual(100, c.Book(5, 0, ArtInfo.Total(60) + 100)); Assert.AreEqual(40, c.Book(6, 0, 40));
     }
     [Test] public void A_Damaged_Grimoire_Is_Never_Written_Over()
@@ -104,7 +105,7 @@ public class ArtTests
         File.WriteAllBytes(p + ".old", bad); var t = new GrimoireShelf(p); Assert.AreEqual(GrimoireShelf.State.Trying, t.state); t.book.Book(9, 0, 70); t.dirty = true; Assert.IsFalse(t.Save()); CollectionAssert.AreEqual(bad, File.ReadAllBytes(p)); Pass(t, 2); File.WriteAllBytes(p, good); Pass(t, 6); Assert.AreEqual(GrimoireShelf.State.Whole, t.state); Assert.AreEqual(5170, t.book.xp, "and what was learned meanwhile"); Assert.IsTrue(t.Save());
         File.WriteAllBytes(p, bad); File.WriteAllBytes(p + ".old", bad); var u = new GrimoireShelf(p); string told = ""; u.tell = (x, b) => told = x; Pass(u, 60); Assert.AreEqual(GrimoireShelf.State.SetAside, u.state); CollectionAssert.AreEqual(bad, File.ReadAllBytes(p + ".bad")); StringAssert.Contains("set aside", told); u.Offer(good); Assert.AreEqual(5100, new GrimoireShelf(p) is var z ? u.book.xp : 0);
     }
-    [Test] public void Nonsense_Is_Put_Right() { var b = new Grimoire { xp = ArtInfo.Total(10) }; b.up[0] = 9; b.up[30] = 3; b.bar[1] = 200; b.bar[2] = 33; b.bar[3] = 1; b.slot = 40; b.wand = 7; b.Clean(); Assert.AreEqual(0, b.Spent); Assert.AreEqual(1, b.bar[0]); Assert.AreEqual(0, b.bar[1] + b.bar[2] + b.bar[3]); Assert.AreEqual(0, b.slot); Assert.AreEqual(0, b.Look); }
+    [Test] public void Nonsense_Is_Put_Right() { var b = new Grimoire { xp = ArtInfo.Total(10) }; b.up[0] = 9; b.up[30] = 5; b.bar[1] = 200; b.bar[2] = 33; b.bar[3] = 1; b.slot = 40; b.wand = 7; b.Clean(); Assert.AreEqual(0, b.Spent); Assert.AreEqual(1, b.bar[0]); Assert.AreEqual(0, b.bar[1] + b.bar[3]); Assert.AreEqual(33, b.bar[2]); Assert.AreEqual(0, b.slot); Assert.AreEqual(0, b.Look); }
     [Test] public void Keys_Change_Places() { byte[] k = MagicKeys.Standard(); MagicKeys.Give(k, MagicKey.Wand, k[(int)MagicKey.Book]); Assert.AreEqual(1, k[(int)MagicKey.Book]); var t = (byte[])k.Clone(); MagicKeys.Clean(k); CollectionAssert.AreEqual(t, k); k[1] = k[0]; MagicKeys.Clean(k); CollectionAssert.AreEqual(MagicKeys.Standard(), k); }
 }
 }

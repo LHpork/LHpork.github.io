@@ -4,7 +4,7 @@ namespace Outbreak.Simulation
 {
     public enum Element : byte { Arcane, Fire, Frost, Storm, Void, Light }
     public enum MageRank : byte { Novice, Apprentice, Adept, Expert, Master, Grandmaster, Demigod, God }
-    /// <summary>What somebody with a wand can learn, in the order in which it is learned.</summary>
+    /// <summary>What can be cast with a wand, from the smallest to the greatest. Nobody has to wait for any of it: whoever can draw the sign can cast the spell.</summary>
     public enum Art : byte
     {
         ArcaneBolt, Ember, Push, MinorHeal, Fireball, FrostSpike, LightningStrike, MagicShield, ChainLightning, InfernoWave, IcePrison, Blink, MeteorStrike, GravityCrush, Thunderstorm, SoulDrain,
@@ -21,7 +21,8 @@ namespace Outbreak.Simulation
     /// <summary>The numbers of every spell of the wand, and how they grow. The host and every display work with the same ones.</summary>
     public sealed class ArtInfo
     {
-        public Art art; public string name, line, icon; public int level; public Element element; /// <summary>mana, seconds until it can be cast again, seconds the wand gathers before it.</summary>
+        public Art art; public string name, line, icon; /// <summary>How great it is, from 1 to 250: the rank of a mage it belongs to. Its sign is as hard to draw. Nobody needs that level to cast it.</summary>
+        public int level; public Element element; /// <summary>mana, seconds until it can be cast again, seconds the wand gathers before it.</summary>
         public float mana, cool, wind, power, reach, radius, lasts, impact; /// <summary>It does not stop at walls.</summary>
         public bool pierce; public uint first, second; /// <summary>It follows the wand as long as it lasts.</summary>
         public bool stream; /// <summary>It hurts nobody.</summary>
@@ -77,7 +78,8 @@ namespace Outbreak.Simulation
 
         /// <summary>What a mage simply has, from one rank to the next.</summary>
         public static readonly (string name, string line)[] Passives = { ("SPARK", "The wand answers you."), ("STEADY MIND", "Mana comes back a quarter faster."), ("SIPHON", "Whoever falls to a spell gives some of its mana back."), ("LONG ARM", "Every spell reaches further."), ("SECOND NATURE", "Spells come back sooner."), ("OVERFLOW", "A fifth more mana."), ("CELESTIAL BLOOD", "Blows hurt you less."), ("DIVINITY", "Every spell is stronger.") };
-        public static float Mana(int level) => (100 + 2 * level) * (level >= 101 ? 1.2f : 1);
+        /// <summary>Enough for any spell there is, even for a beginner; but then it takes a beginner long until there is as much again.</summary>
+        public static float Mana(int level) => (500 + 0.4f * level) * (level >= 101 ? 1.2f : 1);
         public static float Regain(int level) => (4.5f + 0.07f * level) * (level >= 11 ? 1.25f : 1);
 
         /// <summary>One byte for each spell: how often it was made better (3 bits), and how well it is known from using it (3 bits).</summary>
@@ -85,7 +87,7 @@ namespace Outbreak.Simulation
         /// <summary>The next step of a spell costs as many points as it is high. Every level gives one point.</summary>
         public static int Paid(int up) => up * (up + 1) / 2;
         /// <summary>Somebody says what they can do. Whatever can not be true at their level is taken out.</summary>
-        public static void Clean(int level, byte[] skill) { int paid = 0; for (int i = 0; i < Count; i++) { int u = Up(skill[i]), k = Known(skill[i]); if (All[i].level > level) u = k = 0; skill[i] = Skill(u, k); paid += Paid(u); } if (paid <= level - 1) return; for (int i = 0; i < Count; i++) skill[i] = Skill(0, Known(skill[i])); }
+        public static void Clean(int level, byte[] skill) { int paid = 0; for (int i = 0; i < Count; i++) { int u = Up(skill[i]), k = Known(skill[i]); skill[i] = Skill(u, k); paid += Paid(u); } if (paid <= level - 1) return; for (int i = 0; i < Count; i++) skill[i] = Skill(0, Known(skill[i])); }
 
         int Over(int level) => Math.Max(0, level - this.level);
         public float Power(int level, byte skill) => power * (1 + 0.005f * Over(level) + 0.08f * Up(skill) + 0.03f * Known(skill)) * (level >= 201 ? 1.15f : 1);

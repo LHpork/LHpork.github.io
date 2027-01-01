@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Outbreak.Simulation
 {
     /// <summary>
-    /// The magic of the wand, as the host sees it. Who casts only says which spell and where the wand points; whether they know it, can pay for it and have
+    /// The magic of the wand, as the host sees it. Who casts only says which spell and where the wand points; whether they can pay for it and have
     /// waited long enough, whom it meets and what is learned from it is decided here. Experience is only given for what a spell has really done.
     /// </summary>
     public sealed partial class Match
@@ -42,7 +42,7 @@ namespace Outbreak.Simulation
         void Weave_(Actor a, int hand, int which, Vec3 from, Vec3 dir)
         {
             if (!Magic || !a.Survivor || which < 0 || which >= ArtInfo.Count || state.phase == MatchPhase.Results) return; ArtInfo k = ArtInfo.Of(which); void No(int why) => Say(EventKind.ArtDenied, a.index, which, from, a.rests[which], why, a.index);
-            if (a.mage < k.level) { No(1); return; } if (a.weaving != 0) return; if (a.rests[which] > 0.06f) { No(2); return; } if (a.mana + 0.5f < k.mana) { No(3); return; }
+            if (a.weaving != 0) return; if (a.rests[which] > 0.06f) { No(2); return; } if (a.mana + 0.5f < k.mana) { No(3); return; }
             if (a.wand == 0 && !TakeWand(a, hand) && !TakeWand(a, 1 - hand)) { No(4); return; } if (!Near(a, ref from, ref dir)) return;
             a.mana = Math.Max(0, a.mana - k.mana); a.guise &= ~(Guise.Draws | Guise.Holds); a.weaving = (byte)(which + 1); a.weaveLeft = k.Wind(a.mage, a.skill[which]) * ((a.guise & Guise.God) != 0 ? 0.6f : 1); a.artFrom = from; a.artDir = dir; if (a.weaveLeft > 0.16f) Say(EventKind.ArtCharge, a.index, -1, from, a.weaveLeft, which);
         }

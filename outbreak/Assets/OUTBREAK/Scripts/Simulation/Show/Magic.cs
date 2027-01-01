@@ -30,6 +30,7 @@ namespace Outbreak.Simulation
         {
             s = state; if (e.kind >= EventKind.WandOut) { Told(e); return; } switch (e.kind)
             {
+                case EventKind.Stowed when e.extra == (int)ItemKind.Staff && e.value > 0.5f && e.actor >= 0: Add(new Act { kind = e.kind, at = e.position, by = e.actor, target = e.target, life = 0.6f, seed = (uint)rng.Range(1, 9999) }); break;
                 case EventKind.SpellCast:
                 {
                     Spell k = SpellInfo.Unpack(e.extra, out float pitch); SpellInfo i = SpellInfo.Of(k); var a = new Act { kind = e.kind, spell = k, at = e.position, dir = SpellInfo.Way(e.value, pitch), by = e.actor, target = e.target, seed = (uint)rng.Range(1, 9999), life = 1.25f };
@@ -65,7 +66,7 @@ namespace Outbreak.Simulation
         {
             s = state; eye = me.head; time += dt; count = 0; lamps.Clear(); calm = g.settings.reducedFlashes ? 0.35f : 1; foreach (Item it in s.items) if (it.kind == ItemKind.Staff && it.where != ItemWhere.Gone) Staff(it);
             foreach (Hazard h in s.hazards) { int i = h.index; if (h.kind != was[i]) { was[i] = h.kind; born[i] = 0; shook[i] = 0; } if (h.kind < HazardKind.Vortex) continue; born[i] += dt; shook[i] = Math.Max(0, shook[i] - dt * 2.5f); if (Vec3.Distance(h.position, eye) > 34) continue; float come = Mathx.Clamp01(born[i] / 0.55f), k = come * Mathx.Clamp01(h.timer / 0.45f); if (h.kind == HazardKind.Vortex) Whirl(h, k, come, dt); else if (h.kind == HazardKind.Grasp) Hands(h, k, dt); else Ward(h, k, come, dt); }
-            for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; default: Ends(a); break; } } Arts(dt); for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); }
+            for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; case EventKind.Stowed: Home(a); break; default: Ends(a); break; } } Arts(dt); for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); }
         }
 
         /// <summary>A staff is never quite dark: its stone burns in the colour of the chosen spell, with a small seal round it.</summary>
@@ -92,6 +93,14 @@ namespace Outbreak.Simulation
                 if (u > 1) continue; Vec3 here = SpellInfo.Bow(a.at, a.dir, a.to, i, head), on = SpellInfo.Bow(a.at, a.dir, a.to, i, Math.Min(1, head + 0.04f)) - here; if (on.SqrLength < 1e-6f) on = a.dir; Orb(here, 0.17f, k.First, 6, 1, i + a.seed); Orb(here, 0.06f, k.Second, 9, 1, i + a.seed + 3); Frame(on.Normalized, out Vec3 x, out Vec3 y); Ring(here, x, y, 0.15f, time * 7 + i, k.Second, 2.4f, 0.9f, 1, a.seed + (uint)i);
                 for (int n = 1; n < 4; n++) { float w = time * 9 + n * 2.1f; Vec3 p = SpellInfo.Bow(a.at, a.dir, a.to, i, Math.Max(0, head - back * 0.22f * n)); Rune(p + (x * (float)Math.Cos(w) + y * (float)Math.Sin(w)) * 0.09f, 0.045f, k.Second, 2.8f, 1 - n * 0.24f, (int)a.seed + n + i * 4); } lamps.Add((here, k.First * 3.4f, 5)); if (rng.Chance(dt * 40)) g.particles.Mote(here, on.Normalized * -0.6f + Any(0.35f), k.First * 4, rng.Range(0.01f, 0.025f), rng.Range(0.2f, 0.6f), 0.1f);
             }
+        }
+
+        /// <summary>A staff that was let go flies back to the belt: a streak of light in a bow, and a small seal that closes where it hangs.</summary>
+        void Home(Act a)
+        {
+            if (a.by >= s.actors.Length || !s.actors[a.by].used) return; Pose p = Of(a.by); SpellInfo k = SpellInfo.Of(0); Vec3 to = p.head + Quat.FromYaw(p.headRot.Yaw) * new Vec3(a.target == 0 ? -0.24f : 0.24f, -0.47f, 0.01f), side = Quat.FromYaw(p.headRot.Yaw) * new Vec3(a.target == 0 ? -0.16f : 0.16f, -0.05f, 0.1f); float u = Ease(Mathx.Clamp01(a.age / 0.28f)), fade = Mathx.Clamp01((a.life - a.age) / 0.3f); Vec3 P(float w) => Vec3.Lerp(a.at, to, w) + side * (float)Math.Sin(w * Math.PI);
+            Vec3 last = P(Math.Max(0, u - 0.6f)); for (int i = 1; i <= 10; i++) { float w = Mathx.Lerp(Math.Max(0, u - 0.6f), u, i / 10f); Vec3 q = P(w); Ribbon(last, q, 0.004f + 0.02f * (i - 1) / 10f, 0.004f + 0.02f * i / 10f, k.First, 3.4f, fade * (i - 1) / 10f, fade * i / 10f, (i - 1) / 10f, i / 10f, i); last = q; } if (u < 1) { Orb(P(u), 0.09f, k.Second, 4, 1, a.seed); lamps.Add((P(u), k.First * 2, 3)); return; }
+            float v = Mathx.Clamp01((a.age - 0.28f) / (a.life - 0.28f)); Ring(to, Vec3.Right, Vec3.Forward, 0.16f - 0.08f * v, time * 4, k.First, 2.2f, 1 - v, 1, a.seed); lamps.Add((to, k.First * (1.5f * (1 - v)), 2.5f));
         }
 
         void Meets(Act a)

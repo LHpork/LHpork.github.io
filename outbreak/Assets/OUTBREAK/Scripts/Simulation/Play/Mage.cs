@@ -19,12 +19,12 @@ namespace Outbreak.Simulation
         public float Mana { get; private set; } public float ManaMost => Me != null && Me.used ? ArtInfo.Mana(Me.mage) : ArtInfo.Mana(B.Level);
         /// <summary>The wheel is open; over: the place it points at, or -1.</summary>
         public bool wheel; public int over = -1; public float wheelFor; /// <summary>For the screens: what has just happened.</summary>
-        public float levelFor, unlockFor, reactFor; public int levelNow; public bool rankNow; public Reaction react; public readonly Queue<int> unlocked = new Queue<int>(); public float gained; public float gainedFor;
+        public float levelFor, reactFor; public int levelNow; public bool rankNow; public Reaction react; public float gained; public float gainedFor;
         float aimIn, toldIn, sentFor; MatchState was; readonly HashSet<int> used = new HashSet<int>(); readonly float[] practised = new float[ArtInfo.Count];
 
         public void Update(float dt)
         {
-            g.AskBook(); g.shelf.Update(dt); toldIn -= dt; sentFor -= dt; levelFor -= dt; reactFor -= dt; gainedFor -= dt; if (gainedFor <= 0) gained = 0; if (unlockFor > 0 && (unlockFor -= dt) <= 0 && unlocked.Count > 0) unlocked.Dequeue(); if (unlockFor <= 0 && unlocked.Count > 0 && levelFor <= 0) { unlockFor = 4; g.sound.Flat("art_unlock", 0.7f, 1, 0, Bus.Interface); }
+            g.AskBook(); g.shelf.Update(dt); toldIn -= dt; sentFor -= dt; levelFor -= dt; reactFor -= dt; gainedFor -= dt; if (gainedFor <= 0) gained = 0;
             if (was != g.State) { was = g.State; Array.Clear(rests, 0, rests.Length); wheel = false; Mana = ManaMost; } Actor a = Me; float quick = a != null && (a.guise & Guise.God) != 0 ? 1.6f : 1; for (int i = 0; i < rests.Length; i++) if (rests[i] > 0) rests[i] -= dt * quick; if (a != null && a.used) { Mana += ArtInfo.Regain(a.mage) * (quick > 1 ? 3 : 1) * dt; if (Math.Abs(Mana - a.mana) > 12 || a.mana < Mana - 5) Mana += (a.mana - Mana) * Math.Min(1, dt * 12); Mana = Mathx.Clamp(Mana, 0, ManaMost); }
             if (g.InMatch && a != null && a.used && g.Client.Rules.magic && !g.Seeks) { int more = B.Book(g.State.seed, a.artBase, a.lore); if (more > 0) { gained += more; gainedFor = 2.5f; g.shelf.dirty = true; } } else if (!g.InMatch && g.Client != null && g.Client.me.arts != B.xp) g.Changed();
             if (!Can) { wheel = false; Scrub(); held = -1; return; } Sign(dt); wheelFor = wheel ? wheelFor + dt : 0;
@@ -67,7 +67,7 @@ namespace Outbreak.Simulation
         public void Finish()
         {
             if (!drawing) return; drawing = false; if (long_ < (flat ? 0.14f : 0.09f)) { Tells(5); Tell(flat ? "Hold the button down and draw the sign of a spell." : "Hold the trigger and draw the sign of a spell in the air."); return; }
-            int art = Signs.Read(px, py, B.Has, false, out _, out int other); if (other >= 0) { ArtInfo o = ArtInfo.Of(other); Lost(o.name + " is not yours yet. Magic level " + o.level + "."); return; } if (art < 0) { Lost("That sign means nothing."); return; } ArtInfo k = ArtInfo.Of(art); if (Rest(art) > 0.05f) { Lost(k.name + ": " + (int)Math.Ceiling(Rest(art)) + " s"); return; } if (Mana + 1 < k.mana) { Lost("Not enough mana for " + k.name + "."); return; }
+            int art = Signs.Read(px, py, false, out _, out int near); if (art < 0) { Lost(near >= 0 ? "Almost " + ArtInfo.Of(near).name + ". Draw it with more care." : "That sign means nothing."); return; } ArtInfo k = ArtInfo.Of(art); if (Rest(art) > 0.05f) { Lost(k.name + ": " + (int)Math.Ceiling(Rest(art)) + " s"); return; } if (Mana + 1 < k.mana) { Lost("Not enough mana for " + k.name + "."); return; }
             made = art; madeFor = 0; g.sound.Flat("gather_" + k.element.ToString().ToLowerInvariant(), 0.5f, 1.25f, 0, Bus.Effects); Body.Shake(Hand, 0.7f, 0.09f); if (k.Kind && k.reach <= 0) { Tells(5); Cast(Hand, art); return; } held = art; heldFor = 0; Tells(4);
         }
         void Lost(string why) { toldIn = 0; Tell(why); made = -1; failedFor = 0; Tells(5); g.sound.Flat("art_empty", 0.5f, 1, 0, Bus.Interface); Body.Shake(Hand, 0.3f, 0.03f); }
@@ -76,7 +76,7 @@ namespace Outbreak.Simulation
         void Tells(int what) { if (Me != null && Me.wand > 0) g.Client.Send(new Command { kind = CommandKind.Wand, hand = Me.wand - 1, target = what }); }
         void Sign(float dt)
         {
-            madeFor += dt; failedFor += dt; if (!Out || !Draws || Me.weaving != 0) { if (Me.weaving == 0 || drawing) Scrub(); return; } if (held >= 0 && (heldFor += dt) > 20) Scrub(); if (drawing && flat) Plane(); if (drawing && (guessIn -= dt) <= 0) { guessIn = 0.15f; guess = px.Count > 5 && long_ > (flat ? 0.3f : 0.15f) ? Signs.Read(px, py, B.Has, true, out _, out int _) : -1; }
+            madeFor += dt; failedFor += dt; if (!Out || !Draws || Me.weaving != 0) { if (Me.weaving == 0 || drawing) Scrub(); return; } if (held >= 0 && (heldFor += dt) > 20) Scrub(); if (drawing && flat) Plane(); if (drawing && (guessIn -= dt) <= 0) { guessIn = 0.15f; guess = px.Count > 5 && long_ > (flat ? 0.3f : 0.15f) ? Signs.Read(px, py, true, out _, out int _) : -1; }
         }
 
         public void Choose(int place) { if (place < 0 || place >= ArtInfo.Slots || B.At(place) < 0) return; if (B.slot != place) { B.slot = (byte)place; g.shelf.dirty = true; g.sound.Flat("art_turn", 0.45f, 1 + place * 0.03f, 0, Bus.Interface); if (Hand >= 0) Body.Shake(Hand, 0.25f, 0.02f); } }
@@ -92,9 +92,9 @@ namespace Outbreak.Simulation
             {
                 case EventKind.ArtCast: { Art art = ArtInfo.Unpack(e.extra, out _); int i = (int)art; ArtInfo k = ArtInfo.Of(art); rests[i] = whole[i] = k.Rest(Me.mage, B.Skills()[i]); Mana = Math.Max(0, Me.mana); Body.flick = 1; used.Add(i); B.casts++; g.shelf.dirty = true; Body.Shake(Hand, Math.Min(1, 0.35f + k.level * 0.004f), 0.05f + k.level * 0.0006f); if (k.Kind && art != Art.MinorHeal && art != Art.MagicShield && Danger()) Practise(i); break; }
                 case EventKind.ArtHit: { int i = e.extra; if (i >= 0 && i < ArtInfo.Count && (e.target >= 0 && !ArtInfo.Of(i).Kind || i == (int)Art.MinorHeal && e.value > 0 || i == (int)Art.MagicShield)) Practise(i); if (i == (int)Art.MagicShield) Body.Shake(-1, 0.6f, 0.08f); break; }
-                case EventKind.ArtDenied: { int i = e.target; if (e.extra == 2) rests[i] = Math.Max(rests[i], e.value); Tell(e.extra switch { 1 => ArtInfo.Of(i).name + " is not yours yet.", 2 => ArtInfo.Of(i).name + " is not back yet.", 3 => "Not enough mana.", 4 => "A hand has to be free for the wand.", _ => "There is no room there." }); g.sound.Flat("art_empty", 0.4f, 1, 0, Bus.Interface); break; }
+                case EventKind.ArtDenied: { int i = e.target; if (e.extra == 2) rests[i] = Math.Max(rests[i], e.value); Tell(e.extra switch { 2 => ArtInfo.Of(i).name + " is not back yet.", 3 => "Not enough mana.", 4 => "A hand has to be free for the wand.", _ => "There is no room there." }); g.sound.Flat("art_empty", 0.4f, 1, 0, Bus.Interface); break; }
                 case EventKind.ArtReaction: react = (Reaction)e.extra; reactFor = 1.6f; B.reactions++; break;
-                case EventKind.ArtLevel: { int to = e.extra; levelNow = to; rankNow = (e.target & 1) != 0; int from = to - (e.target >> 1); levelFor = rankNow ? 5 : 3; for (int i = 0; i < ArtInfo.Count; i++) if (ArtInfo.Of(i).level <= to && ArtInfo.Of(i).level > from) unlocked.Enqueue(i); B.Book(g.State.seed, Me.artBase, Me.lore); g.shelf.dirty = true; g.sound.Flat(rankNow ? "art_rank" : "art_level", 0.8f, 1, 0, Bus.Interface); Body.Shake(-1, 0.8f, 0.4f); g.Changed(); g.Save(); break; }
+                case EventKind.ArtLevel: { int to = e.extra; levelNow = to; rankNow = (e.target & 1) != 0; levelFor = rankNow ? 5 : 3; B.Book(g.State.seed, Me.artBase, Me.lore); g.shelf.dirty = true; g.sound.Flat(rankNow ? "art_rank" : "art_level", 0.8f, 1, 0, Bus.Interface); Body.Shake(-1, 0.8f, 0.4f); g.Changed(); g.Save(); break; }
             }
         }
         bool Danger() { foreach (Actor v in g.State.actors) if (v.used && v.Up && v.Infected && Vec3.Distance(v.pose.head, Body.pose.head) < 22) return true; return false; }

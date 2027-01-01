@@ -129,7 +129,7 @@ namespace Outbreak.Simulation
 
         void Release(Actor a, int hand, Vec3 velocity, bool thrown)
         {
-            int i = a.Item(hand); if (i < 0) return; Item it = state.items[i]; if (Heft.Rolls(it.kind)) { LeftAlone(a, it, hand, velocity); return; } if (thrown) velocity *= Heft.Of(it.kind).Throw; a.Hold(hand, -1); it.where = ItemWhere.World; it.holder = -1; it.position = SafePlace(a.pose.head, a.pose.Hand(hand)); it.velocity = velocity.ClampLength(11) + (thrown ? Vec3.Zero : a.pose.velocity * 0.5f); it.asleep = false; it.rest = 0; it.thrower = a.index; it.thrown = time;
+            int i = a.Item(hand); if (i < 0) return; Item it = state.items[i]; if (Heft.Rolls(it.kind)) { LeftAlone(a, it, hand, velocity); return; } if (it.kind == ItemKind.Staff && Returns(a, hand, it)) return; if (thrown) velocity *= Heft.Of(it.kind).Throw; a.Hold(hand, -1); it.where = ItemWhere.World; it.holder = -1; it.position = SafePlace(a.pose.head, a.pose.Hand(hand)); it.velocity = velocity.ClampLength(11) + (thrown ? Vec3.Zero : a.pose.velocity * 0.5f); it.asleep = false; it.rest = 0; it.thrower = a.index; it.thrown = time;
             Say(thrown ? EventKind.ItemThrown : EventKind.ItemDropped, a.index, i, it.position, velocity.Length);
         }
         Vec3 SafePlace(Vec3 from, Vec3 to) { if (W.SphereCast(from, to, 0.06f, out Hit h, ColliderFlags.Minor)) return h.position; return to; }
@@ -168,7 +168,7 @@ namespace Outbreak.Simulation
                 else if (it.where == ItemWhere.World) { if (Heft.Rolls(it.kind)) { StepCart(it, dt); continue; } if (it.asleep) Kicked(it); if (!it.asleep) Fly(it, dt); if (Precious(it.kind)) Mind(it, dt); }
                 if (it.active) Work(it, dt);
             }
-            foreach (Actor a in state.actors) for (int h = 0; h < 2; h++) handWas[a.index, h] = a.InPlay ? a.pose.Hand(h) : Vec3.Zero;
+            foreach (Actor a in state.actors) if (a.used) Recovers(a, dt); foreach (Actor a in state.actors) for (int h = 0; h < 2; h++) handWas[a.index, h] = a.InPlay ? a.pose.Hand(h) : Vec3.Zero;
         }
 
         /// <summary>What a match needs can not be thrown out of reach: left alone where nobody gets to, it goes back to where it was found.</summary>

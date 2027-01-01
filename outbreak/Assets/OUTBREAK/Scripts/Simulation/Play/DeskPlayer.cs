@@ -229,7 +229,7 @@ namespace Outbreak.Simulation
                 // drawing it up from the belt, gathering (a slow circle), and flinging it out
                 Vec3 rest = new Vec3(side * 0.2f, -0.17f, 0.44f), at = rest; if (g.mage.drawing) { (float x, float y) = g.mage.Pen; float h = Mage.Away_ * (float)Math.Tan(g.settings.field * 0.5f * Mathx.Deg); at = new Vec3(x * h, y * h - 0.03f, Mage.Away_ - 0.34f); } else if (a.weaving != 0) { float s = g.time * 7; at = new Vec3(side * (0.2f + 0.05f * (float)Math.Cos(s)), -0.10f + 0.05f * (float)Math.Sin(s), 0.36f); } else if (B.flick > 0.02f) at = Vec3.Lerp(rest, new Vec3(side * 0.09f, -0.11f, 0.62f), (float)Math.Sin(Math.Min(1, B.flick * 1.15f) * Mathx.Pi)); else if (wandFor < 0.12f) at = new Vec3(-side * 0.13f, -0.44f, 0.16f);
                 rig.to[w] = view * at; rig.quickly[w] = g.mage.drawing ? 40 : a.weaving != 0 ? 14 : 22; B.guided[w] = true; } }
-            if (fire && !g.mage.wheel && !g.mage.Draws && act == DeskAct.None) g.mage.Cast(w); fires = fire = false; int o = 1 - w; if (Holding(o) >= 0) { active = o; if (k.drop && !was.drop) Send(CommandKind.Drop, o, -1); else if (k.hurl && !was.hurl) Throw(o); } if (k.slot == HipKey && was.slot != HipKey) { g.mage.Away(); Hips(a); } return true;
+            if (fire && !g.mage.wheel && !g.mage.Draws && act == DeskAct.None) g.mage.Cast(w); fires = fire = false; int o = 1 - w; if (Holding(o) >= 0) { active = o; if (k.drop && !was.drop) Send(CommandKind.Drop, o, -1); else if (k.hurl && !was.hurl) Throw(o); } else if (k.drop && !was.drop) g.mage.Away(); if (k.slot == HipKey && was.slot != HipKey) { g.mage.Away(); Hips(a); } return true;
         }
 
         // ---- what is in the hands
@@ -240,7 +240,7 @@ namespace Outbreak.Simulation
             if (Wields(a, ref fires, ref fire, dt)) return; int h = active, i = Holding(h); knocked -= dt; if (drew != g.State) { drew = g.State; if (i < 0 && (a.hip[0].kind == ItemKind.Staff || a.hip[1].kind == ItemKind.Staff)) { Hips(a); return; } } Reload(a, dt); if (loading >= 0) return; if (k.slot == HipKey && was.slot != HipKey) { Hips(a); return; } if (k.slot > 0 && k.slot < HipKey && was.slot != k.slot && run != null) FromBelt(run, k.slot - 1); if (k.stow && !was.stow && i >= 0 && Weapon.Is(g.State.items[i].kind)) { Hips(a); return; } if (k.stow && !was.stow && run != null) { if (i >= 0) { if (!B.Belt(h, -1)) g.screens.Say(run.belt.Count >= run.Pockets ? "The belt is full." : "That does not fit on the belt.", 2.5f); } else if (run.belt.Count > 0) FromBelt(run, run.belt.Count - 1); return; }
             if (i >= 0 && act == DeskAct.None)
             {
-                Item it = g.State.items[i]; if (k.drop && !was.drop) { Send(CommandKind.Drop, h, -1); return; } bool thrown = k.hurl && !was.hurl || fires && Thrown(it); if (thrown) { Throw(h); return; }
+                Item it = g.State.items[i]; if (k.drop && !was.drop) { Send(CommandKind.Drop, h, -1); return; } if (it.kind == ItemKind.Staff && k.hurl && !was.hurl) { Send(CommandKind.Drop, h, -1); return; } bool thrown = k.hurl && !was.hurl || fires && Thrown(it); if (thrown) { Throw(h); return; }
                 Weapon w = Weapon.Of(it.kind); if (w != null && !w.Fires) { Live(it, h, fires, dt); Swing(a, fires, h, 1.1f, dt); return; } if (it.active || Useless(it.kind)) return; if (h == Main) main = fire; else other = fire; return;
             }
             Swing(a, fires && act == DeskAct.None && Free(h), h, 1.15f, dt);

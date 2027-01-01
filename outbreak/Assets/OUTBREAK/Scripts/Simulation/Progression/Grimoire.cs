@@ -10,14 +10,15 @@ namespace Outbreak.Simulation
     public sealed class Grimoire
     {
         public const int Version = 1, StarXp = 800; public int xp; public readonly byte[] up = new byte[ArtInfo.Count]; public readonly int[] practice = new int[ArtInfo.Count]; /// <summary>The spells that lie ready, as numbers of the spell + 1. 0 = an empty place.</summary>
-        public readonly byte[] bar = { 1, 0, 0, 0, 0, 0, 0, 0 }; public byte slot; /// <summary>The wand that is shown: the look of a rank, or 255 for the best one there is.</summary>
+        public readonly byte[] bar = { 1, 5, 6, 7, 8, 4, 3, 12 }; public byte slot; /// <summary>The wand that is shown: the look of a rank, or 255 for the best one there is.</summary>
         public byte wand = 255; /// <summary>The match that was booked last, and how much of it. So that leaving and coming back never counts anything twice.</summary>
         public uint seed; public int seen; public int casts, felled, reactions;
 
         public int Level => ArtInfo.LevelOf(xp).level; public MageRank Rank => ArtInfo.RankOf(Level); /// <summary>Experience past the last level becomes stars.</summary>
         public int Stars => Math.Max(0, xp - ArtInfo.Total(ArtInfo.Top)) / StarXp; public byte Look => (byte)Math.Min((int)wand, (int)Rank);
         public static readonly int[] Mastery = { 12, 40, 100, 220, 450 }; public int Known(int art) { int k = 0; while (k < Mastery.Length && practice[art] >= Mastery[k]) k++; return k; }
-        public bool Has(int art) => art >= 0 && art < ArtInfo.Count && Level >= ArtInfo.Of(art).level; public int Spent { get { int n = 0; foreach (byte u in up) n += ArtInfo.Paid(u); return n; } } public int Points => Math.Max(0, Level - 1 - Spent);
+        /// <summary>Every spell there is stands in every grimoire. Experience makes them stronger.</summary>
+        public bool Has(int art) => art >= 0 && art < ArtInfo.Count; public int Spent { get { int n = 0; foreach (byte u in up) n += ArtInfo.Paid(u); return n; } } public int Points => Math.Max(0, Level - 1 - Spent);
         public int Price(int art) => up[art] + 1; public bool CanBetter(int art) => Has(art) && up[art] < ArtInfo.MostUp && Points >= Price(art); public bool Better(int art) { if (!CanBetter(art)) return false; up[art]++; return true; }
         /// <summary>All points back, to be spent again.</summary>
         public void Forget() => Array.Clear(up, 0, up.Length);
@@ -26,9 +27,7 @@ namespace Outbreak.Simulation
         public void Lay(int place, int art) { if (art >= 0 && !Has(art)) return; for (int i = 0; i < bar.Length; i++) if (art >= 0 && bar[i] == art + 1) bar[i] = bar[place]; bar[place] = (byte)(art + 1); }
 
         /// <summary>Books what a match has taught so far. Returns what is new.</summary>
-        public int Book(uint match, int brought, int lore) { if (match != seed) { seed = match; seen = 0; } int more = Math.Max(0, lore - seen); if (more == 0) return 0; seen = lore; int before = Level; xp += more; Unlocked(before); return more; }
-        /// <summary>New spells find an empty place by themselves.</summary>
-        public void Unlocked(int before) { int l = Level; for (int i = 0; i < ArtInfo.Count; i++) { int at = ArtInfo.Of(i).level; if (at <= before || at > l) continue; int free = Array.IndexOf(bar, (byte)0); if (free >= 0 && Array.IndexOf(bar, (byte)(i + 1)) < 0) bar[free] = (byte)(i + 1); } }
+        public int Book(uint match, int brought, int lore) { if (match != seed) { seed = match; seen = 0; } int more = Math.Max(0, lore - seen); if (more == 0) return 0; seen = lore; xp += more; return more; }
 
         public void Io(Wire w)
         {
@@ -39,11 +38,11 @@ namespace Outbreak.Simulation
         /// <summary>Whatever can not be true is put right, and nothing else is touched.</summary>
         public void Clean()
         {
-            xp = Mathx.Clamp(xp, 0, 2000000000); for (int i = 0; i < ArtInfo.Count; i++) { if (practice[i] < 0) practice[i] = 0; if (up[i] > ArtInfo.MostUp || !Has(i)) up[i] = 0; } if (Spent > Level - 1) Forget(); for (int i = 0; i < bar.Length; i++) { if (bar[i] > ArtInfo.Count || bar[i] > 0 && !Has(bar[i] - 1)) bar[i] = 0; for (int k = 0; k < i; k++) if (bar[i] != 0 && bar[k] == bar[i]) bar[i] = 0; } if (slot >= bar.Length) slot = 0; if (wand != 255 && wand > (int)Rank) wand = 255; if (seen < 0) seen = 0; bool none = true; foreach (byte b in bar) none &= b == 0; if (none) bar[0] = 1;
+            xp = Mathx.Clamp(xp, 0, 2000000000); for (int i = 0; i < ArtInfo.Count; i++) { if (practice[i] < 0) practice[i] = 0; if (up[i] > ArtInfo.MostUp) up[i] = 0; } if (Spent > Level - 1) Forget(); for (int i = 0; i < bar.Length; i++) { if (bar[i] > ArtInfo.Count) bar[i] = 0; for (int k = 0; k < i; k++) if (bar[i] != 0 && bar[k] == bar[i]) bar[i] = 0; } if (slot >= bar.Length) slot = 0; if (wand != 255 && wand > (int)Rank) wand = 255; if (seen < 0) seen = 0; bool none = true; foreach (byte b in bar) none &= b == 0; if (none) bar[0] = 1;
         }
         public Grimoire Copy() { Wire w = Wire.Writer(512); Io(w); var g = new Grimoire(); g.Io(Wire.Reader(w.ToArray())); return g; }
         /// <summary>What was learned while the file could not be read, added to what is in the file.</summary>
-        public void Join(Grimoire late) { int before = Level; xp += late.xp; for (int i = 0; i < practice.Length; i++) practice[i] += late.practice[i]; casts += late.casts; felled += late.felled; reactions += late.reactions; if (late.seed != 0) { seed = late.seed; seen = late.seen; } Unlocked(before); Clean(); }
+        public void Join(Grimoire late) { xp += late.xp; for (int i = 0; i < practice.Length; i++) practice[i] += late.practice[i]; casts += late.casts; felled += late.felled; reactions += late.reactions; if (late.seed != 0) { seed = late.seed; seen = late.seen; } Clean(); }
     }
 
     /// <summary>Brings a grimoire from its file and back. It writes only when it knows what was there before.</summary>

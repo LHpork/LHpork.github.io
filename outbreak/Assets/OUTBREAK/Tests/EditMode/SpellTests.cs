@@ -60,6 +60,24 @@ public class SpellTests
         var r = new MatchRules { spells = true }.Copy(); Assert.IsTrue(r.spells); var m = new Match(r, null, 5); for (int i = 0; i < 8; i++) m.Join(i, "S" + i, true); m.Begin(new[] { 3 }); foreach (Actor a in m.Actors) if (a.used) Assert.AreEqual(a.Survivor ? ItemKind.Staff : ItemKind.None, a.hip[1].kind); int cast = 0; for (float t = 0; t < 240 && !m.Over; t += 1 / 30f) { m.Step(1 / 30f); cast += Count(m, EventKind.SpellCast); m.events.Clear(); } TestContext.WriteLine(cast + " spells"); Assert.Greater(cast, 0, "bots use them");
         var h = MatchRules.For(GameMode.HideSeek); h.spells = true; Assert.IsFalse(h.Copy().spells);
     }
+    [Test] public void A_Staff_That_Is_Let_Go_Hangs_At_The_Belt_Again()
+    {
+        void Do(Match x, CommandKind k, int target = -1, Vec3 way = default) => x.Apply(0, new Command { kind = k, hand = 1, target = target, direction = way, time = (uint)(x.time * 1000) });
+        foreach (CommandKind k in new[] { CommandKind.Drop, CommandKind.Throw })
+        {
+            Match m = Two(Creature.Stalker); Actor a = m.Actors[0]; a.hip[0] = a.hip[1] = (ItemKind.None, 0); Staff(m, Spell.Chains, 40); Do(m, k, -1, Vec3.Forward * 8); Assert.Less(a.Item(1), 0); Assert.AreEqual(ItemKind.Staff, a.hip[1].kind, "at the belt"); Assert.AreEqual(40, a.hip[1].charge); Assert.IsFalse(m.state.items.Any(i => i.kind == ItemKind.Staff && i.where != ItemWhere.Gone), "and not on the floor"); Assert.AreEqual(1, Count(m, EventKind.Stowed)); Run(m, 2); Assert.That(a.hip[1].charge, Is.InRange(54, 58), "it fills there too");
+            Do(m, CommandKind.Draw, 1); Item it = m.state.items[a.Item(1)]; Assert.AreEqual(ItemKind.Staff, it.kind); Assert.AreEqual((byte)Spell.Chains, it.mode, "the same spell");
+        }
+        // somebody who falls does not lose it, and no second weapon takes its place
+        Match n = Two(Creature.Brute); Actor b = n.Actors[0]; b.hip[0] = (ItemKind.Baton, 50); b.hip[1] = (ItemKind.None, 0); Staff(n, Spell.Missiles); Item axe = n.Spawn(ItemKind.Axe, b.pose.Hand(0), 0, 1); n.Apply(0, new Command { kind = CommandKind.Take, target = axe.index, hand = 0, time = (uint)(n.time * 1000) }); Assert.GreaterOrEqual(b.Item(0), 0); n.Apply(0, new Command { kind = CommandKind.Stow, hand = 0, target = -1 }); Assert.AreEqual(ItemKind.None, b.hip[1].kind); n.Hurt(b, n.Actors[7], 500, Vec3.Zero); Run(n, 0.2f); Assert.IsFalse(b.Up); Assert.AreEqual(ItemKind.Staff, b.hip[1].kind);
+        // both hips are full: it falls, but it is not lost
+        Match f = Two(Creature.Brute); Actor c = f.Actors[0]; c.hip[0] = (ItemKind.Baton, 50); c.hip[1] = (ItemKind.FlareGun, 1); Item s = Staff(f, Spell.Missiles); Do(f, CommandKind.Drop); Assert.AreEqual(ItemWhere.World, s.where);
+    }
+    [Test] public void At_A_Desk_X_Brings_Staff_And_Wand_Back_To_The_Belt()
+    {
+        using var d = new Sitting(); d.g.Go(5, Difficulty.Normal); Assert.IsTrue(d.Until(() => d.g.Run != null && d.g.InMatch && d.g.Me != null && !d.g.loading, 10)); d.Run(1.5f); InHand(d.g); d.each = () => d.g.magic.Build(d.g.State, d.g.body.pose, d.dt); d.Tap(v => d.k.drop = v); d.Run(0.3f); Actor a = d.g.Me; Assert.Less(a.item0, 0); Assert.Less(a.item1, 0); Assert.IsTrue(a.hip.Any(h => h.kind == ItemKind.Staff)); d.Run(1); d.k.slot = DeskPlayer.HipKey; d.Frame(); d.k.slot = 0; d.Run(0.3f); InHand(d.g); d.Tap(v => d.k.hurl = v); d.Run(0.3f); Assert.IsTrue(d.g.Me.hip.Any(h => h.kind == ItemKind.Staff));
+        d.k.magic = 1 << (int)MagicKey.Wand; d.Frame(); d.k.magic = 0; d.Run(0.5f); Assert.IsTrue(d.g.mage.Out); d.Tap(v => d.k.drop = v); d.Run(0.4f); Assert.IsFalse(d.g.mage.Out, "the wand too");
+    }
     static Item InHand(Game g) { Actor a = g.Me; int i = a.item1 >= 0 ? a.item1 : a.item0; Assert.GreaterOrEqual(i, 0); Item it = g.State.items[i]; Assert.AreEqual(ItemKind.Staff, it.kind); return it; }
     [Test] public void At_A_Desk_A_Click_Casts_And_R_Goes_On([Values] Spell s)
     {
@@ -69,7 +87,7 @@ public class SpellTests
     }
     [Test] public void With_A_Headset_The_Trigger_Casts_Where_The_Hand_Points()
     {
-        using var h = new Headset(); h.g.Go(5, Difficulty.Normal); for (int i = 0; i < 600 && (h.g.Run == null || !h.g.InMatch || h.g.Me == null || h.g.loading); i++) h.Frame(); h.Run(1); Vec3 rest = h.hand[1]; h.hand[1] = new Vec3(0.24f, -0.47f, 0.01f); h.Run(0.3f); h.rig.body.rightGrip = true; h.Run(0.4f); h.hand[1] = rest; h.Run(0.4f); Item it = InHand(h.g); byte was = it.charge; h.rig.rightTrigger = true; h.Frame(); h.Frame(); h.rig.rightTrigger = false; h.Run(0.2f); Assert.Less(InHand(h.g).charge, was - 5); h.rig.rightHigh = true; h.Run(0.1f); h.rig.rightHigh = false; h.Run(0.2f); Assert.AreEqual(1, InHand(h.g).mode); Assert.GreaterOrEqual(h.g.Me.item1, 0, "it stays in the hand");
+        using var h = new Headset(); h.g.Go(5, Difficulty.Normal); for (int i = 0; i < 600 && (h.g.Run == null || !h.g.InMatch || h.g.Me == null || h.g.loading); i++) h.Frame(); h.Run(1); Vec3 rest = h.hand[1]; h.hand[1] = new Vec3(0.24f, -0.47f, 0.01f); h.Run(0.3f); h.rig.body.rightGrip = true; h.Run(0.4f); h.hand[1] = rest; h.Run(0.4f); Item it = InHand(h.g); byte was = it.charge; h.rig.rightTrigger = true; h.Frame(); h.Frame(); h.rig.rightTrigger = false; h.Run(0.2f); Assert.Less(InHand(h.g).charge, was - 5); h.rig.rightHigh = true; h.Run(0.1f); h.rig.rightHigh = false; h.Run(0.2f); Assert.AreEqual(1, InHand(h.g).mode); Assert.GreaterOrEqual(h.g.Me.item1, 0, "it stays in the hand"); h.rig.body.rightGrip = false; h.Run(0.4f); Assert.Less(h.g.Me.item1, 0); Assert.IsTrue(h.g.Me.hip.Any(x => x.kind == ItemKind.Staff), "let go anywhere, it hangs at the belt");
     }
 }
 }
