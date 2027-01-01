@@ -66,7 +66,23 @@ namespace Outbreak.Simulation
         {
             s = state; eye = me.head; time += dt; count = 0; lamps.Clear(); calm = g.settings.reducedFlashes ? 0.35f : 1; foreach (Item it in s.items) if (it.kind == ItemKind.Staff && it.where != ItemWhere.Gone) Staff(it);
             foreach (Hazard h in s.hazards) { int i = h.index; if (h.kind != was[i]) { was[i] = h.kind; born[i] = 0; shook[i] = 0; } if (h.kind < HazardKind.Vortex) continue; born[i] += dt; shook[i] = Math.Max(0, shook[i] - dt * 2.5f); if (Vec3.Distance(h.position, eye) > 34) continue; float come = Mathx.Clamp01(born[i] / 0.55f), k = come * Mathx.Clamp01(h.timer / 0.45f); if (h.kind == HazardKind.Vortex) Whirl(h, k, come, dt); else if (h.kind == HazardKind.Grasp) Hands(h, k, dt); else Ward(h, k, come, dt); }
-            for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; case EventKind.Stowed: Home(a); break; default: Ends(a); break; } } Arts(dt); for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); }
+            for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; case EventKind.Stowed: Home(a); break; default: Ends(a); break; } } Arts(dt); for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); } Temper(me, dt);
+        }
+
+        /// <summary>How much of the view may burn at once. A wand at rest is 0.6, a fine large spell 2; 9 would be nothing but white.</summary>
+        public const float Bearable = 2.2f;
+        /// <summary>How brightly the view burns, before and after it is tempered: for tests.</summary>
+        public float flood, tempered; float temper = 1;
+        static float Fills(Look how) { switch (how) { case Look.Circle: case Look.Shock: case Look.Dome: case Look.Orb: case Look.Hexes: case Look.Snow: case Look.Clock: return 0.2f; case Look.Crack: case Look.Rune: return 0.12f; case Look.Sun: case Look.Ribbon: case Look.Beam: case Look.Blade: return 0.5f; default: return 0.3f; } }
+        /// <summary>One budget for all light of all spells: whatever is cast together, and by however many, the view is never only white. All layers grow softer together, at once, and come back slowly.</summary>
+        void Temper(in Pose me, float dt)
+        {
+            Vec3 ahead = me.headRot.Forward; float sum = 0; for (int i = 0; i < count; i++)
+            {
+                UiPoint a = points[i * 4], b = points[i * 4 + 1], c = points[i * 4 + 2], d = points[i * 4 + 3]; if (Solid((Look)(int)a.sx)) continue; var at = new Vec3((a.x + c.x) * 0.5f, (a.y + c.y) * 0.5f, (a.z + c.z) * 0.5f) - eye; float r2 = at.SqrLength + 0.12f, r = (float)Math.Sqrt(r2); if (Vec3.Dot(at, ahead) < -0.2f * r) continue;
+                Vec3 area = Vec3.Cross(new Vec3(c.x - a.x, c.y - a.y, c.z - a.z), new Vec3(d.x - b.x, d.y - b.y, d.z - b.z)) * 0.5f; sum += Math.Min(2.5f, Math.Abs(Vec3.Dot(area, at)) / (r2 * r)) * a.sy * ((a.color >> 24) + (c.color >> 24)) * (1 / 510f) * Fills((Look)(int)a.sx);
+            }
+            flood = sum; float may = Bearable * (calm < 1 ? 0.5f : 1), aim = sum > may ? may / sum : 1; temper = aim < temper ? aim : Math.Min(aim, temper + dt * 0.8f); tempered = sum * temper; if (temper > 0.995f) return; for (int i = 0; i < count * 4; i++) if (!Solid((Look)(int)points[i].sx)) points[i].sy *= temper;
         }
 
         /// <summary>A staff is never quite dark: its stone burns in the colour of the chosen spell, with a small seal round it.</summary>
@@ -183,10 +199,13 @@ namespace Outbreak.Simulation
         Vec3 Under(Vec3 at) => g.place.world.SphereCast(at, at + Vec3.Down * 4, 0.05f, out Hit h, ColliderFlags.Minor) ? h.position + Vec3.Up * 0.03f : at + Vec3.Down;
         void Put(int c, Vec3 p, float u, float v, Look how, float glow, float shape, float seed, Vec3 color, float strength)
         {
-            float top = Math.Max(1e-3f, Math.Max(color.x, Math.Max(color.y, color.z))); uint q = (uint)(Mathx.Clamp01(strength) * 255) << 24 | (uint)(Mathx.Clamp01(color.x / top) * 255) << 16 | (uint)(Mathx.Clamp01(color.y / top) * 255) << 8 | (uint)(Mathx.Clamp01(color.z / top) * 255); points[count * 4 + c] = new UiPoint { x = p.x, y = p.y, z = p.z, u = u, v = v, sx = (float)how, sy = glow * top, r = shape, mode = how == Look.Circle && design > 0 ? design + 16384 * ((int)seed & 3) : seed, color = q };
+            float top = Math.Max(1e-3f, Math.Max(color.x, Math.Max(color.y, color.z))); uint q = (uint)(Mathx.Clamp01(strength) * 255) << 24 | (uint)(Mathx.Clamp01(color.x / top) * 255) << 16 | (uint)(Mathx.Clamp01(color.y / top) * 255) << 8 | (uint)(Mathx.Clamp01(color.z / top) * 255); points[count * 4 + c] = new UiPoint { x = p.x, y = p.y, z = p.z, u = u, v = v, sx = (float)how, sy = glow * top * (hush >= 1 || Solid(how) ? 1 : how == Look.Ribbon || how == Look.Circle ? (float)Math.Sqrt(hush) : hush), r = shape, mode = how == Look.Circle && design > 0 ? design + 16384 * ((int)seed & 3) : seed, color = q };
         }
+        static bool Solid(Look how) => how == Look.Hole || how == Look.Rock || how == Look.Planet || how == Look.Smoke || how == Look.Window || how == Look.Eye;
+        /// <summary>How bright the layers at the tip of a wand are. Great spells lay many over each other, and only softer ones leave their seal to be seen.</summary>
+        float hush = 1; void Hush(int level, bool own) => hush = Mathx.Lerp(1, own ? 0.30f : 0.55f, Mathx.Clamp01(level / 200f));
         /// <summary>A face that fills the view must not blind: the larger it stands before the eye, the softer it shines. Solid things (holes, rocks, planets) stay as they are.</summary>
-        float Soft(Vec3 at, Vec3 x, Look how) { if (how == Look.Hole || how == Look.Rock || how == Look.Planet || how == Look.Smoke || how == Look.Window || how == Look.Eye) return 1; float much = x.Length / ((at - eye).Length + 0.4f); return much < 1.1f ? 1 : (float)Math.Pow(1.1f / much, 0.8f); }
+        float Soft(Vec3 at, Vec3 x, Look how) { if (Solid(how)) return 1; float much = x.Length / ((at - eye).Length + 0.4f); return much < 1.1f ? 1 : (float)Math.Pow(1.1f / much, 0.8f); }
         void Face(Vec3 at, Vec3 x, Vec3 y, Look how, Vec3 color, float glow, float strength, float shape, float seed) { if (count >= Most || strength < 0.004f) return; strength *= Soft(at, x, how); for (int c = 0; c < 4; c++) { float u = c == 1 || c == 2 ? 1 : -1, v = c >= 2 ? 1 : -1; Put(c, at + x * u + y * v, u, v, how, glow, shape, seed, color, strength); } count++; }
         void Ring(Vec3 at, Vec3 x, Vec3 y, float r, float turn, Vec3 color, float glow, float strength, float drawn, uint seed) { float c = (float)Math.Cos(turn) * r, s_ = (float)Math.Sin(turn) * r; Face(at, x * c + y * s_, y * c - x * s_, Look.Circle, color, glow, strength, drawn, seed % 64); }
         void Ring(Vec3 at, Vec3 x, Vec3 y, float r, float turn, Vec3 color, float glow, float strength, float drawn, int seed) => Ring(at, x, y, r, turn, color, glow, strength, drawn, (uint)seed);

@@ -98,7 +98,7 @@ namespace Outbreak.Simulation
 
         void Gathers(int i, Actor a, float dt)
         {
-            ArtInfo k = ArtInfo.Of(a.weaving - 1); As(a.weaving - 1); float whole = Math.Max(0.06f, gathers[i]), t = Mathx.Clamp01(gather[i] / whole), e = t * t * (3 - 2 * t); Vec3 tip = Point_(i), way = Aim(i); int tier = Tier(i); bool own = i == g.Seat; float big = (own ? 0.55f : 1) * (0.7f + k.level / 180f); Vec3 c = k.First, h = k.Second; uint seed = (uint)(i * 91 + a.weaving * 13); Frame(way, out Vec3 x, out Vec3 y); float beat = beats[i] += dt;
+            ArtInfo k = ArtInfo.Of(a.weaving - 1); As(a.weaving - 1); Hush(ArtInfo.Of(a.weaving - 1).level, i == g.Seat); float whole = Math.Max(0.06f, gathers[i]), t = Mathx.Clamp01(gather[i] / whole), e = t * t * (3 - 2 * t); Vec3 tip = Point_(i), way = Aim(i); int tier = Tier(i); bool own = i == g.Seat; float big = (own ? 0.55f : 1) * (0.7f + k.level / 180f); Vec3 c = k.First, h = k.Second; uint seed = (uint)(i * 91 + a.weaving * 13); Frame(way, out Vec3 x, out Vec3 y); float beat = beats[i] += dt;
             Lamp(tip, c, (1.5f + 5 * e) * (0.9f + 0.1f * Sin(time * 21)), 3 + 3 * e); int strands = N(4 + tier, tip); for (int n = 0; n < strands; n++)
             {   // it is drawn in from all round, each element in its own way
                 float u = (Rnd(seed, n) + time * (1.1f + 0.5f * Rnd(seed, n + 9))) % 1, r = big * 0.42f * (1 - u) * (1 - u * 0.3f), w = Rnd(seed, n + 5) * Tau + u * 3.2f; Vec3 from = tip + (x * Cos(w) + y * Sin(w)) * r + way * (0.10f * big * Sin(w * 2)), to = tip + (x * Cos(w + 0.55f) + y * Sin(w + 0.55f)) * (r * 0.72f); float f = Sin(u * (float)Math.PI) * e;
@@ -125,7 +125,7 @@ namespace Outbreak.Simulation
         }
         void Flies(Play_ p, ArtInfo k, float dt)
         {
-            float t = p.age / 0.5f, f = Mathx.Clamp01(1 - t); f *= f; bool own = p.by == g.Seat; float big = (own ? 0.55f : 1) * (0.75f + k.level / 200f); Vec3 c = k.First, h = k.Second; Frame(p.dir, out Vec3 x, out Vec3 y); if (f > 0)
+            float t = p.age / 0.5f, f = Mathx.Clamp01(1 - t); f *= f; bool own = p.by == g.Seat; Hush(k.level, own); float big = (own ? 0.55f : 1) * (0.75f + k.level / 200f); Vec3 c = k.First, h = k.Second; Frame(p.dir, out Vec3 x, out Vec3 y); if (f > 0)
             {   // the stroke of the wand, and what bursts out of its tip
                 Vec3 o = p.at - p.dir * 0.10f, last = default; for (int i = 0; i <= 9; i++) { float u = i / 9f, w = Mathx.Lerp(2.6f, 0.2f, u) - p.age * 1.5f, r = 0.24f * big * (1.1f - 0.6f * u); Vec3 q = o + (x * Cos(w) + y * Sin(w)) * r + p.dir * (0.16f * u * big); if (i > 0) Ribbon(last, q, 0.018f * big * (u - 0.1f), 0.018f * big * u, c, 4.2f, f * (u - 0.1f), f * u, u, u, p.seed % 50); last = q; }
                 Face(p.at + p.dir * (0.1f + 0.5f * t), x * (0.34f * big * Ease(t) + 0.04f), y * (0.34f * big * Ease(t) + 0.04f), Look.Shock, c, 2.6f, f, 0.4f, p.seed % 60); Orb(p.at, 0.34f * big * (1 - 0.5f * t), c, 6 * p.bright, f, p.seed); Lamp(p.at, c, 8 * p.bright * f, 7);

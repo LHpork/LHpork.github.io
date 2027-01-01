@@ -65,6 +65,7 @@ public class MagicPlayTests
             if (n % 6 == 0) { Actor a = gods[n / 6 % gods.Count]; a.immune = 9; a.mana = ArtInfo.Mana(250); Array.Clear(a.rests, 0, a.rests.Length); if (a.weaving == 0 && a.wand > 0) { int art = rng.Range(0, ArtInfo.Count); if (art != (int)Art.Blink) { m.Apply(a.index, new Command { kind = CommandKind.Art, hand = a.wand - 1, target = art, position = a.pose.Hand(a.wand - 1), direction = Vec3.FromYaw(a.index) }); casts++; } } }
             s.Frame(); watch.Restart(); s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); double took = watch.Elapsed.TotalMilliseconds; if (n > 120) { worst = Math.Max(worst, took); sum += took; } most = Math.Max(most, s.g.magic.count); n++;
             if (n % 30 == 0) for (int i = 0; i < s.g.magic.count * 4; i++) { UiPoint p = s.g.magic.points[i]; Assert.IsTrue(!float.IsNaN(p.x + p.y + p.z + p.sy) && !float.IsInfinity(p.x + p.y + p.z + p.sy), "a face without a place"); }
+            Assert.LessOrEqual(s.g.magic.tempered, Outbreak.Simulation.Magic.Bearable * 1.001f, "eight together do not blind either");
         }
         TestContext.Progress.WriteLine($"quality {quality}: {casts} spells, most faces {most}, a frame {sum / (n - 120):0.00} ms, worst {worst:0.0} ms"); Assert.Greater(casts, 60); Assert.LessOrEqual(most, Outbreak.Simulation.Magic.Most); Assert.Less(sum / (n - 120), 4);
         for (int i = 1; i < gods.Count; i++) gods[i].used = false; s.each = () => s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); s.Run(40); foreach (Weave w in m.state.weaves) Assert.IsFalse(w.On, $"{w.Art} is still there"); m.Apply(me.index, new Command { kind = CommandKind.Wand, hand = me.wand - 1, target = 2 }); s.Run(2); Assert.Less(s.g.magic.count, 120, "what is left is only the glow round oneself");
@@ -73,10 +74,10 @@ public class MagicPlayTests
     /// <summary>A room full of creatures, wave after wave, and every spell in turn: nothing may break, and the picture must have a place for each.</summary>
     [Test] public void Every_Spell_In_An_Arena_With_Waves([Values(0, 11, 22)] int from)
     {
-        using var s = new Sitting(); s.g.Go(5, Difficulty.Normal); Assert.IsTrue(s.Until(() => s.g.Run != null && s.g.InMatch && s.g.Me != null && !s.g.loading, 10)); Match m = s.g.Hosted; Actor me = m.state.actors[s.g.Seat]; int most = 0, seen = 0; s.each = () => { s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); most = Math.Max(most, s.g.magic.count); foreach (Actor a in m.state.actors) if (a.used) seen = Math.Max(seen, a.index); };
+        using var s = new Sitting(); s.g.Go(5, Difficulty.Normal); Assert.IsTrue(s.Until(() => s.g.Run != null && s.g.InMatch && s.g.Me != null && !s.g.loading, 10)); Match m = s.g.Hosted; Actor me = m.state.actors[s.g.Seat]; int most = 0, seen = 0; float lit = 0; s.each = () => { s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); most = Math.Max(most, s.g.magic.count); lit = Math.Max(lit, s.g.magic.tempered); foreach (Actor a in m.state.actors) if (a.used) seen = Math.Max(seen, a.index); };
         m.Teach(me, ArtInfo.Total(250), new byte[ArtInfo.Count], (byte)MageRank.God); m.Apply(me.index, new Command { kind = CommandKind.Wand, hand = 1, target = 1 });
         for (int art = from; art < from + 11; art++) { me.mana = ArtInfo.Mana(250); Array.Clear(me.rests, 0, me.rests.Length); Match.Mend(me); me.life = Life.Active; me.immune = 60; m.Apply(me.index, new Command { kind = CommandKind.Art, hand = 1, target = art, position = Mage.Tip(me.pose.right, me.pose.rightRot), direction = me.pose.headRot.Forward }); s.Run(5); }
-        Assert.GreaterOrEqual(seen, MatchState.Players, "more creatures than players were there"); Assert.LessOrEqual(most, Outbreak.Simulation.Magic.Most); TestContext.Progress.WriteLine($"most faces {most}, highest seat {seen}");
+        Assert.GreaterOrEqual(seen, MatchState.Players, "more creatures than players were there"); Assert.LessOrEqual(most, Outbreak.Simulation.Magic.Most); Assert.LessOrEqual(lit, Outbreak.Simulation.Magic.Bearable * 1.001f, "the view is never only white"); TestContext.Progress.WriteLine($"most faces {most}, highest seat {seen}");
     }
 
     // ---- signs
