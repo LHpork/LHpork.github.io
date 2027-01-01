@@ -18,7 +18,7 @@ namespace Outbreak.Simulation
 
         void Arcana(in Pose me)
         {
-            bool open = Wiz.wheel, tells = Wiz.levelFor > 0 || Wiz.unlockFor > 0 || Wiz.reactFor > 0 || Wiz.gainedFor > 0; wheel.shown = open; rise.shown = tells && !menu && !g.loading; if (!open && !rise.shown) return; Vec3 f = Vec3.FromYaw(me.headRot.Yaw); if (g.desk != null)
+            bool open = Wiz.wheel, tells = Wiz.levelFor > 0 || Wiz.unlockFor > 0 || Wiz.reactFor > 0 || Wiz.gainedFor > 0; wheel.shown = open; rise.shown = tells && !open && !menu && !g.loading; if (!open && !rise.shown) return; Vec3 f = Vec3.FromYaw(me.headRot.Yaw); if (g.desk != null)
             {
                 Vec3 look = me.headRot.Forward, up = me.headRot.Up; float tall = 2 * (float)Math.Tan(S.field * 0.5f * Mathx.Deg) * 0.45f; wheel.ui.unit = tall * 0.6f / 720; wheel.Face(me.head + look * 0.45f, look * -1, up); rise.ui.unit = tall * 0.27f / 360; rise.Face(me.head + look * 0.45f + up * (tall * 0.28f), look * -1, up); return;
             }

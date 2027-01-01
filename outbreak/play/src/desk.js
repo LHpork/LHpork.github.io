@@ -14,7 +14,7 @@ export class Desk {
     c.addEventListener('wheel', (e) => { if (!this.on) return; e.preventDefault(); this.wheel += Math.sign(e.deltaY); }, { passive: false });
     addEventListener('mousemove', (e) => { if (this.mine || this.loose) { this.x += e.movementX; this.y += e.movementY; } this.px = e.clientX / Math.max(1, c.clientWidth) * 2 - 1; this.py = 1 - e.clientY / Math.max(1, c.clientHeight) * 2; }); c.addEventListener('contextmenu', (e) => e.preventDefault());
     // Esc takes the mouse away from the page before the page hears of it: that is the wish for the menu.
-    document.addEventListener('pointerlockchange', () => { if (this.mine) { this.had = true; this.loose = false; } else if (this.on && this.had && !this.free && !this.giving) this.taps.add('Escape'); this.giving = false; this.#tell(); });
+    document.addEventListener('pointerlockchange', () => { if (this.mine) { this.had = true; this.loose = false; } else if (this.on && this.had && !this.free && !this.giving && !this.touch.used) this.taps.add('Escape'); this.giving = false; this.#tell(); });
   }
   get mine() { return document.pointerLockElement === this.canvas; }
   /** The game wants a pointer. */

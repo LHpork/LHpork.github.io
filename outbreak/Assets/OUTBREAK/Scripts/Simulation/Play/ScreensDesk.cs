@@ -30,7 +30,7 @@ namespace Outbreak.Simulation
         {
             Vec3 f = me.headRot.Forward, up = me.headRot.Up; float half = (float)Math.Tan(S.field * 0.5f * Mathx.Deg); if (Decides || page == Page.Read) { float tall = front.height * front.ui.unit, wide = front.width * front.ui.unit; front.over = true; front.Face(me.head + f * Math.Max(tall / (half * 1.5f), wide / (half * 1.8f * g.desk.aspect)), f * -1, up); }
             if (page == Page.Way) front.shown = false;      // the order stands in the corner already
-            words.shown &= !Decides; float far = words.height * words.ui.unit / (half * 0.4f); words.Face(me.head + f * far - up * (far * half * 0.58f), f * -1, up);
+            words.shown &= !Decides; float far = words.height * words.ui.unit / (half * 0.4f); bool wand = g.Me != null && g.Me.wand > 0 && Wiz.Can; words.Face(me.head + f * far - up * (far * half * (wand ? 0.36f : 0.58f)), f * -1, up);
         }
 
         /// <summary>The plate lies exactly over the picture, 1080 units from top to bottom.</summary>
