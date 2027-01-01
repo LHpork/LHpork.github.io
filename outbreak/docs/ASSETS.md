@@ -28,9 +28,13 @@ Everything the player sees and hears lives in `Assets/OUTBREAK/Resources` (about
 | Saira Stencil One, Barlow Condensed, Share Tech Mono, Special Elite, Permanent Marker | Lettering | SIL Open Font License or Apache 2.0; the texts are in `Tools/Art/fonts` |
 | [PeerJS](https://peerjs.com) 1.x | Introduces browsers to each other (browser version only) | MIT, `play/vendor/peerjs.LICENSE.txt` |
 | .NET 8 runtime | Runs the game in the browser | MIT |
+| [Grab3D](https://grab3d.com): [Grey Wolf](https://grab3d.com/models/animals/wolf/), [Red Deer Stag](https://grab3d.com/models/animals/red-deer-stag/), [Arabian Horse](https://grab3d.com/models/animals/arabian-horse/) | Bodies of the wolves, the stag and the horses that magic calls. `real.py` makes them lighter, gives them bones and paints the horse as coal and embers. Its author states that they were made with the help of AI and finished by hand | CC0 |
+| [Quaternius](https://quaternius.com), [Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html) | How those animals gallop, walk, leap, stand and look about (`Tools/Art/moves`); `moves.py` carries it over to their bones | CC0 |
+| ["Raven" and "Bald Eagle"](https://vinish.dev/free-3d-models/premium-birds) by vinish.dev | How the birds fly, glide and bank; changed by `moves.py` to fit other birds | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| Generated photographs (`Tools/Art/photos`) | Plumage of the birds, rags of the hooded shades, glowing embers | made for this game with an AI image generator |
 | Unity packages | see [BUILD.md](BUILD.md#packages) | Unity Companion License |
 
-All music, alarms, interface sounds and small electronics are synthesised by `synth.py` and `music.py`. All meshes, creatures and characters are original.
+All music, alarms, interface sounds and small electronics are synthesised by `synth.py` and `music.py`. All other meshes, creatures and characters are original.
 
 ## Making it again
 

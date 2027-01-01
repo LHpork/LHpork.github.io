@@ -19,7 +19,8 @@ namespace Outbreak.Simulation
         internal static Vec3 At(byte[] b, int o) => new Vec3(BitConverter.ToSingle(b, o), BitConverter.ToSingle(b, o + 4), BitConverter.ToSingle(b, o + 8));
     }
 
-    public struct Bone { public string name; public int parent; public Vec3 rest; }
+    public struct Bone { public string name; public int parent; public Vec3 rest; /// <summary>What the whole body can do: on its first bone only, and only for bodies that come with movements.</summary>
+        public Moves moves; }
 
     /// <summary>A body as the art tools write it (Tools/Art/figure.py): 32 bytes a point, and the bones they hang on.</summary>
     public sealed class FigureFile
@@ -34,7 +35,7 @@ namespace Outbreak.Simulation
             int n = BitConverter.ToInt32(b, 12), v = m.points * Stride, i = m.corners * 2; if (n < 1 || n > 64 || m.points < 0 || m.corners < 0 || 44L + v + i + n * 32 > b.Length) throw new FormatException("a figure that ends too soon");
             m.vertices = new byte[v]; Buffer.BlockCopy(b, 44, m.vertices, 0, v); m.indices = new byte[i]; Buffer.BlockCopy(b, 44 + v, m.indices, 0, i); m.bones = new Bone[n];
             for (int k = 0; k < n; k++) { int o = 44 + v + i + k * 32, l = 0; while (l < 16 && b[o + l] != 0) l++; m.bones[k] = new Bone { name = Encoding.ASCII.GetString(b, o, l), parent = BitConverter.ToInt32(b, o + 16), rest = ModelFile.At(b, o + 20) }; if (m.bones[k].parent >= k) throw new FormatException("a bone before its parent"); }
-            return m;
+            m.bones[0].moves = Moves.Read(b, 44 + v + i + n * 32, n); return m;
         }
     }
 
