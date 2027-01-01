@@ -70,6 +70,15 @@ public class MagicPlayTests
         for (int i = 1; i < gods.Count; i++) gods[i].used = false; s.each = () => s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); s.Run(40); foreach (Weave w in m.state.weaves) Assert.IsFalse(w.On, $"{w.Art} is still there"); m.Apply(me.index, new Command { kind = CommandKind.Wand, hand = me.wand - 1, target = 2 }); s.Run(2); Assert.Less(s.g.magic.count, 120, "what is left is only the glow round oneself");
     }
 
+    /// <summary>A room full of creatures, wave after wave, and every spell in turn: nothing may break, and the picture must have a place for each.</summary>
+    [Test] public void Every_Spell_In_An_Arena_With_Waves([Values(0, 11, 22)] int from)
+    {
+        using var s = new Sitting(); s.g.Go(5, Difficulty.Normal); Assert.IsTrue(s.Until(() => s.g.Run != null && s.g.InMatch && s.g.Me != null && !s.g.loading, 10)); Match m = s.g.Hosted; Actor me = m.state.actors[s.g.Seat]; int most = 0, seen = 0; s.each = () => { s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); most = Math.Max(most, s.g.magic.count); foreach (Actor a in m.state.actors) if (a.used) seen = Math.Max(seen, a.index); };
+        m.Teach(me, ArtInfo.Total(250), new byte[ArtInfo.Count], (byte)MageRank.God); m.Apply(me.index, new Command { kind = CommandKind.Wand, hand = 1, target = 1 });
+        for (int art = from; art < from + 11; art++) { me.mana = ArtInfo.Mana(250); Array.Clear(me.rests, 0, me.rests.Length); Match.Mend(me); me.life = Life.Active; me.immune = 60; m.Apply(me.index, new Command { kind = CommandKind.Art, hand = 1, target = art, position = Mage.Tip(me.pose.right, me.pose.rightRot), direction = me.pose.headRot.Forward }); s.Run(5); }
+        Assert.GreaterOrEqual(seen, MatchState.Players, "more creatures than players were there"); Assert.LessOrEqual(most, Outbreak.Simulation.Magic.Most); TestContext.Progress.WriteLine($"most faces {most}, highest seat {seen}");
+    }
+
     // ---- signs
 
     /// <summary>A sign as a hand draws it: turned, stretched, trembling, begun late and ended early.</summary>

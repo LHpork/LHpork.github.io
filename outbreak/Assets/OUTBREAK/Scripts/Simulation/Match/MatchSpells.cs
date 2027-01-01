@@ -83,14 +83,14 @@ namespace Outbreak.Simulation
         /// <summary>Whether a barrier stands between the two.</summary>
         bool Warded(Actor v, Actor by) { foreach (Hazard h in state.hazards) if (h.kind == HazardKind.Ward && Vec3.Distance(v.pose.Chest, h.position + Vec3.Up * 0.6f) < h.radius + 0.1f && (by == null || Vec3.FlatDistance(by.pose.head, h.position) > h.radius * 0.6f)) return true; return false; }
 
-        /// <summary>What was used comes back, slowly, as long as the staff is held.</summary>
         /// <summary>A staff is bound to whoever carries it: let go, thrown or lost in a fall, it is back at the belt at once. Only when weapons hang at both hips does it fall like anything else.</summary>
         bool Returns(Actor a, int hand, Item it)
         {
             int s = !a.Survivor ? -1 : a.hip[1].kind == ItemKind.None ? 1 : a.hip[0].kind == ItemKind.None ? 0 : -1; if (s < 0) return false; a.hip[s] = (ItemKind.Staff, it.charge); hung[a.index, s] = it.mode; Say(EventKind.Stowed, a.index, s, a.pose.Hand(hand), 1, (int)ItemKind.Staff); Vanish(it); return true;
         }
         /// <summary>Which spell a staff at the belt was turned to, and how long until it has gathered a little more.</summary>
-        readonly byte[,] hung = new byte[MatchState.Players, 2]; readonly float[] gathers = new float[MatchState.Players]; void Recovers(Actor a, float dt) { if ((gathers[a.index] -= dt) > 0) return; gathers[a.index] = 0.125f; for (int s = 0; s < 2; s++) if (a.hip[s].kind == ItemKind.Staff && a.hip[s].charge < 100) a.hip[s].charge++; }
+        readonly byte[,] hung = new byte[MatchState.Actors, 2]; readonly float[] gathers = new float[MatchState.Actors]; void Recovers(Actor a, float dt) { if ((gathers[a.index] -= dt) > 0) return; gathers[a.index] = 0.125f; for (int s = 0; s < 2; s++) if (a.hip[s].kind == ItemKind.Staff && a.hip[s].charge < 100) a.hip[s].charge++; }
+        /// <summary>What was used comes back, slowly, as long as the staff is held.</summary>
         void StepStaff(Item it, float dt) { it.timer -= dt; if (it.timer > 0) return; it.timer = 0.125f; if (it.charge < 100) it.charge++; }
     }
 }
