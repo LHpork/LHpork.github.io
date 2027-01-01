@@ -32,9 +32,9 @@ namespace Outbreak.Simulation
         public int WandHand(Actor a) => a.wand - 1;
         /// <summary>Takes the wand from the belt, into a hand that is free.</summary>
         bool TakeWand(Actor a, int hand) { if (!Magic || !a.Up || !a.Survivor || hand < 0 || hand > 1) return false; if (a.Item(hand) >= 0) { if (!Weapon.Is(state.items[a.Item(hand)].kind)) return false; Stow(a, hand); if (a.Item(hand) >= 0) return false; } if (a.wand == hand + 1) return true; a.wand = (byte)(hand + 1); Say(EventKind.WandOut, a.index, hand, a.pose.Hand(hand)); return true; }
-        void DropWand(Actor a) { if (a.wand == 0) return; int h = a.wand - 1; a.wand = 0; if (a.weaving != 0) Break_(a); Say(EventKind.WandAway, a.index, h, a.pose.Hand(h)); }
+        void DropWand(Actor a) { if (a.wand == 0) return; int h = a.wand - 1; a.wand = 0; a.guise &= ~(Guise.Draws | Guise.Holds); if (a.weaving != 0) Break_(a); Say(EventKind.WandAway, a.index, h, a.pose.Hand(h)); }
         void Break_(Actor a) { a.mana = Math.Min(ArtInfo.Mana(a.mage), a.mana + ArtInfo.Of(a.weaving - 1).mana * 0.7f); a.weaving = 0; }
-        void WandAt(Actor a, int hand, int take) { if (take == 1) TakeWand(a, hand); else if (a.wand == hand + 1 || take == 2) DropWand(a); }
+        void WandAt(Actor a, int hand, int take) { if (take >= 3) { if (a.wand != hand + 1) return; a.guise &= ~(Guise.Draws | Guise.Holds); if (take == 3) a.guise |= Guise.Draws; else if (take == 4) a.guise |= Guise.Holds; return; } if (take == 1) TakeWand(a, hand); else if (a.wand == hand + 1 || take == 2) DropWand(a); }
 
         bool Near(Actor a, ref Vec3 from, ref Vec3 dir) { if (!(dir.SqrLength > 0.01f)) return false; dir = dir.Normalized; if (Vec3.Distance(from, a.pose.head) > 1.9f) from = a.wand > 0 ? a.pose.Hand(a.wand - 1) : a.pose.Chest; if (W.SphereCast(a.pose.head, from, 0.02f, out Hit _, ColliderFlags.Minor)) from = a.pose.Chest + dir * 0.1f; return true; }
 
@@ -44,7 +44,7 @@ namespace Outbreak.Simulation
             if (!Magic || !a.Survivor || which < 0 || which >= ArtInfo.Count || state.phase == MatchPhase.Results) return; ArtInfo k = ArtInfo.Of(which); void No(int why) => Say(EventKind.ArtDenied, a.index, which, from, a.rests[which], why, a.index);
             if (a.mage < k.level) { No(1); return; } if (a.weaving != 0) return; if (a.rests[which] > 0.06f) { No(2); return; } if (a.mana + 0.5f < k.mana) { No(3); return; }
             if (a.wand == 0 && !TakeWand(a, hand) && !TakeWand(a, 1 - hand)) { No(4); return; } if (!Near(a, ref from, ref dir)) return;
-            a.mana = Math.Max(0, a.mana - k.mana); a.weaving = (byte)(which + 1); a.weaveLeft = k.Wind(a.mage, a.skill[which]) * ((a.guise & Guise.God) != 0 ? 0.6f : 1); a.artFrom = from; a.artDir = dir; if (a.weaveLeft > 0.16f) Say(EventKind.ArtCharge, a.index, -1, from, a.weaveLeft, which);
+            a.mana = Math.Max(0, a.mana - k.mana); a.guise &= ~(Guise.Draws | Guise.Holds); a.weaving = (byte)(which + 1); a.weaveLeft = k.Wind(a.mage, a.skill[which]) * ((a.guise & Guise.God) != 0 ? 0.6f : 1); a.artFrom = from; a.artDir = dir; if (a.weaveLeft > 0.16f) Say(EventKind.ArtCharge, a.index, -1, from, a.weaveLeft, which);
         }
         void AimArt(Actor a, Vec3 from, Vec3 dir) { if (!Near(a, ref from, ref dir)) return; a.artFrom = from; a.artDir = dir; }
 

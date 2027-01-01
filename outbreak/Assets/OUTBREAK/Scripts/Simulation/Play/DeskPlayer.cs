@@ -208,20 +208,28 @@ namespace Outbreak.Simulation
         /// <summary>The wheel of spells takes the mouse as long as it is open; the spellbook opens like the menu.</summary>
         void Spells(float dt)
         {
-            Pressed = k.pressed; Mage m = g.mage; if (P(MagicKey.Book) && !g.screens.Binding) g.screens.Spellbook(); if (!In || Cursor || !m.Can) { if (m.wheel) m.Close(); return; } bool open = M(MagicKey.Wheel); if (open && !m.wheel && P(MagicKey.Wheel)) { m.Open(); wx = wy = 0; }
+            Pressed = k.pressed; Mage m = g.mage; if (P(MagicKey.Book) && !g.screens.Binding) g.screens.Spellbook(); if (!In || Cursor || !m.Can) { if (m.wheel) { if (m.Draws) m.wheel = false; else m.Close(); } m.Scrub(); return; } bool open = M(MagicKey.Wheel); if (open && !m.wheel && P(MagicKey.Wheel)) { m.Open(); wx = wy = 0; }
+            if (m.Draws) { Draws_(m, open, dt); return; }
             if (m.wheel) { wx = Mathx.Clamp(wx + k.lookX * 4, -1, 1); wy = Mathx.Clamp(wy - k.lookY * 4, -1, 1); float l = (float)Math.Sqrt(wx * wx + wy * wy); if (l > 1) { wx /= l; wy /= l; } m.Turn(wx, wy); k.lookX = k.lookY = 0; if (!open || k.fire && !was.fire) { m.Close(); k.fire = false; } }
             if (P(MagicKey.Wand)) { if (m.Out) m.Away(); else m.Draw(Holding(Main) < 0 ? Main : Holding(1 - Main) < 0 ? 1 - Main : Main); } if (P(MagicKey.Next)) m.Step(1); if (P(MagicKey.Last)) m.Step(-1); if (P(MagicKey.Cast)) m.Cast(Holding(Main) < 0 ? Main : Holding(1 - Main) < 0 ? 1 - Main : Main); if (m.Out && k.scroll != 0) m.Step(k.scroll > 0 ? 1 : -1);
             if (m.Out && k.slot > 0 && k.slot <= ArtInfo.Slots) { if (was.slot != k.slot) m.Choose(k.slot - 1); k.slot = 0; }
             int w = Me.wand - 1; if (w < 0) { wandFor = 0; return; } wandFor += dt; rig.upright[w] = true;
         }
+        bool drew_;
+        /// <summary>The left button is held while the mouse draws the sign of a spell; the view waits. The next click throws it. The key of the wheel shows all signs.</summary>
+        void Draws_(Mage m, bool open, float dt)
+        {
+            if (open && !m.wheel) m.Open(); else if (!open) m.wheel = false; if (P(MagicKey.Wand)) { if (m.Out) m.Away(); else m.Draw(Holding(Main) < 0 ? Main : Holding(1 - Main) < 0 ? 1 - Main : Main); } int w = Me.wand - 1; if (w < 0) { wandFor = 0; return; } wandFor += dt; rig.upright[w] = true; bool fire = k.fire && act == DeskAct.None;
+            if (fire && !drew_) { if (m.held >= 0) m.Loose(); else { m.Begin(); m.Trace(0, 0); } } if (P(MagicKey.Next)) m.Scrub(); if (m.drawing) { wx += k.lookX * 1.5f; wy -= k.lookY * 1.5f; if (!fire) m.Finish(); else { wx = Mathx.Clamp(wx, -aspect * 0.94f, aspect * 0.94f); wy = Mathx.Clamp(wy, -0.94f, 0.94f); m.Trace(wx, wy); } k.lookX = k.lookY = 0; } else wx = wy = 0; drew_ = fire;
+        }
         /// <summary>With the wand in the hand the left button casts. What the other hand holds can still be thrown and put down. true: nothing else is to be done.</summary>
         bool Wields(Actor a, ref bool fires, ref bool fire, float dt)
         {
-            int w = a.wand - 1; if (w < 0) return false; rig.upright[w] = true; Quat view = Quat.Euler(rig.pitch, rig.yaw, 0); float side = w == 0 ? -1 : 1; if (act == DeskAct.None || hand != w) { if (a.weaving != 0 || B.flick > 0.02f || wandFor < 0.35f || g.mage.wheel) {
+            int w = a.wand - 1; if (w < 0) return false; rig.upright[w] = true; Quat view = Quat.Euler(rig.pitch, rig.yaw, 0); float side = w == 0 ? -1 : 1; if (act == DeskAct.None || hand != w) { if (a.weaving != 0 || B.flick > 0.02f || wandFor < 0.35f || g.mage.wheel && !g.mage.Draws || g.mage.drawing) {
                 // drawing it up from the belt, gathering (a slow circle), and flinging it out
-                Vec3 rest = new Vec3(side * 0.2f, -0.17f, 0.44f), at = rest; if (a.weaving != 0) { float s = g.time * 7; at = new Vec3(side * (0.2f + 0.05f * (float)Math.Cos(s)), -0.10f + 0.05f * (float)Math.Sin(s), 0.36f); } else if (B.flick > 0.02f) at = Vec3.Lerp(rest, new Vec3(side * 0.09f, -0.11f, 0.62f), (float)Math.Sin(Math.Min(1, B.flick * 1.15f) * Mathx.Pi)); else if (wandFor < 0.12f) at = new Vec3(-side * 0.13f, -0.44f, 0.16f);
-                rig.to[w] = view * at; rig.quickly[w] = a.weaving != 0 ? 14 : 22; B.guided[w] = true; } }
-            if (fire && !g.mage.wheel && act == DeskAct.None) g.mage.Cast(w); fires = fire = false; int o = 1 - w; if (Holding(o) >= 0) { active = o; if (k.drop && !was.drop) Send(CommandKind.Drop, o, -1); else if (k.hurl && !was.hurl) Throw(o); } if (k.slot == HipKey && was.slot != HipKey) { g.mage.Away(); Hips(a); } return true;
+                Vec3 rest = new Vec3(side * 0.2f, -0.17f, 0.44f), at = rest; if (g.mage.drawing) { (float x, float y) = g.mage.Pen; float h = Mage.Away_ * (float)Math.Tan(g.settings.field * 0.5f * Mathx.Deg); at = new Vec3(x * h, y * h - 0.03f, Mage.Away_ - 0.34f); } else if (a.weaving != 0) { float s = g.time * 7; at = new Vec3(side * (0.2f + 0.05f * (float)Math.Cos(s)), -0.10f + 0.05f * (float)Math.Sin(s), 0.36f); } else if (B.flick > 0.02f) at = Vec3.Lerp(rest, new Vec3(side * 0.09f, -0.11f, 0.62f), (float)Math.Sin(Math.Min(1, B.flick * 1.15f) * Mathx.Pi)); else if (wandFor < 0.12f) at = new Vec3(-side * 0.13f, -0.44f, 0.16f);
+                rig.to[w] = view * at; rig.quickly[w] = g.mage.drawing ? 40 : a.weaving != 0 ? 14 : 22; B.guided[w] = true; } }
+            if (fire && !g.mage.wheel && !g.mage.Draws && act == DeskAct.None) g.mage.Cast(w); fires = fire = false; int o = 1 - w; if (Holding(o) >= 0) { active = o; if (k.drop && !was.drop) Send(CommandKind.Drop, o, -1); else if (k.hurl && !was.hurl) Throw(o); } if (k.slot == HipKey && was.slot != HipKey) { g.mage.Away(); Hips(a); } return true;
         }
 
         // ---- what is in the hands

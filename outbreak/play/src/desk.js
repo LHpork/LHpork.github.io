@@ -4,7 +4,7 @@ import { IN } from './core.js';
 import { Touch, Pad, WISHES } from './touch.js';
 /** The keys that the wand can be given, by number: the same list as MagicKeys.Names (C#). */
 const GIVEN = ['', 'KeyT', 'KeyY', 'KeyU', 'KeyI', 'KeyO', 'KeyP', 'KeyJ', 'KeyK', 'KeyL', 'KeyB', 'KeyN', 'KeyM', 'BracketLeft', 'BracketRight', 'Semicolon', 'Quote', 'Comma', 'Period', 'Slash', 'Backquote', 'Minus', 'Equal', 'CapsLock', 'AltLeft', 'Mouse1', 'Mouse3', 'Mouse4', 'Backslash', 'F2', 'F4', 'F6'];
-const FIELD = 71, CURSOR = 72, MENU = 73, OURS = new Set(['Tab', 'Space', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyE', 'Slash', 'Quote', 'Backspace', 'AltLeft', 'F2', 'F4', 'F6']);
+const FIELD = 71, CURSOR = 72, MENU = 73, SIGNS = 76, OURS = new Set(['Tab', 'Space', 'Escape', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyF', 'KeyG', 'KeyE', 'Slash', 'Quote', 'Backspace', 'AltLeft', 'F2', 'F4', 'F6']);
 export class Desk {
   constructor(gl, core) {
     this.gl = gl; this.core = core; this.down = new Set(); this.taps = new Set(); this.x = this.y = this.px = this.py = this.buttons = this.clicks = 0; const c = this.canvas = gl.canvas; this.touch = new Touch(c); this.pad = new Pad(); this.wheel = 0; this.readAt = performance.now();
@@ -27,7 +27,7 @@ export class Desk {
   #tell() { this.onchange?.(this.on && !this.mine && !this.loose && !this.free, this.on && this.free); }
   read() {
     // A key that went down and up between two pictures still counts.
-    const { core } = this, c = this.canvas, free = this.free, now = performance.now(), more = { keys: new Set(), x: 0, y: 0, ahead: 0, side: 0, at: null }; this.touch.read(more, free, this.on); if (this.on) this.pad.read(more, free, Math.min(.1, (now - this.readAt) / 1000)); this.readAt = now; if (this.on && (this.touch.used || this.pad.used) && !this.loose && !this.mine) { this.loose = true; this.#tell(); } if (more.at) [this.px, this.py] = more.at;
+    const { core } = this, c = this.canvas, free = this.free, now = performance.now(), more = { keys: new Set(), x: 0, y: 0, ahead: 0, side: 0, at: null }; this.touch.read(more, free, this.on, this.core.f[this.core.out + SIGNS] > .5); if (this.on) this.pad.read(more, free, Math.min(.1, (now - this.readAt) / 1000)); this.readAt = now; if (this.on && (this.touch.used || this.pad.used) && !this.loose && !this.mine) { this.loose = true; this.#tell(); } if (more.at) [this.px, this.py] = more.at;
     const k = (...c) => +c.some((x) => this.down.has(x) || this.taps.has(x) || more.keys.has(x)), b = (this.on ? this.buttons | this.clicks & 1 | (this.clicks & 4 ? 2 : 0) : 0) | k('fire');
     if (free !== this.wasFree) { this.wasFree = free; if (free && this.mine) { this.giving = true; document.exitPointerLock(); this.px = this.py = 0; } else if (!free && this.on) { this.take(); setTimeout(() => this.on && !this.free && this.take(), 1400); } this.#tell(); }
     if (free && this.mine && !this.giving) { this.giving = true; document.exitPointerLock(); }      // the mouse came after the menu had opened

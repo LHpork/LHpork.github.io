@@ -102,9 +102,18 @@ namespace Outbreak.Simulation
         /// <summary>The trigger casts where the wand points. The upper button of the hand that aims goes on to the next spell; kept down, it opens the wheel, and the hand points into it. Letting go puts the wand back.</summary>
         void Wand(int h, in RigInput rig, bool released, bool grip, float dt)
         {
+            if (mage.Draws) { Draw_(h, rig, released, grip, dt); return; } drewWas = false;
             wandQuiet = Math.Max(0, wandQuiet - dt); flick = Math.Max(0, flick - dt * 3); bool high = rig.High(Main); if (high && highFor < 0) { highFor = 0; wheelAt = Turned(h); } else if (high) { highFor += dt; if (highFor > 0.22f && !mage.wheel) { mage.Open(); wheelAt = Turned(h); } if (mage.wheel) { Vec3 d = Turned(h) - wheelAt; mage.Turn(d.x / 0.09f, d.y / 0.09f); } } else if (highFor >= 0) { if (mage.wheel) mage.Close(); else mage.Step(1); highFor = -1; }
             if (rig.Trigger(h) && !atScreen[h] && !mage.wheel && mage.Cast(h)) Shake(h, 0.3f, 0.05f); Actor a = Me; if (a.weaving != 0) { float k = ArtInfo.Of(a.weaving - 1).level / 250f; Shake(h, 0.12f + 0.3f * k, 0.03f); }
             if (guided[h]) return; if (settings.holdToGrip ? released : grip && !grasps[h].gripWas && Vec3.Distance(Real(h), Sheath) < 0.2f) { mage.Away(); wandQuiet = 0.3f; Shake(h, 0.4f, 0.04f); }
+        }
+        bool drewWas;
+        /// <summary>The trigger is held while the wand draws the sign of a spell. Let go, and the spell hangs at its tip; the next pull throws it where the wand points. The upper button kept down shows all signs, pressed shortly it lets a held spell go.</summary>
+        void Draw_(int h, in RigInput rig, bool released, bool grip, float dt)
+        {
+            wandQuiet = Math.Max(0, wandQuiet - dt); flick = Math.Max(0, flick - dt * 3); bool high = rig.High(Main), pull = rig.Trigger(h) && (!atScreen[h] || mage.drawing); if (high) { highFor = Math.Max(0, highFor) + dt; if (highFor > 0.22f && !mage.wheel) mage.Open(); } else if (highFor >= 0) { if (mage.wheel) mage.wheel = false; else mage.Scrub(); highFor = -1; }
+            if (mage.Desk) { drewWas = false; return; } if (pull && !drewWas) { if (mage.held >= 0) mage.Loose(); else mage.Begin(); } if (mage.drawing) { mage.Trace(Mage.Tip(pose.Hand(h), Drawn_(h))); if (!pull) mage.Finish(); } drewWas = pull; Actor a = Me; if (a.weaving != 0) Shake(h, 0.12f + 0.3f * ArtInfo.Of(a.weaving - 1).level / 250f, 0.03f); else if (mage.held >= 0) Shake(h, 0.06f, 0.02f);
+            if (guided[h] || mage.drawing) return; if (settings.holdToGrip ? released : grip && !grasps[h].gripWas && Vec3.Distance(Real(h), Sheath) < 0.2f) { mage.Away(); wandQuiet = 0.3f; Shake(h, 0.4f, 0.04f); }
         }
         /// <summary>Where the hand is, seen from the head: to the right and up.</summary>
         Vec3 Turned(int h) => Quat.FromYaw(-arms.headRotation.Yaw) * (HandAt(h) - arms.head);

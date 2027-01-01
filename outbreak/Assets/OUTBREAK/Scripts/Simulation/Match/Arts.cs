@@ -15,7 +15,8 @@ namespace Outbreak.Simulation
     /// <summary>What holds a creature: ice, or time itself.</summary>
     public enum Bound : byte { None, Ice, Time }
     /// <summary>What lies on a mage for a while. Everybody sees it.</summary>
-    [Flags] public enum Guise : byte { None, Shield = 1, Divine = 2, Wings = 4, God = 8, Phoenix = 16 }
+    [Flags] public enum Guise : byte { None, Shield = 1, Divine = 2, Wings = 4, God = 8, Phoenix = 16, /// <summary>The wand draws a sign; a finished one is held ready. Only to be seen by others.</summary>
+        Draws = 32, Holds = 64 }
 
     /// <summary>The numbers of every spell of the wand, and how they grow. The host and every display work with the same ones.</summary>
     public sealed class ArtInfo

@@ -66,6 +66,8 @@ namespace Outbreak.Simulation
         public void Edge(float x, float y, float w, float h, uint c, float r = 0, float line = 2, float z = 0) { const float e = 1.5f; Quad(x - e, y - e, w + e * 2, h + e * 2, -w / 2 - e, -h / 2 - e, w / 2 + e, h / 2 + e, w / 2, h / 2, Math.Min(r, Math.Min(w, h) / 2), 2 + Mathx.Clamp(line, 0.5f, 90) / 100, c, z); }
         /// <summary>A ring that is filled clockwise from the top.</summary>
         public void Ring(float cx, float cy, float outer, float inner, float part, uint c, float z = 0) { const float e = 1.5f; float o = outer + e; Quad(cx - o, cy - o, o * 2, o * 2, -o, -o, o, o, outer, inner, Mathx.Clamp01(part), 4, c, z); }
+        /// <summary>A line with round ends.</summary>
+        public void Line(float x0, float y0, float x1, float y1, float thick, uint c, float z = 0) { const float e = 1.5f; float dx = x1 - x0, dy = y1 - y0, l = (float)Math.Sqrt(dx * dx + dy * dy) + thick, h = thick; Quad((x0 + x1 - l) / 2 - e, (y0 + y1 - h) / 2 - e, l + e * 2, h + e * 2, -l / 2 - e, -h / 2 - e, l / 2 + e, h / 2 + e, l / 2, h / 2, h / 2, 1, c, z, (float)Math.Atan2(dy, dx)); }
         void Dot(Pointer p) { ox = oy = 0; uint c = p.held ? Ink.White : Ink.Cyan; Ring(p.x, p.y, p.held ? 9 : 13, p.held ? 0 : 8, 1, c, -0.002f); }
 
         // ---- letters

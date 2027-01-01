@@ -10,7 +10,7 @@ namespace Outbreak.Tests
 /// <summary>The wand as a player meets it: keys, wheel, spellbook, and a hand that reaches across the body.</summary>
 public class MagicPlayTests
 {
-    static void Know(Game g, int level, Action frame) { g.book.xp = ArtInfo.Total(level); for (int i = 0; i < ArtInfo.Slots; i++) g.book.bar[i] = 0; int at = 0; for (int i = ArtInfo.Count - 1; i >= 0 && at < ArtInfo.Slots; i--) if (g.book.Has(i)) g.book.Lay(at++, i); g.Changed(); for (int i = 0; i < 20; i++) frame(); }
+    static void Know(Game g, int level, Action frame, bool signs = false) { g.settings.signs = signs; g.book.xp = ArtInfo.Total(level); for (int i = 0; i < ArtInfo.Slots; i++) g.book.bar[i] = 0; int at = 0; for (int i = ArtInfo.Count - 1; i >= 0 && at < ArtInfo.Slots; i--) if (g.book.Has(i)) g.book.Lay(at++, i); g.Changed(); for (int i = 0; i < 20; i++) frame(); }
     static void Press(Sitting s, MagicKey m, float held = 0) { s.k.magic = 1 << (int)m; s.Frame(); s.Run(held); s.k.magic = 0; s.Run(0.15f); }
 
     [Test] public void The_Wand_Comes_Out_Casts_And_Goes_Back()
@@ -54,6 +54,53 @@ public class MagicPlayTests
     {
         using var g = new Headset(); Know(g.g, 40, g.Frame); g.g.Go(1, Difficulty.Normal, false, true); Assert.IsTrue(g.Until(() => g.g.Run != null && g.g.InMatch && g.g.Me != null && !g.g.loading, 10)); g.Run(0.5f); PlayerBody b = g.g.body; Vec3 rest = g.hand[1]; for (int i = 0; i < 20; i++) { g.hand[1] = Quat.FromYaw(-b.arms.yaw) * (b.Sheath - b.pose.head); g.Run(0.03f); } g.rig.body.rightGrip = true; g.Run(0.3f); Assert.IsTrue(g.g.mage.Out, "gripped at the belt"); Assert.AreEqual(1, g.g.mage.Hand); g.hand[1] = rest; g.Run(0.4f); int was = g.g.book.casts; g.rig.rightTrigger = true; g.Run(0.1f); g.rig.rightTrigger = false; Assert.IsTrue(g.Until(() => g.g.book.casts > was, 2), "the trigger casts"); int slot = g.g.book.slot; g.rig.rightHigh = true; g.Run(0.1f); g.rig.rightHigh = false; g.Run(0.1f); Assert.AreNotEqual(slot, g.g.book.slot, "the upper button goes on");
         g.rig.rightHigh = true; g.Run(0.4f); Assert.IsTrue(g.g.mage.wheel); g.rig.rightHigh = false; g.Run(0.1f); Assert.IsFalse(g.g.mage.wheel); g.rig.body.rightGrip = false; g.Run(0.3f); Assert.IsFalse(g.g.mage.Out, "let go, and it hangs at the belt");
+    }
+
+    [Test] public void Eight_Gods_Cast_At_Once_And_Nothing_Is_Left_Behind([Values(0, 3)] int quality)
+    {
+        using var s = new Sitting(); s.Go(1); s.g.settings.quality = (byte)quality; Match m = s.g.Run.m; Actor me = s.g.Run.me; var gods = new List<Actor> { me }; for (int i = 1; i < MatchState.Players; i++) { Actor a = m.state.actors[i]; a.used = true; a.connected = false; a.team = Team.Survivor; a.life = Life.Active; a.creature = Creature.None; Match.Mend(a); Vec3 d = Vec3.FromYaw(i * 0.8f) * (1.5f + i * 0.2f); a.pose = Pose.At(me.pose.head + d, i); gods.Add(a); }
+        foreach (Actor a in gods) { m.Teach(a, ArtInfo.Total(250), new byte[ArtInfo.Count], (byte)MageRank.God); m.Apply(a.index, new Command { kind = CommandKind.Wand, hand = 1, target = 1 }); } var watch = new System.Diagnostics.Stopwatch(); int most = 0, casts = 0; double worst = 0, sum = 0; int n = 0; var rng = new Rng(7);
+        for (float t = 0; t < 14; t += 1 / 60f)
+        {
+            if (n % 6 == 0) { Actor a = gods[n / 6 % gods.Count]; a.immune = 9; a.mana = ArtInfo.Mana(250); Array.Clear(a.rests, 0, a.rests.Length); if (a.weaving == 0 && a.wand > 0) { int art = rng.Range(0, ArtInfo.Count); if (art != (int)Art.Blink) { m.Apply(a.index, new Command { kind = CommandKind.Art, hand = a.wand - 1, target = art, position = a.pose.Hand(a.wand - 1), direction = Vec3.FromYaw(a.index) }); casts++; } } }
+            s.Frame(); watch.Restart(); s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); double took = watch.Elapsed.TotalMilliseconds; if (n > 120) { worst = Math.Max(worst, took); sum += took; } most = Math.Max(most, s.g.magic.count); n++;
+            if (n % 30 == 0) for (int i = 0; i < s.g.magic.count * 4; i++) { UiPoint p = s.g.magic.points[i]; Assert.IsTrue(!float.IsNaN(p.x + p.y + p.z + p.sy) && !float.IsInfinity(p.x + p.y + p.z + p.sy), "a face without a place"); }
+        }
+        TestContext.Progress.WriteLine($"quality {quality}: {casts} spells, most faces {most}, a frame {sum / (n - 120):0.00} ms, worst {worst:0.0} ms"); Assert.Greater(casts, 60); Assert.LessOrEqual(most, Outbreak.Simulation.Magic.Most); Assert.Less(sum / (n - 120), 4);
+        for (int i = 1; i < gods.Count; i++) gods[i].used = false; s.each = () => s.g.magic.Build(s.g.State, s.g.body.pose, 1 / 60f); s.Run(40); foreach (Weave w in m.state.weaves) Assert.IsFalse(w.On, $"{w.Art} is still there"); m.Apply(me.index, new Command { kind = CommandKind.Wand, hand = me.wand - 1, target = 2 }); s.Run(2); Assert.Less(s.g.magic.count, 120, "what is left is only the glow round oneself");
+    }
+
+    // ---- signs
+
+    /// <summary>A sign as a hand draws it: turned, stretched, trembling, begun late and ended early.</summary>
+    static (List<float>, List<float>) Sloppy(int art, Rng r, float much)
+    {
+        float turn = r.Range(-0.16f, 0.16f) * much, sx = 1 + r.Range(-0.18f, 0.18f) * much, sy = 1 + r.Range(-0.18f, 0.18f) * much, a = r.Range(0, 6.3f), b = r.Range(0, 6.3f), k = 0.045f * much; var x = new List<float>(); var y = new List<float>(); bool back = r.Chance(0.3f); int from = r.Range(0, 3), to = 60 - r.Range(0, 3); for (int i = from; i < to; i++) { float t = i / 59f; (float p, float q) = Signs.On(art, back ? 1 - t : t); p = p * sx + k * (float)(Math.Sin(a + t * 5) + 0.5 * Math.Sin(b + t * 13)); q = q * sy + k * (float)(Math.Sin(b + t * 6) + 0.5 * Math.Sin(a + t * 12)); x.Add(3 + 0.2f * (p * (float)Math.Cos(turn) - q * (float)Math.Sin(turn))); y.Add(-1 + 0.2f * (p * (float)Math.Sin(turn) + q * (float)Math.Cos(turn))); } return (x, y);
+    }
+    [Test] public void Every_Sign_Is_Known_Even_If_It_Is_Drawn_Badly()
+    {
+        var r = new Rng(11); var wrong = new List<string>(); int all = 0; for (int art = 0; art < ArtInfo.Count; art++) { int bad = 0; for (int n = 0; n < 30; n++) { (var x, var y) = Sloppy(art, r, n == 0 ? 0 : 1); int got = Signs.Read(x, y, _ => true, false, out float off, out int _); all++; if (got != art) { bad++; wrong.Add((Art)art + " as " + (got < 0 ? "nothing" : ((Art)got).ToString()) + " " + off.ToString("0.00")); } if (n == 0) Assert.AreEqual(art, got); } Assert.LessOrEqual(bad, 5, string.Join("\n", wrong)); }
+        Assert.Less(wrong.Count, all * 0.035f, string.Join("\n", wrong)); TestContext.Progress.WriteLine($"{wrong.Count} of {all} misread");
+    }
+    [Test] public void Scribbles_Mean_Nothing_And_A_Strange_Sign_Is_Told()
+    {
+        var r = new Rng(5); int taken = 0; for (int n = 0; n < 60; n++) { var x = new List<float> { 0 }; var y = new List<float> { 0 }; for (int i = 0; i < 24; i++) { x.Add(x[i] + r.Range(-1f, 1f)); y.Add(y[i] + r.Range(-1f, 1f)); } if (Signs.Read(x, y, _ => true, false, out float _, out int _) >= 0) taken++; } Assert.Less(taken, 12); (var sx, var sy) = Sloppy((int)Art.DivineJudgment, r, 0.5f); Assert.Less(Signs.Read(sx, sy, a => a < 4, false, out float _, out int other), 0); Assert.AreEqual((int)Art.DivineJudgment, other);
+    }
+    static void Draws(Sitting s, int art) { s.k.fire = true; s.Frame(); float x = 0, y = 0; for (int i = 0; i <= 40; i++) { (float a, float b) = Signs.On(art, i / 40f); a *= 0.4f; b *= 0.4f; if (i == 0) { s.g.mage.px.Clear(); s.g.mage.py.Clear(); s.g.mage.ink.Clear(); } s.k.lookX = (a - x) / 1.5f; s.k.lookY = -(b - y) / 1.5f; x = a; y = b; s.Frame(); } s.k.fire = false; s.Frame(); }
+    [Test] public void A_Sign_Is_Drawn_Held_And_Thrown()
+    {
+        using var s = new Sitting(); Know(s.g, 120, s.Frame, true); s.Go(1); Press(s, MagicKey.Wand); s.Run(0.5f); float yaw = s.d.rig.yaw; int was = s.g.book.casts; Draws(s, (int)Art.Fireball); Assert.AreEqual((int)Art.Fireball, s.g.mage.held, "a circle is a ball of fire"); Assert.AreEqual(yaw, s.d.rig.yaw, 1e-4f, "the view waits"); s.Run(0.2f); Assert.AreEqual(was, s.g.book.casts, "it waits for a click"); Assert.IsTrue((s.g.Run.me.guise & Guise.Holds) != 0, "and others see it"); var wrong = new List<string>(); s.Reads("desk"); Layout.Check(s.Panel("desk"), "held", wrong);
+        s.Tap(v => s.k.fire = v); Assert.IsTrue(s.Until(() => s.g.book.casts > was, 2)); Assert.AreEqual(-1, s.g.mage.held); s.Run(1); Assert.IsTrue((s.g.Run.me.guise & (Guise.Holds | Guise.Draws)) == 0); was = s.g.book.casts; Draws(s, (int)Art.MagicShield); Assert.IsTrue(s.Until(() => s.g.book.casts > was, 2), "a shield needs no aim"); s.Run(1); Draws(s, (int)Art.GodForm); Assert.AreEqual(-1, s.g.mage.held, "not theirs yet"); Assert.Less(s.g.mage.failedFor, 1);
+        s.k.magic = 1 << (int)MagicKey.Wheel; s.Run(0.3f); Assert.IsTrue(s.Panel("wheel").shown); s.Reads("wheel"); Layout.Check(s.Panel("wheel"), "chart", wrong); s.k.magic = 0; s.Run(0.2f); Assert.IsFalse(s.Panel("wheel").shown); Press(s, MagicKey.Book); s.Reads("front"); Layout.Check(s.Panel("front"), "book", wrong); s.Click("front", "mt1"); s.Click("front", "st6"); s.Run(0.3f); s.Reads("front"); Layout.Check(s.Panel("front"), "keys", wrong); s.Click("front", "sgn"); Assert.IsFalse(s.g.settings.signs); Assert.That(wrong, Is.Empty, string.Join("\n", wrong));
+    }
+    [Test] public void In_A_Headset_The_Tip_Of_The_Wand_Draws()
+    {
+        using var g = new Headset(); Know(g.g, 120, g.Frame, true); g.g.Go(1, Difficulty.Normal, false, true); Assert.IsTrue(g.Until(() => g.g.Run != null && g.g.InMatch && g.g.Me != null && !g.g.loading, 10)); g.Run(0.5f); PlayerBody b = g.g.body; for (int i = 0; i < 20; i++) { g.hand[1] = Quat.FromYaw(-b.arms.yaw) * (b.Sheath - b.pose.head); g.Run(0.03f); } g.rig.body.rightGrip = true; g.Run(0.3f); Assert.IsTrue(g.g.mage.Out); Vec3 mid = new Vec3(0.05f, -0.12f, 0.35f); g.hand[1] = mid; g.Run(0.4f);
+        foreach (Art art in new[] { Art.Fireball, Art.ChainLightning, Art.SoulDrain })
+        {
+            int was = g.g.book.casts; (float sx, float sy) = Signs.On((int)art, 0); g.hand[1] = mid + new Vec3(sx, sy, 0) * 0.13f; g.Run(0.5f); g.rig.rightTrigger = true; for (int i = 0; i <= 60; i++) { (float x, float y) = Signs.On((int)art, i / 60f); g.hand[1] = mid + new Vec3(x, y, 0) * 0.13f; g.Frame(); } g.Run(0.05f); Assert.IsTrue(g.g.mage.drawing); g.rig.rightTrigger = false; g.Frame(); Assert.AreEqual((int)art, g.g.mage.held); g.hand[1] = mid; g.Run(0.5f); Assert.AreEqual(was, g.g.book.casts); g.rig.rightTrigger = true; g.Run(0.1f); g.rig.rightTrigger = false; Assert.IsTrue(g.Until(() => g.g.book.casts > was, 3), art + " is thrown"); g.Run(1.5f);
+        }
+        g.rig.rightHigh = true; g.Run(0.5f); Assert.IsTrue(g.g.screens.Find("wheel").shown); g.rig.rightHigh = false; g.Run(0.1f); Assert.IsFalse(g.g.screens.Find("wheel").shown);
     }
 }
 }

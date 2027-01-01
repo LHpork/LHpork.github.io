@@ -55,6 +55,21 @@ The browser version keeps all its files on the device (`play/sw.js`) once they h
 - **Sounds**: made in `Tools/Audio/spell.py`.
 - **Where**: `Arena.wizard`, expeditions from depth 3, `MatchRules.spells` in private rules. Not in hide and seek.
 
+## The wand
+
+Everybody who plays a person has one. It is part of the body, not a thing that lies about: it needs a free hand, and hangs at the belt when something else is picked up.
+
+- **Signs.** Every spell has a sign of one stroke (`Play/Signs.cs`), simple for the small ones and intricate for the great ones. A stroke is turned into 48 points at equal distances, moved to its middle and brought to one size, and compared in place and direction with every sign, from both ends, a little turned either way, and round ones from any point. Only spells one knows can win; if one that is still locked fits clearly better, the game names it and its level. Drawn as badly as the tests do it, about 98 of 100 are understood, and scribbles mostly mean nothing. Nothing is sent anywhere for this.
+- **From stroke to spell.** `Play/Mage.cs` keeps the stroke (`Begin`, `Trace`, `Finish`), then the held spell for 20 seconds. In a headset the tip of the wand draws; at a desk the view waits while the mouse draws on a plane before the eyes. What is thrown goes the same way through the host as before. Others see the trail, the seals and the held spell through two bits of the state (`Guise.Draws`, `Guise.Holds`). The look is in `Show/MagicSigns.cs`. Off in the settings (`signs`), spells are chosen from a wheel and eight places.
+- **The rules** are in `Match/Arts.cs` (the table: damage, reach, size, mana, rest, wind-up of all 33) and `Match/MatchArts.cs` (what each one does). Everything is decided by the host: whether the spell is known at that level, whether there is mana, whether it has rested, where it can come from, what it hits and what it teaches. Others only ask.
+- **Learning.** Experience comes from wounds, kills, tasks, rescues and healing that was needed. Casting at nothing teaches nothing, and the same creature teaches less and less. Level 250 is the top. Each rank gives something lasting besides spells: faster mana, longer reach, tougher skin.
+- **Improving.** One point a level, up to five steps for each spell, and practice of its own that grows with use that counted.
+- **Elements.** Arcane, fire, frost, storm, void and light. Every kind of creature has one it cannot bear. What the last spell left behind answers the next one: SHATTER, STEAM BURST, OVERLOAD, SUPERCONDUCT, FIRESTORM, ECLIPSE. The large ones are held or stopped for a moment only.
+- **What one sees** is in `Show/Magic*.cs`: five moments for each spell (gathering, cast, flight, impact, fading), drawn as at most 4800 faces with one shader, `Magic.shader` and its twin in `play/src/look.js`. Four levels of detail; less is drawn with distance. Somebody's own large spells are placed so that they do not blind them.
+- **The wands** are made in Blender by `Tools/Art/wands.py`, one for each rank. The sounds are made by `Tools/Audio/arts.py`.
+- **The grimoire** (`Progression/Grimoire.cs`) is a file of its own with a checksum and an older copy beside it. It is written 20 seconds after a change, after everything that matters, and on leaving. If it cannot be read, it is tried again, then the copy is used and the damaged one is set aside; it is never written over with an empty one. What is learned meanwhile is added once the old one can be read.
+- **Going from host to host.** The grimoire travels with its owner. A host checks that what it is told can be true (points, levels, spells), but there is no central server, so a file somebody has changed on their own device cannot be told from an honest one.
+
 ## Heads, memories and the building
 
 Nobody in here asks a service or a language model anything. All of it is rules and lists that run on the device, and the same life always leaves the same memories.

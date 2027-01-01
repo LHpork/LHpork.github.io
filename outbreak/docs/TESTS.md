@@ -6,7 +6,7 @@ As of 31 December 2026.
 
 | What | How |
 |---|---|
-| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 370 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
+| Movement, collision, levels, navigation, rules, creatures, bots, tasks, equipment, screens, sounds, career, saving | 464 tests, all passing (`Tools/Sim/t.sh`). They play whole matches in all three modes with scripted hands |
 | Weapons: each swung, fired and loaded with the hands of a headset and with keys; not through walls; hung at the hip, handed over; every weakness; limbs; death; the large ones through all three lives; matches with weapons for everybody | `CombatTests`, `HandTests`, `KindTests`, `BossTests`, `GoreTests` |
 | Memory: only what was seen, heard or told is known; it fades, turns into facts, survives saving; old careers are taken over; creatures come back and adapt; people choose differently and do not repeat themselves; the building stays as it was left | `MindTests`, `BeastTests`, `PeopleTests`, `PlaceTests` |
 | Weight: trolleys and heavy cases follow a hand, are pushed by bodies, stop at walls and come to rest; light and heavy throws; doors that go on by themselves; long things stay out of walls; bodies fall on this side of a wall; eyes wander | `BodiesTests` |
@@ -33,6 +33,13 @@ As of 31 December 2026.
 | Browser: starting a match goes dark for about 0.3 seconds. On a line of 40 Mbit/s, started straight after the page had opened, one waits in the lit lobby until the facility has arrived; with a line that is cut on the way too | Chromium with a slowed line |
 | Browser VR when something goes wrong: the headset refuses, programs do not build or take long, drawing fails, the page crashes. It either goes on another way, or leaves VR and says on the start page what is known. That line is kept in the browser (`outbreak9.headset`) and is not sent anywhere | the same emulator, with each of these faults put in on purpose |
 | Browser VR: entering, pushing off with the hands, both eyes drawn at once and one after the other, the eyes are where the game says the head is (lobby and match, turned too), starting a match, leaving | Meta's *Immersive Web Emulation Runtime* imitating a Quest 3, plus a stand-in for the layers it lacks |
+| The wand: each of the 33 spells does what it says and nobody casts what is not theirs; mana, rest, points and levels are checked by the host; nothing is learned from casting at nothing; the way from level 1 to GOD; elements; everybody is sent the same; eight gods casting 118 spells in 14 seconds stay inside the limits and leave nothing behind (about 1.3 ms a picture here) | tests |
+| Signs: 33 signs drawn 30 times each, crooked, stretched and trembling, at most 3.5 in 100 misread; scribbles; a locked sign is named; drawing, holding, throwing and letting go at a desk and in a headset | `MagicPlayTests` |
+| Browser: signs drawn with a real mouse, a gamepad and a finger are recognised, held and thrown | Chromium, the last two by imitation |
+| Browser: wand, wheel, spellbook and casting with the keyboard, a gamepad and the buttons of a telephone; level, spells and chosen place are there after reloading; a damaged file is set aside and the older copy used | Chromium, the last two by imitation |
+| Browser VR: the wand is drawn at the belt, draws a sign that is recognised and thrown, shows all signs, goes back when let go | the same emulator |
+| Browser: a sign drawn by one is seen by the other, both ways, over the real meeting service | two Chromium windows on one computer |
+| Every spell and the look of every rank was looked at in pictures from the browser game | Chromium |
 
 ## Not tested
 

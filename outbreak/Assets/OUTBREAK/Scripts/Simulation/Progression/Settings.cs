@@ -25,12 +25,13 @@ namespace Outbreak.Simulation
         public float mouse = 1, field = 74; public bool mouseFlip, stayLow;
         /// <summary>How much the picture shakes when something bursts: 0 not at all. Never in a headset.</summary>
         public float shake = 1; /// <summary>Which key does what with the wand, as places in MagicKeys.Names.</summary>
-        public readonly byte[] keys = MagicKeys.Standard();
+        public readonly byte[] keys = MagicKeys.Standard(); /// <summary>Spells are drawn in the air as signs. Off: they are chosen from the wheel, for those who can not draw or do not want to.</summary>
+        public bool signs = true;
 
         public void Io(Wire w)
         {
-            int v = 5; w.Count(ref v); if (v < 1 || v > 5) { w.Fail(); return; } byte t = (byte)turn; w.Byte(ref t); turn = (TurnMode)(t % 3); w.Float(ref snapAngle); w.Float(ref smoothSpeed); w.Float(ref vignette); w.Bool(ref seated); w.Float(ref height); w.Float(ref armScale); w.Bool(ref leftHanded); w.Float(ref assist); w.Float(ref haptics); w.Bool(ref reducedFlashes); w.Bool(ref holdToGrip);
-            w.Float(ref master); w.Float(ref music); w.Float(ref effects); w.Float(ref voice); w.Bool(ref microphone); w.Bool(ref pushToTalk); w.Bool(ref spatialVoice); w.Float(ref personalSpace); w.Bool(ref subtitles); w.Float(ref textSize); byte c = (byte)vision; w.Byte(ref c); vision = (VisionMode)(c % 4); w.Float(ref brightness); w.Byte(ref quality); w.Byte(ref rate); w.Bool(ref dynamicResolution); w.Bool(ref declineAlpha); w.Bool(ref showHints); w.Bool(ref allowInvites); if (v > 1) { w.Float(ref reach); w.Bool(ref gentle); } if (v > 2) { w.Float(ref mouse); w.Float(ref field); w.Bool(ref mouseFlip); w.Bool(ref stayLow); } if (v > 3) { w.Byte(ref gore); w.Bool(ref calm); } if (v > 4) { w.Float(ref shake); for (int i = 0; i < keys.Length; i++) w.Byte(ref keys[i]); } Clean();
+            int v = 6; w.Count(ref v); if (v < 1 || v > 6) { w.Fail(); return; } byte t = (byte)turn; w.Byte(ref t); turn = (TurnMode)(t % 3); w.Float(ref snapAngle); w.Float(ref smoothSpeed); w.Float(ref vignette); w.Bool(ref seated); w.Float(ref height); w.Float(ref armScale); w.Bool(ref leftHanded); w.Float(ref assist); w.Float(ref haptics); w.Bool(ref reducedFlashes); w.Bool(ref holdToGrip);
+            w.Float(ref master); w.Float(ref music); w.Float(ref effects); w.Float(ref voice); w.Bool(ref microphone); w.Bool(ref pushToTalk); w.Bool(ref spatialVoice); w.Float(ref personalSpace); w.Bool(ref subtitles); w.Float(ref textSize); byte c = (byte)vision; w.Byte(ref c); vision = (VisionMode)(c % 4); w.Float(ref brightness); w.Byte(ref quality); w.Byte(ref rate); w.Bool(ref dynamicResolution); w.Bool(ref declineAlpha); w.Bool(ref showHints); w.Bool(ref allowInvites); if (v > 1) { w.Float(ref reach); w.Bool(ref gentle); } if (v > 2) { w.Float(ref mouse); w.Float(ref field); w.Bool(ref mouseFlip); w.Bool(ref stayLow); } if (v > 3) { w.Byte(ref gore); w.Bool(ref calm); } if (v > 4) { w.Float(ref shake); for (int i = 0; i < keys.Length; i++) w.Byte(ref keys[i]); } if (v > 5) w.Bool(ref signs); Clean();
         }
         public void Clean()
         { if (gore > 2) gore = 2;
