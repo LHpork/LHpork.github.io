@@ -25,7 +25,7 @@ namespace Outbreak.Web
 
         [JSExport] internal static int Address(int which) => (int)(which == 0 ? o : which == 1 ? i : which == 2 ? (float*)mailIn : (float*)mailOut);
         [JSExport] internal static void Put(string name, byte[] data) { if (game != null && Array.IndexOf(bodies, name.Substring(name.IndexOf('/') + 1)) is int k && k >= 0) bones[(Creature)k] = FigureFile.Read(data).bones; else files[name] = data; }
-        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" }, careers = { "profile.sav", "settings.sav", "descent.sav", "grimoire.sav", "grimoire.sav.old", "grimoire.sav.bad" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
+        static readonly string[] bodies = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin", "horse", "stag", "wolf", "shade", "phoenix", "raven" }, careers = { "profile.sav", "settings.sav", "descent.sav", "grimoire.sav", "grimoire.sav.old", "grimoire.sav.bad" }; static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>();
         [JSExport] internal static void Nav(string id, byte[] data) { using (var m = new MemoryStream(data)) MatchWorld.Provide(id, NavGraph.Load(m)); }
         /// <summary>Works a place out before it is needed. It takes a moment.</summary>
         [JSExport] internal static void Prepare(string id) => game.Prepare(id);
@@ -43,7 +43,7 @@ namespace Outbreak.Web
         {
             Directory.CreateDirectory(Folder); foreach (string f in careers) if (files.Remove(f, out byte[] d)) File.WriteAllBytes(Path.Combine(Folder, f), d);
             for (int k = 0; k < 5; k++) { bones[(Creature)k] = FigureFile.Read(files["Bodies/" + bodies[k]]).bones; files.Remove("Bodies/" + bodies[k]); }
-            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones[k], network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); spells = GCHandle.Alloc(game.magic.points, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; foreach (string l in Levels.Ids) if (l != "lobby") game.fetched[l] = 0; game.fetched["bodies"] = 0; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
+            online = new WebOnline(); game = new Game(new GameFiles { folder = Folder, letters = Letters.Parse(Words_("letters")), bank = SoundBank.Parse(Words_("bank")), bones = k => bones.TryGetValue(k, out Bone[] b) ? b : null, network = false }, new Balance(), online); stage = new Stage(game); puffs = GCHandle.Alloc(stage.puffs, GCHandleType.Pinned); spells = GCHandle.Alloc(game.magic.points, GCHandleType.Pinned); level = game.place.level.id; game.loading = true; foreach (string l in Levels.Ids) if (l != "lobby") game.fetched[l] = 0; game.fetched["bodies"] = 0; game.Moved += id => { level = id; game.loading = true; sent.Clear(); }; saved = Stamp();
         }
 
         /// <summary>The page has fetched what belongs to a place.</summary>

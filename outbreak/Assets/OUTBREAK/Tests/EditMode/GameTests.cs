@@ -11,7 +11,7 @@ namespace Outbreak.Tests
 public sealed class Headset : IDisposable
 {
     public readonly Game g; public RigInput rig; public float dt = 1 / 60f; public Func<bool> with; public readonly HashSet<string> missing = new HashSet<string>(); public Vec3[] hand = { new Vec3(-0.25f, -0.3f, 0.3f), new Vec3(0.25f, -0.3f, 0.3f) }; static readonly Vec3 Head = new Vec3(0, 1.6f, 0);
-    static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>(); static readonly string[] Names = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin" };
+    static readonly Dictionary<Creature, Bone[]> bones = new Dictionary<Creature, Bone[]>(); static readonly string[] Names = { "subject", "stalker", "howler", "brute", "spore", "warden", "origin", "horse", "stag", "wolf", "shade", "phoenix", "raven" };
     public static Bone[] Bones(Creature c) { lock (bones) { if (!bones.TryGetValue(c, out Bone[] b)) bones[c] = b = FigureFile.Read(File.ReadAllBytes(Path.Combine(Baked.Resources, "Bodies", Names[(int)c] + ".bytes"))).bones; return b; } }
     public static GameFiles Files(string folder = "") => new GameFiles { folder = folder, letters = Letters.Parse(File.ReadAllText(Path.Combine(Baked.Resources, "Look", "letters.txt"))), bank = SoundBank.Parse(File.ReadAllText(Path.Combine(Baked.Resources, "Sound", "bank.txt"))), bones = Bones };
     public Headset(string folder = "", Balance balance = null, IOnline online = null) { g = new Game(Files(folder), balance, online); foreach (Panel p in g.screens.panels) p.ui.log = new List<Ui.Mark>(); rig.body.head = Head; rig.body.headRot = rig.body.leftRot = rig.body.rightRot = Quat.Identity; Frame(); }

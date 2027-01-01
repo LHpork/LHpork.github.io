@@ -18,7 +18,7 @@ namespace Outbreak.Simulation
         public sealed class Pool { public Vec3 at; public float radius, amount, dries, age = 9, next, height; public bool drips; }
         sealed class Node { public float value, beat, flinch, near; } struct Crawl { public Vec3 at, way, up; public float life, next; }
         struct Rank { public Vec4 at, what; public float rank; }
-        public readonly List<Pool> pools = new List<Pool>(); Node[] nodes = new Node[0]; readonly List<Crawl> crawls = new List<Crawl>(); readonly Rank[] ranks = new Rank[48]; int ranked; readonly Vec3[] to = new Vec3[MatchState.Actors + 1]; readonly float[] wet = new float[3], wade = new float[MatchState.Actors], step = new float[MatchState.Actors];
+        public readonly List<Pool> pools = new List<Pool>(); Node[] nodes = new Node[0]; readonly List<Crawl> crawls = new List<Crawl>(); readonly Rank[] ranks = new Rank[48]; int ranked; readonly Vec3[] to = new Vec3[Stage.Bodies]; readonly float[] wet = new float[3], wade = new float[MatchState.Actors], step = new float[MatchState.Actors];
         readonly Particles air; readonly Remains marks; MatchWorld place; Rng rng = new Rng(3301); public Action<string, Vec3, float, float, float> heard = (s, at, loud, far, pitch) => { };
         public Traces(Particles air, Remains marks) { this.air = air; this.marks = marks; }
 
@@ -110,7 +110,7 @@ namespace Outbreak.Simulation
         {
             shades = 0; for (int i = 0; i < bodies.Length; i++)
             {
-                BodyShot b = bodies[i]; if (!b.shown || b.own || b.solid < 0.05f) { to[i] = Vec3.Zero; continue; } float L(int k) => b.light[k * 3] * 0.3f + b.light[k * 3 + 1] * 0.6f + b.light[k * 3 + 2] * 0.1f; Vec3 d = new Vec3(L(1) - L(0), L(3) - L(2), L(5) - L(4)); float all = L(0) + L(1) + L(2) + L(3) + L(4) + L(5), one = Mathx.Clamp01(d.Length / (all * 0.33f + 1e-5f)); d.y = Math.Max(d.y, d.Flat.Length * 0.55f + 1e-5f); d = d.Normalized * (0.35f + 0.45f * one); to[i] = to[i] == Vec3.Zero ? d : Vec3.Lerp(to[i], d, Mathx.Clamp01(dt * 5));
+                BodyShot b = bodies[i]; if (!b.shown || b.own || b.solid < 0.05f || (int)b.kind >= Familiar.First && b.kind != (Creature)Wild.Wolf) { to[i] = Vec3.Zero; continue; } float L(int k) => b.light[k * 3] * 0.3f + b.light[k * 3 + 1] * 0.6f + b.light[k * 3 + 2] * 0.1f; Vec3 d = new Vec3(L(1) - L(0), L(3) - L(2), L(5) - L(4)); float all = L(0) + L(1) + L(2) + L(3) + L(4) + L(5), one = Mathx.Clamp01(d.Length / (all * 0.33f + 1e-5f)); d.y = Math.Max(d.y, d.Flat.Length * 0.55f + 1e-5f); d = d.Normalized * (0.35f + 0.45f * one); to[i] = to[i] == Vec3.Zero ? d : Vec3.Lerp(to[i], d, Mathx.Clamp01(dt * 5));
                 float far = Vec3.Distance(b.at, eye); if (far > 15) continue; bool big = b.kind == Creature.Brute || b.kind == Creature.Warden; float tall = b.kind == Creature.None ? 0.95f : Hitbox.Height(b.kind), wide = b.kind == Creature.Origin ? 1.4f : big ? 0.62f : 0.36f; Vec3 at = new Vec3(b.at.x, b.at.y + 0.1f - tall * 0.5f, b.at.z), l = to[i] * (Mathx.Clamp01((15 - far) / 4) * Math.Min(1, b.solid)); var A = new Vec4(at.x, at.y, at.z, wide); var B = new Vec4(l.x, l.y, l.z, Mathx.Clamp(wide / (tall * 0.55f), 0.25f, 1));
                 int k = shades; if (shades >= most) { k = -1; float worst = far; for (int j = 0; j < shades; j++) { float f = Vec3.Distance(new Vec3(shadeAt[j].x, shadeAt[j].y, shadeAt[j].z), eye); if (f > worst) { worst = f; k = j; } } if (k < 0) continue; } else shades++; shadeAt[k] = A; shadeTo[k] = B;
             }

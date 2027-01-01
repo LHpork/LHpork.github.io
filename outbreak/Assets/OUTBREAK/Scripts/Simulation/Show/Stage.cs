@@ -39,7 +39,8 @@ namespace Outbreak.Simulation
         /// <summary>Lamps that are carried, thrown or that burst: place and range, and colour.</summary>
         public readonly Vec4[] lampAt = new Vec4[Lamps]; public readonly Vec3[] lampColor = new Vec3[Lamps];
         public readonly List<Part> parts = new List<Part>(256); public int[] partRoom = new int[256]; public float[] partLight = new float[256 * 18];
-        public readonly BodyShot[] bodies = new BodyShot[MatchState.Actors + 1]; public readonly PuffPoint[] puffs = new PuffPoint[(Particles.Most + Remains.Marks) * 4]; public int puffCount;
+        /// <summary>So many bodies there can be: everybody, and what magic has called.</summary>
+        public const int Bodies = MatchState.Actors + 1 + 9; public readonly BodyShot[] bodies = new BodyShot[Bodies]; public readonly PuffPoint[] puffs = new PuffPoint[(Particles.Most + Remains.Marks) * 4]; public int puffCount;
         public float Vignette => g.body.Vignette; public float Dark => g.Dark; public float time { get; private set; }
 
         struct Burst { public Vec3 at, color; public float range, age, life; public bool shake; } readonly Burst[] bursts = new Burst[12]; int nextBurst; readonly Vec3[] six = new Vec3[6]; Rng rng = new Rng(4711);
@@ -86,7 +87,7 @@ namespace Outbreak.Simulation
             time += dt; if (probes == null || level == null || g.place == null || g.place.level != level || g.State == null) { puffCount = 0; parts.Clear(); foreach (BodyShot b in bodies) b.shown = false; return; }
             MatchState s = g.State; Pose me = g.body.pose; Currents(s, dt); Haze(s, me, dt); Candles(s, me, dt); g.cast.magic = g.InMatch && g.Client.Rules.magic && !g.Seeks; g.cast.Things(g.place, s, g.Seat, me, sees, parts, g.body); g.remains.Parts(sees, parts); g.unrest.Parts(sees, me.head, parts); People(me); g.traces.Update(s, me.head, sees, bodies, g.settings.quality == 0 ? 4 : Traces.Spots, dt); int n = parts.Count; if (partRoom.Length < n) { Array.Resize(ref partRoom, n * 2); Array.Resize(ref partLight, n * 36); }
             for (int i = 0; i < n; i++) partRoom[i] = Lit(parts[i].at, g.sight.Room, partLight, i * 18);
-            g.magic.Build(g.State, me, dt); puffCount = g.remains.Draw(me.head, puffs, 0, Remains.Marks); puffCount += g.particles.Draw(me.head, me.headRot, puffs, puffCount);
+            g.magic.Build(g.State, me, dt); Called(me); puffCount = g.remains.Draw(me.head, puffs, 0, Remains.Marks); puffCount += g.particles.Draw(me.head, me.headRot, puffs, puffCount);
         }
 
         readonly float[] hurt = new float[8]; /// <summary>A circuit that has been hurt goes on faltering for a while.</summary>
@@ -128,9 +129,18 @@ namespace Outbreak.Simulation
             for (int i = 0; i < Lamps; i++) { int best = -1; for (int k = 0; k < candleCount; k++) if (candles[k].rank > 0 && (best < 0 || candles[k].rank > candles[best].rank)) best = k; if (best < 0) { lampAt[i] = default; lampColor[i] = Vec3.Zero; continue; } Candle c = candles[best]; candles[best].rank = 0; lampAt[i] = new Vec4(c.at.x, c.at.y, c.at.z, c.range); lampColor[i] = c.color; }
         }
 
+        /// <summary>What magic has called: bodies like any other, lit by the room they are in.</summary>
+        void Called(in Pose me)
+        {
+            int first = g.cast.all.Length; for (int i = first; i < bodies.Length; i++)
+            {
+                BodyShot b = bodies[i]; b.shown = false; if (i - first >= g.magic.called) continue; Familiar f = g.magic.Called(i - first); Room at = level.RoomAt(f.at); if (Vec3.SqrDistance(f.at, me.head) > 9 && at != null && !sees(at.id)) continue;
+                b.shown = true; b.own = false; b.kind = (Creature)f.kind; b.at = f.at; b.count = Math.Min(f.bones.Length, BodyShot.Most); Vec3 s = Vec3.One * f.size; for (int k = 0; k < b.count; k++) Matrix(f.place[k], f.turn[k], s, f.bones[k].rest, b.bones, k * 12); b.room = Lit(f.at + Vec3.Up * 0.2f, g.sight.Room, b.light, 0); Array.Clear(b.wounds, 0, b.wounds.Length); b.inner = b.smear = b.face = b.face2 = default; b.suit = f.tint; b.glow = f.glow; b.trim = b.gloveL = b.gloveR = Vec3.Zero; b.pulse = b.infected = b.flash = 0; b.pattern = (float)f.hide; b.solid = f.solid;
+            }
+        }
         void People(in Pose me)
         {
-            for (int i = 0; i < bodies.Length; i++)
+            for (int i = 0; i < g.cast.all.Length; i++)
             {
                 Figure f = g.cast.all[i]; BodyShot b = bodies[i]; b.shown = false; if (!f.shown || f.rig == null || f.own && g.body.Spectating) continue; BodyRig r = f.rig; Vec3 head = f.pose.head; Room at = level.RoomAt(head), low = level.RoomAt(r.place[0]); if (!f.own && Vec3.SqrDistance(head, me.head) > 9 && !(at != null && sees(at.id)) && !(low != null && sees(low.id))) continue;
                 b.shown = true; b.own = f.own; b.kind = f.kind; b.at = head; b.count = Math.Min(r.bones.Length, BodyShot.Most); for (int k = 0; k < b.count; k++) Matrix(r.place[k], r.turn[k], r.scale[k], r.bones[k].rest, b.bones, k * 12); b.room = Lit(head, g.sight.Room, b.light, 0);

@@ -11,7 +11,7 @@ namespace Outbreak.Simulation
     public sealed partial class Magic
     {
         /// <summary>How the shader fills a face.</summary>
-        enum Look { Circle, Dome, Ribbon, Whirl, Ghost, Rune, Orb, Flame, Ice, Hole, Shock, Crack, Rift, Beam, Feather, Sun, Smoke, Frost, Swirl, Rock, Window, Planet, Hexes, Clock, Petal, Blade, Eye, Aurora, Snow, Wail, Scar }
+        enum Look { Circle, Dome, Ribbon, Whirl, Ghost, Rune, Orb, Flame, Ice, Hole, Shock, Crack, Rift, Beam, Feather, Sun, Smoke, Frost, Swirl, Rock, Window, Planet, Hexes, Clock, Petal, Blade, Eye, Aurora, Snow, Wail, Scar, Spirit, Jet, Veil, Page, Bubble }
         /// <summary>How much of a spell falls on the walls. More, and the room is only white.</summary>
         const float Dim = 0.13f;
         public const int Most = 4800; public readonly UiPoint[] points = new UiPoint[Most * 4]; public int count { get; private set; }
@@ -22,7 +22,7 @@ namespace Outbreak.Simulation
         readonly List<Act> acts = new List<Act>(); readonly float[] born = new float[MatchState.MaxHazards], shook = new float[MatchState.MaxHazards], dust = new float[MatchState.MaxHazards]; readonly HazardKind[] was = new HazardKind[MatchState.MaxHazards];
         readonly Game g; readonly Rng rng = new Rng(811); MatchState s; Vec3 eye; float time, calm = 1; const float Tau = Mathx.Tau;
         public Magic(Game g) { this.g = g; }
-        public void Enter() { acts.Clear(); lamps.Clear(); count = 0; Array.Clear(was, 0, was.Length); Forget(); }
+        public void Enter() { acts.Clear(); lamps.Clear(); count = called = 0; Array.Clear(was, 0, was.Length); Forget(); }
 
         // ---- what the host says
 
@@ -64,7 +64,7 @@ namespace Outbreak.Simulation
 
         public void Build(MatchState state, in Pose me, float dt)
         {
-            s = state; eye = me.head; time += dt; count = 0; lamps.Clear(); calm = g.settings.reducedFlashes ? 0.35f : 1; foreach (Item it in s.items) if (it.kind == ItemKind.Staff && it.where != ItemWhere.Gone) Staff(it);
+            s = state; eye = me.head; time += dt; count = called = 0; lamps.Clear(); calm = g.settings.reducedFlashes ? 0.35f : 1; foreach (Item it in s.items) if (it.kind == ItemKind.Staff && it.where != ItemWhere.Gone) Staff(it);
             foreach (Hazard h in s.hazards) { int i = h.index; if (h.kind != was[i]) { was[i] = h.kind; born[i] = 0; shook[i] = 0; } if (h.kind < HazardKind.Vortex) continue; born[i] += dt; shook[i] = Math.Max(0, shook[i] - dt * 2.5f); if (Vec3.Distance(h.position, eye) > 34) continue; float come = Mathx.Clamp01(born[i] / 0.55f), k = come * Mathx.Clamp01(h.timer / 0.45f); if (h.kind == HazardKind.Vortex) Whirl(h, k, come, dt); else if (h.kind == HazardKind.Grasp) Hands(h, k, dt); else Ward(h, k, come, dt); }
             for (int i = acts.Count - 1; i >= 0; i--) { Act a = acts[i]; a.age += dt; if (a.age >= a.life) { acts.RemoveAt(i); continue; } switch (a.kind) { case EventKind.SpellCast: Cast(a, dt); break; case EventKind.SpellHit: Meets(a); break; case EventKind.Stowed: Home(a); break; default: Ends(a); break; } } Arts(dt); for (int i = 0; i < lamps.Count; i++) { var l = lamps[i]; lamps[i] = (l.at, l.color * Dim, l.range); } Temper(me, dt);
         }
@@ -201,7 +201,7 @@ namespace Outbreak.Simulation
         {
             float top = Math.Max(1e-3f, Math.Max(color.x, Math.Max(color.y, color.z))); if (how == Look.Smoke) glow = Math.Min(glow, 1.3f / top); /* lit by its own blast, smoke would be only white */ uint q = (uint)(Mathx.Clamp01(strength) * 255) << 24 | (uint)(Mathx.Clamp01(color.x / top) * 255) << 16 | (uint)(Mathx.Clamp01(color.y / top) * 255) << 8 | (uint)(Mathx.Clamp01(color.z / top) * 255); points[count * 4 + c] = new UiPoint { x = p.x, y = p.y, z = p.z, u = u, v = v, sx = (float)how, sy = glow * top * (hush >= 1 || Solid(how) ? 1 : how == Look.Ribbon || how == Look.Circle ? (float)Math.Sqrt(hush) : hush), r = shape, mode = how == Look.Circle && design > 0 ? design + 16384 * ((int)seed & 3) : seed, color = q };
         }
-        static bool Solid(Look how) => how == Look.Hole || how == Look.Rock || how == Look.Planet || how == Look.Smoke || how == Look.Window || how == Look.Eye;
+        static bool Solid(Look how) => how == Look.Hole || how == Look.Rock || how == Look.Planet || how == Look.Smoke || how == Look.Window || how == Look.Eye || how == Look.Veil || how == Look.Page;
         /// <summary>How bright the layers at the tip of a wand are. Great spells lay many over each other, and only softer ones leave their seal to be seen.</summary>
         float hush = 1; void Hush(int level, bool own) => hush = Mathx.Lerp(1, own ? 0.18f : 0.50f, Mathx.Clamp01(level / 250f));
         /// <summary>A face that fills the view must not blind: the larger it stands before the eye, the softer it shines. Solid things (holes, rocks, planets) stay as they are.</summary>
