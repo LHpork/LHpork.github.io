@@ -43,6 +43,17 @@ public class FamiliarTests
         TestContext.Progress.WriteLine($"{kind}: moves at most {most / Dt:0.0} m/s ({who}), lowest foot {low:0.000} to {high:0.000}"); Assert.Less(most / Dt, 18); Assert.Greater(low, -0.06f); Assert.Less(high, 0.15f); Assert.Greater(full - thin, 0.02f, "it breathes");
     }
 
+    [Test] public void Birds_Beat_Their_Wings_Glide_And_Lean_Without_A_Jump([Values(Wild.Raven, Wild.Phoenix)] Wild kind)
+    {
+        Bone[] b = Bones(kind); var f = new Familiar(); foreach (string n in new[] { "fly", "glide", "bank" }) { f.Begin(kind, b, 1, 5); Assert.Greater(f.Takes(n), 0.3f, n); }
+        var was = new Vec3[b.Length]; float most = 0, low = 9, high = -9, apart = 0; const float Dt = 1 / 120f; int L = Array.FindIndex(b, x => x.name == "tipL"), R = Array.FindIndex(b, x => x.name == "tipR"); for (int n = 0; n < 1200; n++)
+        {
+            float t = n * Dt; f.Begin(kind, b, 1, 5); f.Fly(Vec3.Zero, Vec3.Forward, t * 1.25f, 1 - Mathx.Clamp01((t - 5) / 2), 0, 30 * Mathx.Clamp01((t - 7) / 2), t); for (int i = 0; i < b.Length; i++) { if (n > 0) most = Math.Max(most, Vec3.Distance(f.place[i], was[i])); was[i] = f.place[i]; Assert.Less(f.place[i].Length, 2f); }
+            if (t < 5) { low = Math.Min(low, f.place[L].y); high = Math.Max(high, f.place[L].y); apart = Math.Max(apart, Math.Abs(f.place[L].y - f.place[R].y)); }
+        }
+        TestContext.Progress.WriteLine($"{kind}: wing tips from {low:0.00} to {high:0.00} m, left and right at most {apart:0.000} apart, moves at most {most / Dt:0.0} m/s"); Assert.Greater(high - low, 0.4f); Assert.Less(apart, 0.15f); Assert.Less(most / Dt, 14);
+    }
+
     [Test] public void A_Guarding_Stag_Runs_Walks_And_Stands_Without_A_Jump()
     {
         float was = 0, slow = 9, fast = 0; for (int n = 0; n < 6000; n++) { float v = Magic.Going(n / 120f, out float far); if (n > 0) { float d = (far - was) * 120; Assert.Greater(d, -0.01f); Assert.Less(Math.Abs(d - v), 0.05f); } was = far; slow = Math.Min(slow, v); fast = Math.Max(fast, v); } Assert.AreEqual(0, slow, 0.001f); Assert.AreEqual(1, fast, 0.001f);

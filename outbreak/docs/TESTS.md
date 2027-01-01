@@ -41,6 +41,7 @@ As of 31 December 2026.
 | Browser: a sign drawn by one is seen by the other, both ways, over the real meeting service | two Chromium windows on one computer |
 | Every spell and the look of every rank was looked at in pictures from the browser game, each at three moments | Chromium |
 | All 33 spells in an arena with waves of more creatures than there are players: nothing breaks, the faces fit, and the light stays inside its budget | `MagicPlayTests` |
+| The animals that spells call: every body can be drawn, hooves meet the floor and do not slide, wings beat together, and running, walking, standing, gliding and leaning go over into each other without a jump | `FamiliarTests` |
 
 ## Not tested
 
