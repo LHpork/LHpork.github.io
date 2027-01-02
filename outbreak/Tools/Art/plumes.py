@@ -9,10 +9,10 @@ def plume(row, light):
     """One black feather, in the grey that the game colours: the barbs of a photograph without its pattern, a pale shaft, and the blue gloss of a crow."""
     def f(u, w):
         global quills; quills = quills if 'quills' in globals() else strips(photo('feathers'), 3); l = quills(row, .05 + .95 * u, w) @ [.3, .6, .1]; l = gaussian_filter(l, .6); r = np.clip(l / (gaussian_filter(l, max(l.shape) * .045) + .004), .45, 1.9); shaft = np.exp(-(w / .055) ** 2) * (1 - u) ** .5; k = light * (.45 + .55 * r) * (1 - .30 * abs(w) ** 3) * (.80 + .25 * smooth(1, .4, u)) + .05 * shaft; dy, dx = np.gradient(r); gloss = np.clip(.5 + .5 * r, 0, 1)
-        return np.stack([k * (.93 - .05 * gloss), k * (.95 - .02 * gloss), k * (1.10 + .28 * gloss)], -1), 0 * u, np.clip(-dx * .5, -.5, .5), np.clip(-dy * .5 - w * .18, -.7, .7), .40 + .10 * (1 - gloss), np.clip(.55 + .35 * r - .25 * smooth(.25, 0, u), .2, 1)
+        return np.stack([k * (.93 - .05 * gloss), k * (.95 - .02 * gloss), k * (1.02 + .12 * gloss)], -1), 0 * u, np.clip(-dx * .5, -.5, .5), np.clip(-dy * .5 - w * .18, -.7, .7), .40 + .10 * (1 - gloss), np.clip(.55 + .35 * r - .25 * smooth(.25, 0, u), .2, 1)
     return f
 def wings():
-    F = Figure(); F.share = .25; F.rows = [plume(2, .22), plume(1, .27), plume(0, .24)]; skin = dict(c=0x46464E, c2=0x2E2E36, mix=.5, rough=.5, k=.02, soft=.02, rel=(SMOOTH, 1, 0), glow=0); r = np.random.default_rng(4); F.bone('chest', (0, 0, 0)); F.bone('tail1', (0, 0, -.20), 'chest'); F.bone('tail2', (0, -.01, -.55), 'tail1'); F.bone('tail3', (0, -.02, -.95), 'tail2'); F.on('chest').style(skin); F.ball((0, 0, .02), (.05, .04, .08))
+    F = Figure(); F.share = .25; F.rows = [plume(2, .17), plume(1, .20), plume(0, .18)]; skin = dict(c=0x46464E, c2=0x2E2E36, mix=.5, rough=.5, k=.02, soft=.02, rel=(SMOOTH, 1, 0), glow=0); r = np.random.default_rng(4); F.bone('chest', (0, 0, 0)); F.bone('tail1', (0, 0, -.20), 'chest'); F.bone('tail2', (0, -.01, -.55), 'tail1'); F.bone('tail3', (0, -.02, -.95), 'tail2'); F.on('chest').style(skin); F.ball((0, 0, .02), (.05, .04, .08))
     at = lambda n: 1 - (1 - np.linspace(0, 1, n)) ** 1.7      # closer together towards the tip, which is round
     def profile(n, full): t = at(n); return np.clip((.30 + .70 * smooth(0, .25, t)) * np.sqrt(np.clip(1 - np.clip((t - full) / (1.012 - full), 0, 1) ** 2.2, 0, 1)), .02, 1)
     def feather(root, tip, wide, up, hang, row, n=5, bow=.03, full=.6, sweep=0.):
