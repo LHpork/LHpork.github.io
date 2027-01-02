@@ -1,4 +1,4 @@
-"""The animals that magic calls: a horse of embers, a stag, a wolf of frost, something under a hood, and a firebird. beasts.py <out dir> [name...]
+"""The animals that magic calls: a horse of embers, a stag, a wolf of frost, and something under a hood. The birds are in birds.py. beasts.py <out dir> [name...]
 
 All look along +z and stand on y = 0; the withers of whatever walks are 1 high. The names of the bones are what Familiars.cs looks for."""
 import sys
@@ -103,12 +103,6 @@ def wolf():
 def cloth(u, v):
     """A rag: the photograph, along it, darker and thinner towards its edges."""
     global rag; rag = rag if 'rag' in globals() else Pelt(photo('cloth'), 1, None, .0012, border=0); n = rag.n; at = [(u * .9 + .05) * n, (v * .10 + .5) * n]; k = map_coordinates(rag.ratio, at, order=1, mode='mirror'); e = smooth(.75, 1., abs(v)); c = np.stack([map_coordinates(rag.rgb[..., q], at, order=1, mode='mirror') for q in range(3)], -1) * (1.5 - .6 * e)[..., None]; return c, 0 * u, np.clip(-map_coordinates(rag.hy, at, order=1, mode='mirror') * 1.5, -1, 1), np.clip(-map_coordinates(rag.hx, at, order=1, mode='mirror') * 1.5, -1, 1), np.clip(.86 + 0 * u, 0, 1), np.clip(.4 + .6 * k, 0, 1)
-def plume(row, tint, hot):
-    """One feather: the photograph of a real one. Towards its tip it burns."""
-    def f(u, v):
-        global quills; quills = quills if 'quills' in globals() else strips(photo('feathers'), 3); c = quills(row, .05 + .95 * u, v); l = c @ [.3, .6, .1]; g = np.clip(hot * (c[..., 0] * 1.1 - c[..., 2]) * smooth(.15, 1., u + .2), 0, 1); dy, dx = np.gradient(np.sqrt(l)); return c * np.array(tint), g, np.clip(-dx * 5, -.8, .8), np.clip(-dy * 2.2 - v * .1, -.8, .8), .45 + 0 * u, np.clip(.5 + 1.2 * np.sqrt(l), 0, 1)
-    return f
-
 def shade():
     """Something tall under a hood, in rags that were a cloak once. It has hands, and hardly a face. It never touches the floor."""
     F = Figure(); F.rows = [cloth]; F.pelt = Pelt(photo('cloth'), .75, lambda p: np.stack([p[:, 0] * 0, -1 + 0 * p[:, 1], p[:, 0] * 0], 1) + (abs(p[:, 0]) > .22)[:, None] * np.array([[0, 1, 0]]) + (abs(p[:, 0]) > .22)[:, None] * np.stack([np.sign(p[:, 0]), 0 * p[:, 0], 0 * p[:, 0]], 1), .0014, border=.0, bump=1.5, own=.35, piece=.12); r = np.random.default_rng(5); rag = dict(c=0x1B1C20, c2=0x08090B, mix=.7, rough=.88, rel=(FIBRE, 5, .0060)); skin = dict(c=0x7F8C88, c2=0x38413F, mix=.8, rough=.26, rel=(SKIN, 34, .0022)); H = v(0, 1.60, .035)
@@ -138,43 +132,6 @@ def shade():
             F.blade(pts, np.array((.040, .047, .048, .046, .042, .037, .029, .018, .002)) * r.uniform(.75, 1.30), v(math.cos(a), 0, -math.sin(a)), hang, 0, .30)
     return F, dict(tris=9000, cell=.0075, size=1024)
 
-def bird(lite):
-    """A firebird, half eagle, half peacock: every feather is there. Or, lite, a raven in grey, which takes any colour. The wings rest straight out along x."""
-    F = Figure(); ash, gold, red = (.30, .035, .010), (1., .46, .08), (.75, .10, .012)
-    if lite: ash, gold, red, down_ = (.20, .20, .21), (.62, .62, .64), (.34, .34, .36), dict(c=0x8A8A8E, c2=0x4A4A4E, glow=.05)
-    F.share = .7 if lite else .64; F.rows = [plume(2, (1, 1, 1), .1)] * 3 if lite else [plume(0, (1, 1, 1), .9), plume(1, (1.2, 1, 1), .6), plume(0, (1, .8, .6), 1.)]; r = np.random.default_rng(8); down = dict(c=0xC2461A, c2=0x6E1608, mix=.6, rough=.55, glow=.30, pulse=1, rel=(FIBRE, 9, .0016)); down.update(down_ if lite else {}); H, C = (v(0, .135, .300), v(0, .085, .205)) if lite else (v(0, .245, .325), v(0, .155, .240)); th = 1.35 if lite else 1
-    F.bone('chest', (0, 0, 0)); F.bone('neck', (0, .060, .150), 'chest'); F.bone('crest', C, 'neck'); F.bone('head', H, 'crest'); F.bone('tail1', (0, .0, -.20), 'chest'); F.bone('tail2', (0, -.01, -.55), 'tail1'); F.bone('tail3', (0, -.02, -.95), 'tail2')
-    F.on('chest').style(down, k=.05, soft=.04); F.ball((0, -.005, .03), (.088, .098, .165)); F.ball((0, -.030, .085), (.074, .082, .105)); F.limb((0, .0, -.08), (0, .005, -.24), .062, .020); F.on('neck').style(k=.035, soft=.03); F.limb((0, .045, .135), C, .058 * th, .034 * th); F.on('crest'); F.limb(C, H + v(0, -.010, -.008), .034 * th, .029 * th)
-    F.on('head').style(down, k=.014, soft=.008, rel=(FIBRE, 12, .0008)); F.ball(H + v(0, .006, .006), (.0315, .0320, .0410)); F.ball(H + v(0, .0, .034), (.0210, .0200, .0240)); F.style(c=0x4A4A50 if lite else 0xE7A63C, c2=0x1A1A1E if lite else 0x6A3A10, mix=.35, rough=.22, k=.005, soft=.003, rel=(SMOOTH, 1, 0), glow=.1); F.path([H + v(0, .006, .045), H + v(0, .008, .066), H + v(0, -.002, .084), H + v(0, -.020, .090)], (.0135, .0016), sq=(1, 1.15, 1)); F.limb(H + v(0, -.008, .040), H + v(0, -.013, .070), .0095, .0030); F.style(c=0x120603, k=.002, glow=0); F.cut('path', [H + v(-.014, -.004, .040), H + v(0, -.004, .076), H + v(.014, -.004, .040)], .0016, k=.002)
-    [eye(F, H + v(s * .0225, .0095, .0240), .0085, {**down, 'c': 0x5A1608}, s, .9, 0xFFE9A0) for s in (-1, 1)]
-    def profile(n, full=.5, tip=.5): t = np.linspace(0, 1, n); return np.clip((.22 + .78 * smooth(0, .22, t)) * (1 - smooth(full, 1.02, t) ** 1.5 * (1 - 0)) + .0, .012, 1)
-    def feather(root, tip_, wide, up, hang, row, n=8, bow=.04, full=.5, sweep=0.):
-        n = max(3, (n + 1) // 2) if lite else n; root, tip_ = v(*root), v(*tip_); d = tip_ - root; l = np.linalg.norm(d); d /= l; x = np.cross(d, v(*up)); x /= np.linalg.norm(x); u = np.cross(x, d); t = np.linspace(0, 1, n); pts = root + d * (l * t)[:, None] + u * (bow * l * 4 * t * (1 - t))[:, None] + x * (sweep * l * t * t)[:, None]; F.blade(pts, profile(n, full) * wide, x, [hang(float(q)) for q in t], row, .10)
-    stiff = lambda b: (lambda t: [(b, 1)])
-    Q = np.array(F.q); skinned = lambda p, out: p + out * -float(many(Q, p[None], 0)[0])
-    def tile(p, out, back, l, w, bone, row=1):      # one of the small ones that cover it like tiles: its root on the skin, its tip a little off it
-        for _ in range(4): p = skinned(p, out)
-        q = p + back * l
-        for _ in range(4): q = skinned(q, out)
-        feather(p + out * .0015, q + out * .0085, w, out, stiff(bone), row, 4, .05, .6)
-    for i in range(0 if lite else 300): z = -.16 + .33 * ((i * .618034) % 1); a = i * 2.39996; out = v(math.sin(a), math.cos(a), 0); tile(v(0, -.008, z) + out * .09, out, v(0, 0, -1), .058, .0175, 'chest')
-    for i in range(0 if lite else 190): t = (i / 190) ** .9; c = v(0, .040, .125) * (1 - t) + v(0, .205, .290) * t; a = i * 2.39996; d = v(0, .165, .165) / .2333; x = v(1, 0, 0); y = np.cross(d, x); out = x * math.sin(a) + y * math.cos(a); tile(c + out * .05, out, -d, .046 - .018 * t, .0135 - .0055 * t, 'neck' if t < .6 else 'crest')
-    for i in range(0 if lite else 60): t = i / 60; a = i * 2.39996; out = v(math.sin(a), math.cos(a), 0); tile(H + v(0, .004, .020 - .035 * t) + out * .03, out, v(0, -.25, -1), .020, .0068, 'head')
-    for i in range(0 if lite else 7): o = (i - 3) / 3; feather(H + v(o * .012, .026, -.008), H + v(o * .045, .105 - .020 * abs(o), -.080 + .01 * abs(o)), .0065, (0, .5, -1), stiff('head'), 2, 7, -.12, .75)
-    def wing(s, n):
-        F.bone('arm' + n, (s * .070, .045, .060), 'chest'); F.bone('fore' + n, (s * .270, .045, .060), 'arm' + n); F.bone('hand' + n, (s * .500, .045, .060), 'fore' + n); F.bone('tip' + n, (s * .760, .045, .050), 'hand' + n); F.on('arm' + n).style(down, k=.03, soft=.025); F.limb((s * .05, .04, .05), (s * .27, .045, .060), .038, .022, sq=(1, 1, 1.5)); F.on('fore' + n); F.limb((s * .27, .045, .060), (s * .50, .045, .060), .021, .014, sq=(1, 1, 1.5)); F.on('hand' + n); F.limb((s * .50, .045, .060), (s * .66, .045, .055), .0135, .005, sq=(1, 1, 1.5)); F.on('thigh' + n) if 0 else None
-        bend = lambda b: (lambda t: [(b, 1 - .75 * float(smooth(.3, 1, t)) + 1e-4), ('tip' + n, .75 * float(smooth(.3, 1, t)) + 1e-4)])
-        for i in range(10):      # the ten that carry it
-            t = i / 9; a = math.radians(100 - 88 * t ** .85); x = .505 + .150 * t; l = .36 + .17 * math.sin(t * 2.5); feather((s * x, .041 - .0016 * i, .052), (s * (x + math.sin(math.radians(90) - a) * l if 0 else x + math.cos(a) * l), .041 - .0016 * i, .052 - math.sin(a) * l), .0235, (0, 1, 0), bend('hand' + n), 0, 10, .025, .72 - .22 * t, .03 * s)
-        for i in range(13): t = i / 12; x = .105 + .385 * t; b = 'arm' + n if x < .27 else 'fore' + n; feather((s * x, .040 - .0012 * i, .052), (s * (x + .030 + .03 * t), .034, .052 - .285 - .045 * t), .0265, (0, 1, 0), stiff(b), 0, 7, .03, .70)
-        for row, (cnt, l, y, w, z0) in enumerate(((12, .155, .053, .0300, .058), (12, .090, .061, .0260, .064)) if lite else ((20, .155, .053, .0210, .058), (22, .095, .061, .0165, .064), (24, .055, .066, .0120, .072))):      # three rows that cover their roots, above; one below
-            for i in range(cnt): t = i / (cnt - 1); x = .085 + .575 * t; b = 'arm' + n if x < .27 else 'fore' + n if x < .50 else 'hand' + n; e = max(0, (x - .5) / .16); feather((s * x, y, z0 - .004 * row), (s * (x + l * (.15 + .75 * e)), y - .006, z0 - l * (1 - .45 * e)), w, (0, 1, 0), stiff(b), 1 if row else 2, 5, .05, .6)
-        for i in range(0 if lite else 18): t = i / 17; x = .085 + .55 * t; b = 'arm' + n if x < .27 else 'fore' + n if x < .50 else 'hand' + n; e = max(0, (x - .5) / .16); feather((s * x, .030, .060), (s * (x + .12 * (.15 + .7 * e)), .026, .060 - .12 * (1 - .4 * e)), .0200, (0, -1, 0), stiff(b), 1, 5, .04, .6)
-        F.on('chest').style(down, k=.02, soft=.015); F.limb((s * .035, -.060, -.03), (s * .038, -.105, -.075), .026, .013); F.style(c=0x3A3A40 if lite else 0xB98A3A, c2=0x141418 if lite else 0x3A2208, mix=.5, rough=.35, rel=(CRUST, 90, .0008), k=.006, glow=0); F.limb((s * .038, -.105, -.075), (s * .038, -.110, -.150), .0078, .0066); [F.path([(s * .038, -.110, -.148), (s * .038 + d * .018, -.122, -.178), (s * .038 + d * .022, -.140, -.190)], (.0060, .0020)) for d in (-1, 0, 1)]
-    sides(wing); tail_ = lambda t, l: (lambda q: [(f'tail{1 if q < .33 else 2 if q < .66 else 3}', 1)] if 0 else [('tail1', max(1e-4, 1 - q * l * 2.2)), ('tail2', max(1e-4, 1 - abs(q * l - .45) * 2.6)), ('tail3', max(1e-4, (q * l - .45) * 2.2))])
-    for i in range(11): o = (i - 5) / 5; l = .36 - .07 * abs(o) if lite else 1.25 - .55 * abs(o); feather((o * .020, .004 - .003 * abs(i - 5), -.20), (o * (.17 if lite else .34), -.02, -.20 - l), .026 - .004 * abs(o), (0, 1, 0), tail_(0, l), 2 if i % 2 else 0, 14, .01, .82, .05 * o)
-    for i in range(13): o = (i - 6) / 6; feather((o * .030, .016 - .002 * abs(i - 6), -.17), (o * .15, .005, -.43 + .07 * abs(o)), .024, (0, 1, 0), stiff('tail1'), 1, 7, .03, .7)
-    return F, dict(tris=1300 if lite else 4500, cell=.006 if lite else .005, size=512 if lite else 1536)
-ALL = dict(horse=horse, stag=stag, wolf=wolf, shade=shade, phoenix=lambda: bird(False), raven=lambda: bird(True))
+ALL = dict(horse=horse, stag=stag, wolf=wolf, shade=shade)
 if __name__ == '__main__':
     for n in sys.argv[2:] or ALL: F, k = ALL[n](); k['size'] = int(os.environ.get('SIZE', k['size'])); F.build(sys.argv[1], n, **k)

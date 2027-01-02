@@ -2,7 +2,7 @@ OUTBREAK: what came from others
 
 How the birds fly: "Raven" and "Bald Eagle" by vinish.dev, https://vinish.dev/free-3d-models/premium-birds,
 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/ (changed to fit other birds)
-Wolf, stag and horse: Grab3D, https://grab3d.com (CC0)
+Wolf, stag, horse, crow and phoenix: Grab3D, https://grab3d.com (CC0)
 How they run, walk and leap: Quaternius, https://quaternius.com (CC0)
 
 Everything else: docs/ASSETS.md in https://github.com/LHpork/LHpork.github.io/tree/main/outbreak
